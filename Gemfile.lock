@@ -134,6 +134,7 @@ GEM
       xpath (~> 3.2)
     concurrent-ruby (1.3.8)
     crass (1.0.10)
+    csv (3.3.7)
     date (3.7.1)
     debug (1.12.0)
       irb (~> 1.10)
@@ -418,6 +419,7 @@ DEPENDENCIES
   brakeman
   bundler-audit
   capybara
+  csv
   debug
   image_processing (~> 2.0)
   importmap-rails
@@ -429,6 +431,7 @@ DEPENDENCIES
   rails!
   rubocop-rails-omakase
   ruby-vips (~> 2.3)
+  rubyzip
   selenium-webdriver
   solid_cable
   solid_cache
@@ -467,6 +470,7 @@ CHECKSUMS
   capybara (3.40.0) sha256=42dba720578ea1ca65fd7a41d163dd368502c191804558f6e0f71b391054aeef
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   crass (1.0.10) sha256=2265b74cc2ed5ebce23a0253fc51041ed37049bd48ad9669d330fd1b036306f1
+  csv (3.3.7) sha256=15a3f16f6628da8664d455eb634e7f22031bcf53044923caf56975109e71b9f8
   date (3.7.1) sha256=43ee12d968755d823e88b146f226e4d82895988d213aeb3bba7b2583b5e9ded7
   debug (1.12.0) sha256=5d59f4a5469958b112acf597219fad6ea9cf9283ed478723bd481369c8ee90ca
   dotenv (3.2.0) sha256=e375b83121ea7ca4ce20f214740076129ab8514cd81378161f11c03853fe619d
