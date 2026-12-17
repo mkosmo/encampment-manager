@@ -1,17 +1,19 @@
 source "https://rubygems.org"
 
 gem "rails", github: "rails/rails", branch: "main"
-gem "csv"
-gem "rubyzip", require: "zip"
 gem "bcrypt", "~> 3.1.7"
 gem "bootsnap", ">= 1.24.1", require: false
+gem "csv"
 gem "image_processing", "~> 2.0"
 gem "importmap-rails"
 gem "jbuilder"
+gem "paper_trail-association_tracking"
+gem "paper_trail"
 gem "pg", "~> 1.1"
 gem "propshaft"
 gem "puma", ">= 7.1"
 gem "ruby-vips", "~> 2.3", require: false
+gem "rubyzip", require: "zip"
 gem "solid_cable"
 gem "solid_cache"
 gem "solid_queue"
