@@ -14,6 +14,19 @@ rails_server_command() {
 }
 
 if rails_server_command "$@"; then
+  # The database accessory starts alongside the first application deployment.
+  if [ -n "${DB_HOST:-}" ]; then
+    for attempt in {1..60}; do
+      if pg_isready -q -t 1 -h "$DB_HOST" -U encampment_manager -d encampment_manager_production; then
+        break
+      fi
+      if [ "$attempt" = 60 ]; then
+        echo "PostgreSQL did not become ready at $DB_HOST" >&2
+        exit 1
+      fi
+      sleep 1
+    done
+  fi
   ./bin/rails db:prepare
 fi
 

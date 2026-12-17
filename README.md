@@ -115,8 +115,69 @@ Main updates `main` and `latest`. A stable release such as `v1.2.3` updates
 `1.2.3` and `1.2`. Both publish a short `sha-...` tag and the full Git commit
 SHA used by Kamal.
 
-To deploy a published revision, configure the target hosts in `config/deploy.yml`
-and supply `KAMAL_REGISTRY_PASSWORD` in the deploying shell with GHCR pull
-access for the configured registry user. From the published commit, run
-`bin/kamal deploy --skip-push --version "$(git rev-parse HEAD)"` to pull the
-CI image without rebuilding it.
+## Single-host production with Kamal
+
+Use the Linux dev container or a Linux deploy machine with SSH and the project
+bundle installed. Kamal runs the Rails image behind kamal-proxy on an amd64
+host. Solid Queue runs in Puma. The private PostgreSQL 19 accessory owns the
+`encampment_manager_postgres` volume. Uploads use `encampment_manager_storage`.
+
+1. Point the public hostname at the server. Allow inbound TCP 80 and 443 for
+   the proxy and certificate issuance. Restrict SSH to deployment clients.
+   Use SSH keys. The SSH user needs Docker access and permission to bootstrap
+   Docker if it is missing. Keep port 5432 private.
+2. Make sure `config/master.key` on the deploy machine decrypts the published
+   `config/credentials.yml.enc`. The credentials must include Active Record
+   Encryption keys before the first seed. See the CAPWATCH setup above.
+3. Set the following in the deploy shell. Substitute your hostname and SSH
+   details. Omit `KAMAL_HOST` if SSH uses the public hostname.
+
+```sh
+export APP_HOST=encampment.example.org
+export KAMAL_HOST=192.0.2.10
+export KAMAL_SSH_USER=root
+```
+
+Load these three environment variables from your secret store before running
+Kamal. Generate the two database passwords separately once (for example with
+`openssl rand -hex 32`) and retain them for subsequent deploys.
+
+| Variable | Purpose |
+| --- | --- |
+| `KAMAL_REGISTRY_PASSWORD` | GHCR pull token for the configured registry username |
+| `POSTGRES_PASSWORD` | PostgreSQL administrator password, supplied only to the database |
+| `ENCAMPMENT_MANAGER_DATABASE_PASSWORD` | Password for the Rails database owner |
+
+### First deployment
+
+Wait for CI to publish the commit containing the Dockerfile service label.
+From a checkout of that commit run the following in Bash.
+
+```bash
+: "${KAMAL_REGISTRY_PASSWORD:?missing}" "${POSTGRES_PASSWORD:?missing}" "${ENCAMPMENT_MANAGER_DATABASE_PASSWORD:?missing}"
+bin/kamal setup --skip-push --version "$(git rev-parse HEAD)"
+curl -fsS "https://$APP_HOST/up"
+bin/kamal app details
+bin/kamal accessory details db
+```
+
+The PostgreSQL image runs `config/deploy/init.sql` only on an empty volume.
+It creates a non-superuser role and the primary, cache, queue and cable
+databases. The web entrypoint waits for PostgreSQL and runs `db:prepare`.
+CAPWATCH stays disabled until configured through `bin/kamal console`.
+The console runs remotely, so local CAPWATCH environment variables are
+not forwarded automatically. Use the existing Settings model with credentials
+entered via a hidden prompt, keeping passwords out of console history.
+
+### Updates and recovery
+
+For each published revision, from the corresponding checkout run
+`bin/kamal deploy --skip-push --version "$(git rev-parse HEAD)"`.
+Use `bin/kamal rollback PREVIOUS_SHA` for a retained application version
+only if it is compatible with the current schema. An application rollback
+does not reverse migrations or restore data.
+
+Back up all four databases and uploaded files off-host, protect the encryption
+keys separately, and test restoration before collecting live data.
+Changing password variables alone does not rotate an initialized PostgreSQL
+role. Coordinate database password changes with the application credentials.

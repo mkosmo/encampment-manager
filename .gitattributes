@@ -14,3 +14,6 @@ public/500.html linguist-generated
 vendor/* linguist-vendored
 config/credentials/*.yml.enc diff=rails_credentials
 config/credentials.yml.enc diff=rails_credentials
+
+# Linux entrypoints must retain Unix line endings on Windows checkouts.
+bin/* text eol=lf

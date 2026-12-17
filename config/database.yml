@@ -99,7 +99,7 @@ production:
     <<: *default
     database: encampment_manager_production
     username: encampment_manager
-    password: <%= ENV["ENCAMPMENT_MANAGER_DATABASE_PASSWORD"] %>
+    password: <%= ENV["ENCAMPMENT_MANAGER_DATABASE_PASSWORD"].to_json %>
   cache:
     <<: *primary_production
     database: encampment_manager_production_cache
