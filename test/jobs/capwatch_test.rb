@@ -68,6 +68,29 @@ class CapwatchTest < ActiveSupport::TestCase
     assert_nil CAPWATCH::Member.sole.organization
   end
 
+  test "local identity survives a member disappearing and returning" do
+    CAPWATCH::Snapshot.replace!(archive)
+    person = Person.create!(capwatch_member: CAPWATCH::Member.sole)
+    users(:one).update!(person: person)
+    identity = person.federation_mappings.create!(issuer: FederationMapping::GOOGLE_ISSUER, subject: "123")
+    user = users(:one)
+    assert user.active_for_authentication?
+    assert_raises(ArgumentError) { CAPWATCH::Snapshot.replace!(archive("bad")) }
+    assert user.reload.active_for_authentication?
+    assert_no_difference "PaperTrail::Version.count" do
+      CAPWATCH::Snapshot.replace!(archive("002,12,Other,Member"))
+      assert_nil person.reload.capwatch_member
+      refute user.active_for_authentication?
+      assert_equal :membership_unavailable, user.inactive_message
+      assert_nil User.find_by_federation(issuer: identity.issuer, subject: identity.subject)
+      CAPWATCH::Snapshot.replace!(archive("001,12,Jamie,Smith"))
+    end
+    assert user.active_for_authentication?
+    assert_equal user, User.find_by_federation(issuer: identity.issuer, subject: identity.subject)
+    assert_equal "Jamie Smith", person.reload.full_name
+    assert_equal identity, person.federation_mappings.sole
+  end
+
   test "identical member rows collapse but conflicting versions abort the refresh" do
     row = "001,12,Alex,Smith"
     snapshot = CAPWATCH::Snapshot.replace!(archive("#{row}\r\n#{row}"))

@@ -8,6 +8,25 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "roster removal ends a session and blocks valid passwords until the member returns" do
+    member = CAPWATCH::Member.create!(capid: "001")
+    user = users(:one)
+    user.update!(person: Person.create!(capwatch_member: member), password: "example-password")
+    login = { user: { email: user.email, password: "example-password" } }
+    post user_session_path, params: login
+    assert session["warden.user.user.key"]
+
+    member.delete
+    get new_user_session_path
+    assert_nil session["warden.user.user.key"]
+    post user_session_path, params: login
+    assert_nil session["warden.user.user.key"]
+
+    CAPWATCH::Member.create!(capid: "001")
+    post user_session_path, params: login
+    assert session["warden.user.user.key"]
+  end
+
   test "self-registration routes are absent" do
     routes = Rails.application.routes
     assert_raises(ActionController::RoutingError) { routes.recognize_path("/users/sign_up", method: :get) }

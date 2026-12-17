@@ -24,6 +24,47 @@ Things you may want to cover:
 * ...
 
 
+## People, accounts and federation
+
+A Person is a persistent local identity. Create one when needed, after verifying
+the CAPID. CAPWATCH refreshes never create or delete people. Link a Devise
+user explicitly. The database allows one user per person and one person per
+non-null CAPID. For a guest without a CAPID, supply a local name.
+
+```ruby
+member = CAPWATCH::Member.find_by!(capid: "001")
+person = Person.find_or_create_by!(capid: member.capid)
+user.update!(person: person)
+person.full_name
+person.organization
+person.contacts
+person.duty_positions
+```
+
+Use `current_person` in controllers and views. CAPWATCH supplies current
+member details. The optional local name is a fallback. A person with a CAPID
+can access the app only while that CAPID appears in the last successful import.
+Devise checks this on login and session restoration. Absence ends the session
+on the next authenticated request. Returning members can sign in again without
+relinking. Failed imports preserve the previous roster. Accounts without a
+CAPID keep the existing Devise rules. Roster presence does not grant a role.
+
+Each person may have several federation mappings. An issuer and case-sensitive
+subject together identify one account. Only link a verified identity to a
+person whose ownership has been established independently. Never match by email
+or trust claims posted by a browser. The application stores no provider tokens.
+
+```ruby
+# After token verification by the provider integration:
+identity = { issuer: claims.fetch("iss"), subject: claims.fetch("sub") }
+person.federation_mappings.create!(identity) # explicit enrollment only
+User.find_by_federation(**identity) # active account or nil
+```
+
+The mapping layer supports Google issuer aliases. Provider redirects, token
+verification and sign-in callbacks are separate work. A lookup alone does
+not establish a session.
+
 ## CAPWATCH
 
 Run `bundle install` and `bin/rails db:prepare` to initialize the application and queue databases. Configure Active Record Encryption

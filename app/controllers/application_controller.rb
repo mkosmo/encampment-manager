@@ -7,4 +7,11 @@ class ApplicationController < ActionController::Base
 
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
+
+  helper_method :current_person
+
+  private
+    def current_person
+      current_user&.person
+    end
 end

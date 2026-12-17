@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_17_225000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_17_231000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1064,6 +1064,24 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_225000) do
     t.index ["vin_id"], name: "index_capwatch_vehicles_on_vin_id"
   end
 
+  create_table "federation_mappings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "person_id", null: false
+    t.string "issuer", null: false
+    t.string "subject", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["issuer", "subject"], name: "index_federation_mappings_on_issuer_and_subject", unique: true
+    t.index ["person_id"], name: "index_federation_mappings_on_person_id"
+  end
+
+  create_table "people", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "capid"
+    t.string "local_name"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["capid"], name: "index_people_on_capid", unique: true
+  end
+
   create_table "settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "key", null: false
     t.text "value", null: false
@@ -1093,8 +1111,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_225000) do
     t.datetime "locked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "person_id"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["person_id"], name: "index_users_on_person_id", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
   end
