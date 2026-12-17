@@ -2,7 +2,7 @@
 service: encampment_manager
 
 # Name of the container image (use your-user/app-name on external registries).
-image: encampment_manager
+image: mkosmo/encampment-manager
 
 # Deploy to these servers.
 servers:
@@ -26,15 +26,10 @@ servers:
 
 # Where you keep your container images.
 registry:
-  # Alternatives: hub.docker.com / registry.digitalocean.com / ghcr.io / ...
-  server: localhost:5555
-
-  # Needed for authenticated registries.
-  # username: your-user
-
-  # Always use an access token rather than real password when possible.
-  # password:
-  #   - KAMAL_REGISTRY_PASSWORD
+  server: ghcr.io
+  username: mkosmo
+  password:
+    - KAMAL_REGISTRY_PASSWORD
 
 # Inject ENV variables into containers (secrets come from .kamal/secrets).
 env:

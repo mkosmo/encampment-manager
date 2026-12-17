@@ -4,6 +4,13 @@ on:
   pull_request:
   push:
     branches: [ main ]
+    tags: [ 'v*.*.*' ]
+  workflow_dispatch:
+
+# Cancel stale checks as well as builds so an older run cannot publish last.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -168,3 +175,16 @@ jobs:
           name: screenshots
           path: ${{ github.workspace }}/tmp/screenshots
           if-no-files-found: ignore
+
+  docker-check:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    uses: ./.github/workflows/docker-publish.yml
+
+  docker-publish:
+    needs: [scan_ruby, scan_js, lint, test, system-test]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/docker-publish.yml

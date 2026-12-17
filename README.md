@@ -101,3 +101,22 @@ In development, run `bin/dev` to start the web server and Solid Queue together.
 If running Rails separately, start `ruby bin/jobs` alongside it.
 In production, run `ruby bin/jobs` or enable
 `SOLID_QUEUE_IN_PUMA`. Solid Queue schedules CAPWATCH in `config/recurring.yml` for 1am daily in development and 2am daily in production. Set `capwatch.enabled` to false to pause scheduled downloads. On-demand syncs leave the next scheduled run unchanged.
+
+
+## Container publishing
+
+CI runs on pushes to main, release tags matching `v*.*.*`, pull requests and
+manual runs from **Actions → CI**. Pull requests targeting main build the
+image without publishing. After both scans, lint, tests and system tests pass,
+main and release builds publish to `ghcr.io/mkosmo/encampment-manager`.
+Cosign signs the image digest once.
+
+Main updates `main` and `latest`. A stable release such as `v1.2.3` updates
+`1.2.3` and `1.2`. Both publish a short `sha-...` tag and the full Git commit
+SHA used by Kamal.
+
+To deploy a published revision, configure the target hosts in `config/deploy.yml`
+and supply `KAMAL_REGISTRY_PASSWORD` in the deploying shell with GHCR pull
+access for the configured registry user. From the published commit, run
+`bin/kamal deploy --skip-push --version "$(git rev-parse HEAD)"` to pull the
+CI image without rebuilding it.
