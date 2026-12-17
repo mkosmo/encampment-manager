@@ -4,6 +4,9 @@
 # and recreated between test runs. Don't rely on the data there!
 
 Rails.application.configure do
+  config.active_record.encryption.primary_key = "test-only-primary-key-0000000000"
+  config.active_record.encryption.deterministic_key = "test-only-deterministic-key-0000"
+  config.active_record.encryption.key_derivation_salt = "test-only-salt-00000000000000000"
   # Settings specified here will take precedence over those in config/application.rb.
 
   # While tests run files are not watched, reloading is not necessary.
