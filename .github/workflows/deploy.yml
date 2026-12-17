@@ -1,0 +1,112 @@
+name: Deploy
+run-name: Deploy ${{ github.ref_name }} to production
+
+on:
+  workflow_call:
+    inputs:
+      image_digest:
+        required: true
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  release:
+    name: Resolve signed release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - name: Require a stable version tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Run Deploy against a stable release tag, for example gh workflow run deploy.yml --ref v1.2.3"
+            exit 1
+          fi
+
+      - name: Log in to GHCR for redeployment
+        if: github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Install Cosign for redeployment
+        if: github.event_name == 'workflow_dispatch'
+        uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Resolve image digest
+        id: image
+        shell: bash
+        env:
+          CI_DIGEST: ${{ inputs.image_digest }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            push)
+              # CI just signed this digest in the preceding job.
+              digest="$CI_DIGEST"
+              ;;
+            workflow_dispatch)
+              image="ghcr.io/${GITHUB_REPOSITORY,,}"
+              digest=$(docker buildx imagetools inspect "$image:$GITHUB_SHA" | awk '/^Digest:/ {print $2}')
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::No valid image digest for $GITHUB_REF"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            cosign verify \
+              --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/docker-publish.yml@$GITHUB_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-github-workflow-sha "$GITHUB_SHA" \
+              --certificate-github-workflow-trigger push \
+              "$image@$digest"
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  production:
+    name: Deploy to production
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: encampment-manager-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Deploy signed release over SSH
+        id: deploy
+        env:
+          APP_HOST: ${{ vars.APP_HOST }}
+          KAMAL_HOST: ${{ vars.KAMAL_HOST || vars.APP_HOST }}
+          KAMAL_SSH_USER: ${{ vars.KAMAL_SSH_USER }}
+          KAMAL_SSH_PORT: ${{ vars.KAMAL_SSH_PORT || '22' }}
+          KAMAL_SETUP: ${{ vars.KAMAL_SETUP || 'false' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
+          ENCAMPMENT_MANAGER_DATABASE_PASSWORD: ${{ secrets.ENCAMPMENT_MANAGER_DATABASE_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
+          KAMAL_REGISTRY_PASSWORD: ${{ github.token }}
+          IMAGE_DIGEST: ${{ needs.release.outputs.digest }}
+        run: bash script/deploy-production

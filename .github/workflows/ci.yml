@@ -10,7 +10,7 @@ on:
 # Cancel stale checks as well as builds so an older run cannot publish last.
 concurrency:
   group: docker-publish-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -188,3 +188,14 @@ jobs:
       packages: write
       id-token: write
     uses: ./.github/workflows/docker-publish.yml
+
+  production:
+    name: Deploy to production
+    needs: docker-publish
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.docker-publish.outputs.release == 'true'
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      image_digest: ${{ needs.docker-publish.outputs.digest }}

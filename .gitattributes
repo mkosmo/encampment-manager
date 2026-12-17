@@ -17,3 +17,5 @@ config/credentials.yml.enc diff=rails_credentials
 
 # Linux entrypoints must retain Unix line endings on Windows checkouts.
 bin/* text eol=lf
+script/deploy-production text eol=lf
+script/check-release-digest text eol=lf

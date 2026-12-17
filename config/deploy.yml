@@ -7,6 +7,12 @@ servers:
 
 ssh:
   user: <%= ENV.fetch("KAMAL_SSH_USER", "root").inspect %>
+  port: <%= Integer(ENV.fetch("KAMAL_SSH_PORT", "22"), 10) %>
+  forward_agent: false
+<% if ENV["KAMAL_SSH_CONFIG"] %>
+  config: [<%= ENV.fetch("KAMAL_SSH_CONFIG").inspect %>]
+  keys_only: true
+<% end %>
 
 proxy:
   host: <%= ENV.fetch("APP_HOST").inspect %>
@@ -20,7 +26,7 @@ deploy_timeout: 180
 
 registry:
   server: ghcr.io
-  username: mkosmo
+  username: <%= ENV.fetch("KAMAL_REGISTRY_USERNAME", "mkosmo").inspect %>
   password:
     - KAMAL_REGISTRY_PASSWORD
 
