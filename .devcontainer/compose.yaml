@@ -19,8 +19,10 @@ services:
     # Use "forwardPorts" in **devcontainer.json** to forward an app port locally.
     # (Adding the "ports" property to this file will not forward from a Codespace.)
     depends_on:
-    - selenium
-    - postgres
+      selenium:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   selenium:
     image: selenium/standalone-chromium
@@ -28,6 +30,12 @@ services:
 
   postgres:
     image: postgres:19
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
     restart: unless-stopped
     networks:
     - default
