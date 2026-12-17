@@ -3,6 +3,31 @@ require "zip"
 require "net/http"
 
 class CapwatchTest < ActiveSupport::TestCase
+  # Exercise real versioning callbacks without enabling them on production models.
+  class AuditedSnapshot < CAPWATCH::Snapshot
+    has_paper_trail
+  end
+
+  test "imports bypass PaperTrail and association tracking and restore the caller's state" do
+    PaperTrail.request(enabled: true) do
+      assert_no_difference [ "PaperTrail::Version.count", "PaperTrail::VersionAssociation.count" ] do
+        AuditedSnapshot.replace!(archive)
+        AuditedSnapshot.replace!(archive("002,12,Jamie,Smith"))
+      end
+      assert PaperTrail.request.enabled?
+      assert_raises(ArgumentError) { AuditedSnapshot.replace!(archive("bad")) }
+      assert PaperTrail.request.enabled?
+      assert_difference "PaperTrail::Version.count", 1 do
+        AuditedSnapshot.sole.update!(downloaded_at: Time.current)
+      end
+    end
+
+    PaperTrail.request(enabled: false) do
+      AuditedSnapshot.replace!(archive)
+      refute PaperTrail.request.enabled?
+    end
+  end
+
   test "PostgreSQL generates UUIDs for settings, snapshots and bulk imported records" do
     setting = Setting.put("capwatch.enabled", false)
     snapshot = CAPWATCH::Snapshot.replace!(archive)

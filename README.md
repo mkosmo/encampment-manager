@@ -41,6 +41,10 @@ bin/rails capwatch:dump FILE=/private/backup.zip
 bin/rails capwatch:sync
 ```
 
+All CAPWATCH imports must go through `CAPWATCH::Snapshot.replace!`. It disables
+PaperTrail and association tracking for the import, including the snapshot ZIP,
+and restores the previous audit state on success or failure.
+
 Load refreshes all CAPWATCH tables in a single PostgreSQL transaction. Dump writes
 the original latest successful ZIP to a new file. Sync enqueues a background download and prints its job ID,
 even when the automatic schedule is off. For background local imports use
