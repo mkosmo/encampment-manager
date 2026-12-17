@@ -101,13 +101,17 @@ class CapwatchTest < ActiveSupport::TestCase
     assert_equal 1, CAPWATCH::MemberContact.count
   end
 
-  test "disabled and recently completed downloads skip credential lookup" do
+  test "disabled sync skips credential lookup unless forced" do
     CAPWATCH::SyncJob.perform_now
     assert_empty CAPWATCH::Snapshot.all
+    assert_raises(ActiveRecord::RecordNotFound) { CAPWATCH::SyncJob.new.perform(force: true) }
+  end
+
+  test "an enabled sync attempts download even immediately after a successful sync" do
     Setting.put("capwatch.enabled", true)
     CAPWATCH::Snapshot.replace!(archive, downloaded_at: Time.current)
-    CAPWATCH::SyncJob.perform_now
-    assert_raises(ActiveRecord::RecordNotFound) { CAPWATCH::SyncJob.new.perform(force: true) }
+    # No credentials are configured, so reaching the downloader raises.
+    assert_raises(ActiveRecord::RecordNotFound) { CAPWATCH::SyncJob.new.perform }
   end
 
   test "secrets are encrypted and filtered" do

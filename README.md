@@ -92,7 +92,6 @@ Setting.put("capwatch.orgid", 362)
 Setting.put("capwatch.unitonly", "0") # 1 limits the export to this unit
 Setting.put("capwatch.username", ENV.fetch("CAPWATCH_CAPID"), secret: true)
 Setting.put("capwatch.password", ENV.fetch("CAPWATCH_PASSWORD"), secret: true)
-Setting.put("capwatch.interval_minutes", 1440)
 CAPWATCH::SyncJob.perform_later(force: true)
 # After confirming the worker imported the ZIP successfully:
 Setting.put("capwatch.enabled", true)
@@ -101,6 +100,4 @@ Setting.put("capwatch.enabled", true)
 In development, run `bin/dev` to start the web server and Solid Queue together.
 If running Rails separately, start `ruby bin/jobs` alongside it.
 In production, run `ruby bin/jobs` or enable
-`SOLID_QUEUE_IN_PUMA`. The scheduler checks daily at 1am in development and 2am in production. It downloads
-when the interval has elapsed since the last successful sync. The default is
-24 hours. A failed sync stays due. Set `capwatch.enabled` to false to pause.
+`SOLID_QUEUE_IN_PUMA`. Solid Queue schedules CAPWATCH in `config/recurring.yml` for 1am daily in development and 2am daily in production. Set `capwatch.enabled` to false to pause scheduled downloads. On-demand syncs leave the next scheduled run unchanged.

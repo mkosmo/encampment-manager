@@ -1,9 +1,22 @@
-# This file should ensure the existence of records required to run the application in every environment (production,
-# development, test). The code here should be idempotent so that it can be executed at any point in every environment.
-# The data can then be loaded with the bin/rails db:seed command (or created alongside the database with db:setup).
-#
-# Example:
-#
-#   ["Action", "Comedy", "Drama", "Horror"].each do |genre_name|
-#     MovieGenre.find_or_create_by!(name: genre_name)
-#   end
+# Supply credentials through the environment. Reruns only fill missing settings.
+Setting.transaction do
+  {
+    "capwatch.enabled" => "false",
+    "capwatch.orgid" => "362",
+    "capwatch.unitonly" => "0"
+  }.each do |key, value|
+    Setting.find_or_create_by!(key: key) { |setting| setting.value = value }
+  end
+
+  {
+    "capwatch.username" => ENV["CAPWATCH_CAPID"],
+    "capwatch.password" => ENV["CAPWATCH_PASSWORD"]
+  }.each do |key, value|
+    next if value.blank?
+
+    Setting.find_or_create_by!(key: key) do |setting|
+      setting.value = value
+      setting.secret = true
+    end
+  end
+end

@@ -10,7 +10,7 @@ class CapwatchQueueTest < ActiveJob::TestCase
     end
   end
 
-  test "recurring sync respects the configured interval in both environments" do
+  test "Solid Queue schedules daily syncs in both environments" do
     schedules = YAML.safe_load_file(Rails.root.join("config/recurring.yml"))
     { "development" => "every day at 1am", "production" => "every day at 2am" }.each do |environment, schedule|
       task = schedules.fetch(environment).fetch("capwatch_sync")
