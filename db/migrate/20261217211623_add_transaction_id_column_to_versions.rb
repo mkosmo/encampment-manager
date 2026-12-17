@@ -3,11 +3,11 @@
 class AddTransactionIdColumnToVersions < ActiveRecord::Migration[8.2]
   def self.up
     add_column :versions, :transaction_id, :bigint
-    add_index :versions, [:transaction_id]
+    add_index :versions, [ :transaction_id ]
   end
 
   def self.down
-    remove_index :versions, [:transaction_id]
+    remove_index :versions, [ :transaction_id ]
     remove_column :versions, :transaction_id
   end
 end
