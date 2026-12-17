@@ -4,6 +4,7 @@ gem "rails", github: "rails/rails", branch: "main"
 gem "bcrypt", "~> 3.1.7"
 gem "bootsnap", ">= 1.24.1", require: false
 gem "csv"
+gem "devise", "~> 5.0"
 gem "image_processing", "~> 2.0"
 gem "importmap-rails"
 gem "jbuilder"

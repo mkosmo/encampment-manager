@@ -1,0 +1,7 @@
+one:
+  email: one@example.org
+  confirmed_at: <%= 1.day.ago %>
+
+two:
+  email: two@example.org
+  confirmed_at: <%= 1.day.ago %>
