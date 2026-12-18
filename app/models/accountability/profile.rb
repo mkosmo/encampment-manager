@@ -61,7 +61,7 @@ module Accountability
       return "Registration missing. Verify this attendee before proceeding." if attendee.student? && !student?
       return "Student is no longer slotted." if student? && !student.eligible?
       return "Staff assignment missing." if roles.empty? && !student?
-      return "Current member details unavailable. Showing roster name." if person.display_name.blank? && registration_name.blank?
+      "Current member details unavailable. Showing roster name." if person.display_name.blank? && registration_name.blank?
     end
 
     def details
