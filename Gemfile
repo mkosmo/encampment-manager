@@ -41,6 +41,7 @@ group :development do
 end
 
 group :test do
-  gem "capybara", require: false
+  # Chrome 158+ rejects wildcard origins during reset. Remove the pin when Capybara releases this fix.
+  gem "capybara", github: "teamcapybara/capybara", ref: "0a1a87bbcee0b1380e3aa547cabc062e35946fdb", require: false
   gem "selenium-webdriver", require: false
 end
