@@ -7,33 +7,18 @@
     <ul class="panel divide-y divide-mist">
       <% @events.each do |event| %>
         <li class="flex flex-wrap justify-between gap-2 py-3">
-          <strong><%= event.name %></strong>
-          <span class="text-ink"><%= event.organization&.name || "ORGID #{event.orgid}" %></span>
+          <div>
+            <%= link_to event.name, event_path(event), class: "font-bold underline" %>
+            <p class="mt-1 text-sm"><%= render "dates", event: event %></p>
+          </div>
+          <span class="text-ink"><%= event.host_name %></span>
         </li>
       <% end %>
     </ul>
   <% end %>
 
   <% if @hosts.any? %>
-    <%= form_with scope: :event, url: events_path, class: "mt-8 grid gap-4 panel" do |form| %>
-      <h2 class="font-bold">Create an event</h2>
-      <%= form.label :name, "Event name" %>
-      <%= form.text_field :name, required: true %>
-      <%= form.label :orgid, "Host organization" %>
-      <%= form.select :orgid, @hosts.map { |org| [ "#{org.name} (#{org.orgid})", org.orgid ] },
-        { prompt: "Select a host" }, required: true, class: "w-full" %>
-      <%= form.submit "Create event", class: "justify-self-start" %>
-    <% end %>
-  <% end %>
-
-  <% if @organizations.any? %>
-    <details class="mt-8">
-      <summary class="cursor-pointer font-semibold">Your organizations (<%= @organizations.size %>)</summary>
-      <ul class="panel mt-3 space-y-2 text-sm">
-        <% @organizations.each do |org| %>
-          <li><%= org.name %> · <%= org.record_type %> · ORGID <%= org.orgid %></li>
-        <% end %>
-      </ul>
-    </details>
+    <h2 class="mt-8 mb-3">Create an event</h2>
+    <%= render "form", event: @event %>
   <% end %>
 </div>

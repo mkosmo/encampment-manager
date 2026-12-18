@@ -10,9 +10,47 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_18_001000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
+
+  create_table "action_text_rich_texts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.text "body"
+    t.string "record_type", null: false
+    t.uuid "record_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["record_type", "record_id", "name"], name: "index_action_text_rich_texts_uniqueness", unique: true
+  end
+
+  create_table "active_storage_attachments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.uuid "record_id", null: false
+    t.uuid "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
 
   create_table "capwatch_achievement_step_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.bigint "achv_step_task_id"
@@ -1071,11 +1109,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_001000) do
     t.datetime "updated_at", null: false
     t.date "start_date"
     t.date "end_date"
-    t.text "description"
     t.text "registration_zone_url"
+    t.uuid "activity_director_id"
+    t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
   end
+
+  add_check_constraint "events", "activity_director_id IS NOT NULL", name: "events_require_activity_director", validate: false
 
   create_table "federation_mappings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "person_id", null: false
@@ -1117,6 +1158,20 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_001000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["key"], name: "index_settings_on_key", unique: true
+  end
+
+  create_table "staff_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.uuid "manager_id"
+    t.string "title"
+    t.string "department"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_staff_assignments_on_event_id"
+    t.index ["manager_id"], name: "index_staff_assignments_on_manager_id"
+    t.index ["person_id"], name: "index_staff_assignments_on_person_id"
+    t.check_constraint "manager_id <> id", name: "staff_cannot_manage_self"
   end
 
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1174,4 +1229,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_001000) do
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
     t.index ["transaction_id"], name: "index_versions_on_transaction_id"
   end
+
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "staff_assignments", "events"
+  add_foreign_key "staff_assignments", "people"
+  add_foreign_key "staff_assignments", "staff_assignments", column: "manager_id"
 end

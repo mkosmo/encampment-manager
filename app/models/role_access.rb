@@ -25,7 +25,17 @@ class RoleAccess
     return Event.all if roles.exists?(scope_type: "global")
 
     direct = roles.where(scope_type: "event").select(:event_id)
-    Event.where(id: direct).or(Event.where(orgid: organizations(permission).select(:orgid)))
+    visible = Event.where(id: direct).or(Event.where(orgid: organizations(permission).select(:orgid)))
+    return visible unless permission == :view && @person
+
+    visible.or(Event.where(activity_director_id: @person.id))
+      .or(Event.where(id: managed_positions.select(:event_id)))
+  end
+
+  def managed_positions
+    return StaffAssignment.none unless @person
+
+    @person.staff_assignments.joins(:direct_reports).distinct
   end
 
   def managed_assignments

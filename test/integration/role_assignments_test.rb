@@ -4,13 +4,14 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
   setup do
+    @director = Person.create!(local_name: "Director")
     @actor = Person.create!(local_name: "Admin")
     @recipient = Person.create!(local_name: "Recipient")
     @wing = CAPWATCH::Organization.create!(name: "Home wing", orgid: "10", next_level: 10)
     @unit = CAPWATCH::Organization.create!(name: "Squadron", orgid: "11", next_level: 10)
     @other = CAPWATCH::Organization.create!(name: "Other wing", orgid: "20", next_level: 20)
-    @event = Event.create!(name: "Training", organization: @unit)
-    @other_event = Event.create!(name: "Restricted", organization: @other)
+    @event = Event.create!(activity_director: @director, name: "Training", organization: @unit)
+    @other_event = Event.create!(activity_director: @director, name: "Restricted", organization: @other)
     users(:one).update!(person: @actor, otp_required_for_login: true, otp_secret: User.generate_otp_secret)
     sign_in users(:one)
   end
@@ -57,7 +58,7 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
 
   test "event admins may delegate only within their event" do
     @actor.role_assignments.create!(role: "admin", scope_type: "event", event: @event)
-    sibling = Event.create!(name: "Sibling", organization: @unit)
+    sibling = Event.create!(activity_director: @director, name: "Sibling", organization: @unit)
     assign("event:#{sibling.id}")
     assert_response :forbidden
     assign("organization:#{@unit.orgid}")
@@ -93,7 +94,7 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
     post events_path, params: { event: { name: "Invalid", orgid: "20" } }
     assert_response :forbidden
     assert_difference "Event.count" do
-      post events_path, params: { event: { name: "Valid", orgid: "11" } }
+      post events_path, params: { event: { name: "Valid", orgid: "11", activity_director_identifier: @director.id } }
     end
   end
 

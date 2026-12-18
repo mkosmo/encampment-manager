@@ -38,7 +38,7 @@
   a, summary { @apply text-cap underline-offset-4 hover:underline; }
   button, summary, [type="submit"] { @apply cursor-pointer; }
   :focus-visible { @apply outline-3 outline-offset-3 outline-cap; }
-  input:is([type="text"], [type="email"], [type="password"]), select {
+  input:is([type="text"], [type="email"], [type="password"], [type="date"], [type="url"]), select {
     @apply block min-h-12 w-full min-w-0 rounded-md border border-silver bg-white px-3 text-base text-ink;
   }
   label:not([for$="remember_me"]) { @apply text-sm font-bold; }
@@ -65,3 +65,17 @@
   .policy h2 { @apply mt-6 mb-2; }
   .policy a { @apply underline; }
 }
+
+trix-toolbar { min-width: 0; }
+trix-toolbar .trix-button-row { flex-wrap: wrap; gap: 0.5rem; justify-content: flex-start; }
+trix-toolbar .trix-button-group:not(:first-child) { margin-left: 0; }
+trix-toolbar .trix-button-group--file-tools { display: none; }
+trix-editor.event-details { @apply min-h-48 min-w-0 rounded-md border border-silver bg-white p-3; }
+trix-editor.event-details:focus { @apply outline-3 outline-offset-3 outline-cap; }
+.event-details { @apply break-words leading-7; }
+.event-details h1 { @apply my-2 text-2xl text-cap; }
+.event-details ul { @apply list-disc pl-6; }
+.event-details ol { @apply list-decimal pl-6; }
+.event-details blockquote { @apply border-l-4 border-mist pl-4; }
+.event-details pre { @apply overflow-x-auto rounded-md bg-surface p-3; }
+.event-details a { @apply underline; }

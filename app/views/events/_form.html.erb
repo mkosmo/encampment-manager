@@ -1,0 +1,52 @@
+<% content_for :head do %>
+  <%= stylesheet_link_tag "trix" %>
+<% end %>
+<%= form_with model: event, class: "panel grid gap-5" do |form| %>
+  <% if event.errors.any? %>
+    <ul role="alert" class="border-l-4 border-scarlet bg-rose-50 p-3 text-scarlet">
+      <% event.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <div class="grid gap-2">
+    <%= form.label :name, "Event name" %>
+    <%= form.text_field :name, required: true %>
+  </div>
+  <div class="grid gap-2">
+    <%= form.label :activity_director_identifier, "Activity director" %>
+    <%= form.text_field :activity_director_identifier, required: true, placeholder: "CAPID or local person ID", autocomplete: "off" %>
+    <% if event.activity_director %>
+      <p class="text-sm"><%= event.activity_director.staff_name %></p>
+    <% end %>
+  </div>
+  <% if @hosts %>
+    <%= render "shared/searchable_select", form: form, field: :orgid, label: "Owning unit",
+      choices: @hosts.map { |org| [ org.display_name, org.orgid, { data: org.unit_filters } ] }, prompt: "Select a unit" %>
+  <% else %>
+    <p><strong>Owning unit</strong><br><%= event.host_name %></p>
+  <% end %>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid min-w-0 gap-2">
+      <%= form.label :start_date, "Start date" %>
+      <%= form.date_field :start_date %>
+    </div>
+    <div class="grid min-w-0 gap-2">
+      <%= form.label :end_date, "End date" %>
+      <%= form.date_field :end_date %>
+    </div>
+  </div>
+  <div class="grid min-w-0 gap-2">
+    <%= form.label :description, "Event details", for: "event_details" %>
+    <%= form.rich_text_area :description, id: "event_details", class: "trix-content event-details",
+      placeholder: "Add reporting instructions, location, packing lists, or other details." %>
+  </div>
+  <div class="grid gap-2">
+    <%= form.label :registration_zone_url, "Registration Zone link" %>
+    <%= form.url_field :registration_zone_url, placeholder: "https://", pattern: "https://.+" %>
+  </div>
+  <div class="flex items-center gap-5">
+    <%= form.submit event.persisted? ? "Save changes" : "Create event" %>
+    <%= link_to "Cancel", event_path(event) if event.persisted? %>
+  </div>
+<% end %>

@@ -6,10 +6,12 @@ export default class extends Controller {
   static targets = ["label", "select", "picker", "input", "popup", "list", "empty"]
 
   connect() {
+    // An empty value can be a real choice (the activity director) or a required field's prompt.
+    this.hasPrompt = this.selectTarget.required
     this.options = Array.from(this.selectTarget.options)
-      .filter(option => option.value && !option.disabled)
+      .filter(option => !option.disabled && (option.value || !this.hasPrompt))
 
-    this.inputTarget.value = this.selectTarget.value ? this.selectTarget.selectedOptions[0].text : ""
+    this.inputTarget.value = this.selection?.text || ""
     this.inputTarget.required = true
     this.selectTarget.required = false
     this.selectTarget.hidden = true
@@ -22,8 +24,12 @@ export default class extends Controller {
     this.pickerTarget.hidden = true
     this.inputTarget.required = false
     this.selectTarget.hidden = false
-    this.selectTarget.required = true
+    this.selectTarget.required = this.hasPrompt
     this.labelTarget.htmlFor = this.selectTarget.id
+  }
+
+  get selection() {
+    return this.options.find(option => option.selected)
   }
 
   reset() {
@@ -44,12 +50,13 @@ export default class extends Controller {
 
   open() {
     if (!this.popupTarget.hidden) return
-    if (this.selectTarget.value) this.inputTarget.select()
-    this.showResults(this.selectTarget.value ? "" : this.inputTarget.value)
+    const selected = this.selection
+    if (selected) this.inputTarget.select()
+    this.showResults(selected ? "" : this.inputTarget.value)
   }
 
   filter() {
-    this.selectTarget.value = ""
+    this.selectTarget.selectedIndex = -1
     this.inputTarget.setCustomValidity(this.inputTarget.value ? "Select a result from the list." : "")
     this.showResults(this.inputTarget.value)
   }

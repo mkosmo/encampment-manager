@@ -11,7 +11,7 @@ class TwoFactorRulesTest < ActiveSupport::TestCase
       assert TwoFactorRules.required_for?(person)
       grant.destroy!
     end
-    event = Event.create!(name: "Camp", organization: CAPWATCH::Organization.first)
+    event = Event.create!(activity_director: Person.create!(local_name: "Director"), name: "Camp", organization: CAPWATCH::Organization.first)
     person.role_assignments.create!(scope_type: "event", role: "admin", event: event)
     assert TwoFactorRules.required_for?(person)
     TwoFactorRules.update!([ "wing:admin" ])

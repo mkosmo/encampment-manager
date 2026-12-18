@@ -11,10 +11,14 @@ class PersonTest < ActiveSupport::TestCase
     assert_equal "001", person.capid
     assert_equal person, member.reload.person
     assert_equal "Alex Smith", person.full_name
+    assert_equal "Capt Alex Smith", person.display_name
     assert_equal organization, person.organization
     assert_equal contact, person.contacts.sole
     member.update!(rank: "Maj")
     assert_equal "Maj", person.reload.rank
+    assert_equal "Maj Alex Smith", person.display_name
+    member.update!(rank: " ")
+    assert_equal "Alex Smith", person.reload.display_name
     assert_not Person.new(capid: " 001 ").valid?
   end
 
@@ -24,6 +28,7 @@ class PersonTest < ActiveSupport::TestCase
     assert_nil person.user
     assert_nil person.rank
     assert_equal "Guest", person.full_name
+    assert_equal "Guest", person.display_name
     assert Person.new(local_name: "Another guest").valid?
     assert_not Person.new.valid?
   end

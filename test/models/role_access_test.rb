@@ -2,6 +2,7 @@ require "test_helper"
 
 class RoleAccessTest < ActiveSupport::TestCase
   setup do
+    @director = Person.create!(local_name: "Director")
     @user = users(:one)
     @person = Person.create!(local_name: "Member")
     @user.update!(person: @person)
@@ -10,8 +11,8 @@ class RoleAccessTest < ActiveSupport::TestCase
     @group = CAPWATCH::Organization.create!(orgid: "3", next_level: 2)
     @unit = CAPWATCH::Organization.create!(orgid: "4", next_level: 3)
     @other = CAPWATCH::Organization.create!(orgid: "5", next_level: 1)
-    @camp = Event.create!(name: "Camp", organization: @unit)
-    @other_camp = Event.create!(name: "Other", organization: @other)
+    @camp = Event.create!(activity_director: @director, name: "Camp", organization: @unit)
+    @other_camp = Event.create!(activity_director: @director, name: "Other", organization: @other)
   end
 
   test "region includes wing, group and unit with self-referencing headquarters" do
@@ -35,7 +36,7 @@ class RoleAccessTest < ActiveSupport::TestCase
   end
 
   test "event roles do not give access to the host or its other events" do
-    other = Event.create!(name: "Next year", organization: @unit)
+    other = Event.create!(activity_director: @director, name: "Next year", organization: @unit)
     grant("admin", "event", event: @camp)
     assert EventPolicy.new(@user, @camp).update?
     assert_not EventPolicy.new(@user, other).show?

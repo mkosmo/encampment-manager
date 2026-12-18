@@ -18,7 +18,7 @@
     <% @assignments.each do |grant| %>
       <li class="flex flex-wrap items-center justify-between gap-4 py-4">
         <div>
-          <strong><%= grant.person.full_name || "Person" %></strong>
+          <strong><%= grant.person.display_name || "Person" %></strong>
           <span class="text-sm break-all text-ink"><%= grant.person.capid || grant.person.id %></span>
           <p class="text-sm text-ink">
             <%= grant.role.humanize %>

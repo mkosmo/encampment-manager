@@ -2,6 +2,8 @@ class Person < ApplicationRecord
   has_paper_trail
   self.filter_attributes += %i[ capid local_name ]
 
+  has_many :directed_events, class_name: "Event", foreign_key: :activity_director_id, dependent: :restrict_with_error
+  has_many :staff_assignments, dependent: :restrict_with_error
   has_many :role_assignments, dependent: :restrict_with_error
   has_one :user, dependent: :restrict_with_error
   has_many :federation_mappings, dependent: :restrict_with_error
@@ -20,6 +22,24 @@ class Person < ApplicationRecord
   # Check the current roster even when this instance cached an older member.
   def on_roster?
     capid.present? && CAPWATCH::Member.exists?(capid: capid)
+  end
+
+  def self.for_staff(identifier)
+    value = identifier.to_s.strip
+    if value.match?(/\A[0-9]+\z/)
+      find_or_initialize_by(capid: value) if CAPWATCH::Member.exists?(capid: value)
+    elsif value.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)
+      find_by(id: value, capid: nil)
+    end
+  end
+
+  def display_name
+    name = full_name&.strip.presence
+    [ rank&.strip.presence, name ].compact.join(" ") if name
+  end
+
+  def staff_name
+    display_name || "Member unavailable"
   end
 
   def full_name

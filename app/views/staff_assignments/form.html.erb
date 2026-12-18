@@ -1,0 +1,42 @@
+<% heading = @position.persisted? ? "Edit staff position" : "Add staff position" %>
+<% content_for :title, heading %>
+<article class="mx-auto max-w-2xl">
+  <%= link_to "← #{@event.name}", event_path(@event, anchor: "staff"), class: "text-sm font-bold" %>
+  <h1 class="page-heading mt-6"><%= heading %></h1>
+  <%= form_with model: [ @event, @position ], class: "panel grid gap-5" do |form| %>
+    <% if @position.errors.any? %>
+      <ul role="alert" class="border-l-4 border-scarlet bg-rose-50 p-3 text-scarlet">
+        <% @position.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @position.persisted? %>
+      <p class="font-bold"><%= @position.person.staff_name %></p>
+    <% else %>
+      <div class="grid gap-2">
+        <%= form.label :identifier, "Staff member" %>
+        <%= form.text_field :identifier, value: @identifier, required: true, autocomplete: "off", placeholder: "CAPID or local person ID" %>
+      </div>
+    <% end %>
+    <%= render "shared/searchable_select", form: form, field: :manager_id, label: "Reports to",
+      choices: @managers, unit_filters: false, placeholder: "Search by name, grade, title, or department" %>
+    <div class="grid gap-2">
+      <%= form.label :title, "Title (optional)" %>
+      <%= form.text_field :title, placeholder: "Officer in Charge" %>
+    </div>
+    <div class="grid gap-2">
+      <%= form.label :department, "Department (optional)" %>
+      <%= form.text_field :department, placeholder: "Administration" %>
+      <p class="text-sm">Leave blank to follow the manager’s department.</p>
+    </div>
+    <div class="flex items-center gap-5">
+      <%= form.submit "Save position" %>
+      <%= link_to "Cancel", event_path(@event, anchor: "staff") %>
+    </div>
+  <% end %>
+  <% if @position.persisted? %>
+    <%= button_to "Remove position", event_staff_assignment_path(@event, @position), method: :delete,
+      form: { data: { turbo_confirm: "Remove this staff position?" } }, class: "mt-6 font-bold text-scarlet" %>
+  <% end %>
+</article>

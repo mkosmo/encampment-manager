@@ -1,9 +1,54 @@
 class Event < ApplicationRecord
   has_paper_trail
+  has_rich_text :description
 
+  belongs_to :activity_director, class_name: "Person", optional: true
+  validates :activity_director, presence: { message: "must be a current CAPID or local person ID" }
+  has_many :staff_assignments, dependent: :restrict_with_error
   belongs_to :organization, class_name: "CAPWATCH::Organization", foreign_key: :orgid, primary_key: :orgid
   has_many :role_assignments, dependent: :restrict_with_error
 
-  validates :name, presence: true
-  validates :organization, presence: true
+  DESCRIPTION_TAGS = %w[div p br strong b em i del s strike h1 blockquote pre code ol ul li a].freeze
+
+  normalizes :name, :registration_zone_url, with: ->(value) { value.strip.presence }
+  before_validation :sanitize_description, if: -> { rich_text_description&.body_changed? }
+
+  validates :name, :organization, presence: true
+  validates :start_date, presence: true, if: :end_date?
+  validates :end_date, presence: true, if: :start_date?
+  validates :end_date, comparison: { greater_than_or_equal_to: :start_date }, if: :start_date?, allow_nil: true
+  validate :valid_registration_zone_url, if: :registration_zone_url?
+
+  def activity_director_identifier
+    @activity_director_identifier || activity_director&.capid || activity_director_id
+  end
+
+  def activity_director_identifier=(value)
+    return if activity_director && value.present? && value.to_s.strip == (activity_director.capid || activity_director_id)
+
+    @activity_director_identifier = value.to_s.strip
+    self.activity_director = Person.for_staff(value)
+  end
+
+  def host_name
+    organization&.display_name || "ORGID #{orgid}"
+  end
+
+  private
+    # Keep uploaded files and embedded records out of this text-only editor.
+    def sanitize_description
+      html = rich_text_description.body&.to_html
+      rich_text_description.body = Rails::HTML5::SafeListSanitizer.new.sanitize(
+        html, tags: DESCRIPTION_TAGS, attributes: %w[href]
+      )
+    end
+
+    def valid_registration_zone_url
+      uri = URI.parse(registration_zone_url)
+      return if uri.is_a?(URI::HTTPS) && uri.host.present? && uri.userinfo.nil?
+
+      errors.add(:registration_zone_url, "must be an HTTPS link")
+    rescue URI::InvalidURIError
+      errors.add(:registration_zone_url, "must be an HTTPS link")
+    end
 end
