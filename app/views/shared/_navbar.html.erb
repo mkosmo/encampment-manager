@@ -4,12 +4,15 @@
       <%= image_tag "cap-logo.svg", alt: "Civil Air Patrol", width: 212, height: 44, class: "w-40 sm:w-52" %>
     <% end %>
     <% if user_signed_in? %>
-      <nav aria-label="Main" class="order-last flex w-full gap-6 lg:order-none lg:mr-auto lg:w-auto">
-        <%= link_to "Events", events_path, class: "nav-link", aria: { current: ("page" if controller_name == "events") } %>
-        <% if policy(RoleAssignment).index? %>
-          <%= link_to "Manage roles", role_assignments_path, class: "nav-link", aria: { current: ("page" if controller_name == "role_assignments") } %>
-        <% end %>
-      </nav>
+      <% unless two_factor_setup_pending? %>
+        <nav aria-label="Main" class="order-last flex w-full flex-wrap gap-x-5 gap-y-1 xl:order-none xl:mr-auto xl:w-auto">
+          <%= link_to "Events", events_path, class: "nav-link", aria: { current: ("page" if controller_name == "events") } %>
+          <% if policy(RoleAssignment).index? %>
+            <%= link_to "Manage roles", role_assignments_path, class: "nav-link", aria: { current: ("page" if controller_name == "role_assignments") } %>
+          <% end %>
+          <%= link_to "Security", two_factor_path, class: "nav-link", aria: { current: ("page" if controller_name == "two_factors") } %>
+        </nav>
+      <% end %>
       <div class="flex items-center gap-5">
         <span class="hidden max-w-48 truncate text-sm sm:block"><%= current_person&.full_name || current_user.email %></span>
         <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "nav-link" %>

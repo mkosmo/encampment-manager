@@ -69,6 +69,44 @@ The mapping layer supports Google issuer aliases. Provider redirects, token
 verification and sign-in callbacks are separate work. A lookup alone does
 not establish a session.
 
+## Two-factor authentication
+
+Run `bundle install` and `bin/rails db:migrate` before serving requests. Keep the
+existing Active Record Encryption keys stable across web processes and deployments.
+The application uses those keys for authenticator secrets and settings.
+
+Every admin assignment requires enrollment by default. Viewers and people
+without roles can opt in from **Security**. A required assignment always wins.
+The rule follows the direct role assignment and its CAPWATCH organization
+scope. For instance, an inherited event permission from a wing admin grant
+uses the wing rule. If an organization is unavailable, the most restrictive
+organization rule for that role applies.
+
+Enrolled global admins can use **Security → Manage two-factor policy** to
+change the global, region, wing, group, unit and event rules. Save with your
+current password and a fresh code. The policy is stored in Settings under
+`authentication.two_factor.required`. Rules take effect on the next protected
+request, including for users already signed in. Making a role optional leaves
+existing authenticators enabled.
+
+1. Sign in with your email or CAPID and app password. Leave the code field
+   empty before enrollment. Required accounts go directly to setup.
+2. Scan the QR code or enter the key in a TOTP app. Confirm within ten minutes
+   with your password and the six-digit code. Save the five single-use
+   recovery codes separately. They are displayed only once.
+3. Use a fresh code with each sign-in. If you lose your device, use a recovery
+   code to sign in, then a second code to replace your authenticator under
+   **Security**. Replacing or disabling a factor invalidates other sessions.
+   Users with required assignments cannot disable it.
+
+**Remember me** also works after a successful two-factor sign-in. A remembered
+browser can restore access without a fresh code until the cookie expires or
+is revoked. Use it only on a private device. Password reset does not
+sign you in. There is no self-service bypass if both the device and recovery
+codes are lost. Keep a second enrolled global administrator for continuity.
+Future federation callbacks must also verify the second factor before
+establishing an enrolled user's session.
+
 ## Authorization
 
 Run `bundle install` and `bin/rails db:migrate` with PostgreSQL 15 or later.

@@ -20,6 +20,8 @@ Rails.application.routes.draw do
   devise_scope :user do
     root "devise/sessions#new"
   end
-  resources :events, only: %i[index create]
+  resource :two_factor, only: %i[show new create destroy]
+  resource :two_factor_rules, only: %i[show update]
+  resources :events, only: %i[index show create edit update]
   resources :role_assignments, only: %i[index create destroy]
 end

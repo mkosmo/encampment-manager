@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_17_232000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_18_001000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1069,7 +1069,12 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_232000) do
     t.string "orgid", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "start_date"
+    t.date "end_date"
+    t.text "description"
+    t.text "registration_zone_url"
     t.index ["orgid"], name: "index_events_on_orgid"
+    t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
   end
 
   create_table "federation_mappings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1135,11 +1140,17 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_232000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "person_id"
+    t.text "otp_secret"
+    t.bigint "consumed_timestep"
+    t.boolean "otp_required_for_login", default: false, null: false
+    t.string "otp_backup_codes", default: [], null: false, array: true
+    t.integer "otp_session_version", default: 0, null: false
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["person_id"], name: "index_users_on_person_id", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
+    t.check_constraint "otp_required_for_login = (otp_secret IS NOT NULL)", name: "users_otp_enrollment"
   end
 
   create_table "version_associations", force: :cascade do |t|

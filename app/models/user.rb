@@ -4,11 +4,13 @@ class User < ApplicationRecord
   validates :person_id, uniqueness: true, allow_nil: true
   validates :person, presence: true, if: -> { person_id.present? }
 
-  devise :database_authenticatable, :recoverable, :rememberable, :validatable,
+  devise :two_factor_authenticatable, :recoverable, :rememberable, :validatable,
          :confirmable, :lockable, :timeoutable, :trackable
 
+  include TwoFactorSecurity
+
   has_paper_trail skip: %i[
-    encrypted_password reset_password_token confirmation_token unlock_token
+    encrypted_password reset_password_token confirmation_token unlock_token otp_secret otp_backup_codes consumed_timestep
   ]
 
   # Keep Devise's email parameter and limit CAPID lookup to password sign-in.
