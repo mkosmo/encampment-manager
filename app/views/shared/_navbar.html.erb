@@ -1,0 +1,21 @@
+<header class="border-b border-mist bg-white">
+  <div class="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+    <%= link_to root_path, class: "flex items-center gap-5", aria: { label: "Civil Air Patrol home" } do %>
+      <%= image_tag "cap-logo.svg", alt: "Civil Air Patrol", width: 212, height: 44, class: "w-40 sm:w-52" %>
+    <% end %>
+    <% if user_signed_in? %>
+      <nav aria-label="Main" class="order-last flex w-full gap-6 lg:order-none lg:mr-auto lg:w-auto">
+        <%= link_to "Events", events_path, class: "nav-link", aria: { current: ("page" if controller_name == "events") } %>
+        <% if policy(RoleAssignment).index? %>
+          <%= link_to "Manage roles", role_assignments_path, class: "nav-link", aria: { current: ("page" if controller_name == "role_assignments") } %>
+        <% end %>
+      </nav>
+      <div class="flex items-center gap-5">
+        <span class="hidden max-w-48 truncate text-sm sm:block"><%= current_person&.full_name || current_user.email %></span>
+        <%= button_to "Sign out", destroy_user_session_path, method: :delete, class: "nav-link" %>
+      </div>
+    <% elsif !devise_controller? %>
+      <%= link_to "Sign in", root_path, class: "nav-link" %>
+    <% end %>
+  </div>
+</header>

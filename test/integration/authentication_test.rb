@@ -8,6 +8,35 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a linked account accepts either its full CAPID or account email" do
+    member = CAPWATCH::Member.create!(capid: "001")
+    user = users(:one)
+    user.update!(person: Person.create!(capwatch_member: member), password: "example-password")
+
+    [ " 001 ", " #{user.email.upcase} " ].each do |identifier|
+      post user_session_path, params: { user: { email: identifier, password: "example-password" } }
+      assert_equal user.id, session["warden.user.user.key"].first.first
+      delete destroy_user_session_path
+      assert_nil session["warden.user.user.key"]
+    end
+  end
+
+  test "CAPID requires an exact account link and a valid password" do
+    member = CAPWATCH::Member.create!(capid: "001")
+    CAPWATCH::Member.create!(capid: "002")
+    user = users(:one)
+    user.update!(person: Person.create!(capwatch_member: member), password: "example-password")
+
+    %w[1 002 999].each do |identifier|
+      post user_session_path, params: { user: { email: identifier, password: "example-password" } }
+      assert_nil session["warden.user.user.key"]
+    end
+    assert_difference -> { user.reload.failed_attempts }, 1 do
+      post user_session_path, params: { user: { email: "001", password: "incorrect" } }
+      assert_nil session["warden.user.user.key"]
+    end
+  end
+
   test "roster removal ends a session and blocks valid passwords until the member returns" do
     member = CAPWATCH::Member.create!(capid: "001")
     user = users(:one)
@@ -19,6 +48,10 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     member.delete
     get new_user_session_path
     assert_nil session["warden.user.user.key"]
+    post user_session_path, params: login
+    assert_nil session["warden.user.user.key"]
+
+    login[:user][:email] = "001"
     post user_session_path, params: login
     assert_nil session["warden.user.user.key"]
 

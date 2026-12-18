@@ -1,25 +1,26 @@
-<div class="mx-auto w-full max-w-5xl pb-12">
-  <%= render "shared/access_header", title: "Manage roles" %>
-  <%= form_with scope: :role_assignment, url: role_assignments_path, class: "grid gap-3 rounded-lg bg-slate-50 p-5" do |form| %>
+<div class="mx-auto w-full max-w-5xl">
+  <%= content_for :title, 'Manage roles' %>
+  <h1 class="page-heading">Manage roles</h1>
+  <%= form_with scope: :role_assignment, url: role_assignments_path, class: "grid gap-3 panel" do |form| %>
     <%= form.label :identifier, "CAPID or Person UUID", class: "font-medium" %>
-    <%= form.text_field :identifier, required: true, autocomplete: "off", class: "rounded border border-slate-300 bg-white p-2" %>
+    <%= form.text_field :identifier, required: true, autocomplete: "off" %>
     <%= form.label :target, "Scope", class: "font-medium" %>
-    <%= form.select :target, @targets, { prompt: "Select a scope" }, required: true, class: "w-full rounded border border-slate-300 bg-white p-2" %>
-    <p class="text-sm text-slate-600">Organization roles include subordinate units and all events hosted in that hierarchy.</p>
+    <%= form.select :target, @targets, { prompt: "Select a scope" }, required: true, class: "w-full" %>
+    <p class="text-sm text-ink">Organization roles include subordinate units and all events hosted in that hierarchy.</p>
     <%= form.label :role, class: "font-medium" %>
     <%= form.select :role, RoleAssignment::ROLES.map { |role| [ role.humanize, role ] },
-      { selected: "viewer" }, class: "rounded border border-slate-300 bg-white p-2" %>
-    <p class="text-sm text-slate-600">Admins can assign roles in their scope. Viewers have read access only.</p>
-    <%= form.submit "Assign role", class: "mt-2 cursor-pointer justify-self-start rounded bg-blue-800 px-4 py-2 font-medium text-white" %>
+      { selected: "viewer" } %>
+    <p class="text-sm text-ink">Admins can assign roles in their scope. Viewers have read access only.</p>
+    <%= form.submit "Assign role", class: "mt-2 justify-self-start" %>
   <% end %>
-  <h2 class="mt-8 mb-3 text-lg font-semibold">Direct assignments</h2>
-  <ul class="divide-y divide-slate-200">
+  <h2 class="mt-8 mb-3">Direct assignments</h2>
+  <ul class="panel divide-y divide-mist">
     <% @assignments.each do |grant| %>
       <li class="flex flex-wrap items-center justify-between gap-4 py-4">
         <div>
           <strong><%= grant.person.full_name || "Person" %></strong>
-          <span class="text-sm text-slate-500"><%= grant.person.capid || grant.person.id %></span>
-          <p class="text-sm text-slate-700">
+          <span class="text-sm break-all text-ink"><%= grant.person.capid || grant.person.id %></span>
+          <p class="text-sm text-ink">
             <%= grant.role.humanize %> · <%= grant.scope_type.humanize %>
             <% if grant.orgid %>
               · <%= grant.organization&.name %> (ORGID <%= grant.orgid %>)
@@ -29,7 +30,7 @@
           </p>
         </div>
         <% unless grant.scope_type == "global" && grant.role == "admin" && grant.person_id == current_person.id %>
-          <%= button_to "Revoke", role_assignment_path(grant), method: :delete, class: "cursor-pointer text-sm font-semibold text-red-800",
+          <%= button_to "Revoke", role_assignment_path(grant), method: :delete, class: "cursor-pointer text-sm font-semibold text-scarlet",
             form: { data: { turbo_confirm: "Revoke this role assignment?" } } %>
         <% end %>
       </li>

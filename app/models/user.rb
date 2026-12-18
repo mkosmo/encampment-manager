@@ -11,6 +11,17 @@ class User < ApplicationRecord
     encrypted_password reset_password_token confirmation_token unlock_token
   ]
 
+  # Keep Devise's email parameter and limit CAPID lookup to password sign-in.
+  def self.find_for_database_authentication(conditions)
+    identifier = conditions[:email]
+    return unless identifier.is_a?(String)
+
+    identifier = identifier.strip
+    return super unless identifier.match?(/\A[0-9]+\z/)
+
+    where(conditions.except(:email)).find_by(person_id: Person.where(capid: identifier).select(:id))
+  end
+
   # Devise runs this for new sign-ins and when restoring a session.
   def active_for_authentication?
     super && capwatch_access?

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="403 404 264 172" fill="none">
+  <!-- High-wing aircraft climbing out -->
+  <g transform="translate(541 511) rotate(-13)">
+    <path fill="#aebad9" d="M-8-19 81-80l18-1-51 65z"/>
+    <path fill="#e9eefb" d="M-104-8l-12-33h10l26 29 72 3 20-12h35l17 17 29 6q12 2 11 9l-6 7-63 5-43-4-99-15z"/>
+    <path fill="#ba0c2f" d="M-114-36h11l11 13h-18zM-105-7 32 6l71 2-2 4-70-2z"/>
+    <path fill="#aab8d6" d="M-89 2L37 14l61-1-4 4-63 4-43-6z"/>
+    <path fill="#0a1b4d" d="M3-7l11-10h14v12zm29-10h13L58-4H32z"/>
+    <path stroke="#142457" stroke-width="3" d="M27 16l-8 14m60-14 2 11M36 15l-72-49"/>
+    <path fill="#0c1c44" d="M1-21l-92-44h33L57-25l-3 5z"/>
+    <path fill="#f1f4fd" d="M-91-65l5-3h34L57-25zM-101-5l-29-14h15l35 14z"/>
+    <g fill="#061439"><circle cx="18" cy="32" r="5"/><circle cx="82" cy="28" r="4"/></g>
+    <ellipse fill="#cbd7ff" opacity=".34" cx="105" cy="9" rx="3" ry="32"/>
+    <path fill="white" d="M103 6l8 3-8 3z"/>
+  </g>
+</svg>

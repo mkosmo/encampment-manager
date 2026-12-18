@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#00135a"/>
+      <stop offset=".5" stop-color="#123584"/>
+      <stop offset=".77" stop-color="#4863a4"/>
+      <stop offset=".89" stop-color="#e09b85"/>
+      <stop offset="1" stop-color="#ffcd00"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#ffdc96"/>
+      <stop offset="1" stop-color="#ffaa76" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="lamps" width="58" height="4" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#ffe69c"/>
+    </pattern>
+    <g id="hangar">
+      <path fill="#101e4e" d="M0 0v-30l46-12 48 12v30"/>
+      <path fill="#081541" d="M94 0v-30l-48-12h67l49 12V0"/>
+      <path fill="#314576" d="M7 0v-24h80V0"/>
+      <path stroke="#121f4b" d="M26 0v-24m20 24v-24M66 0v-24"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v800H0z"/>
+  <ellipse cx="510" cy="747" rx="690" ry="180" fill="url(#light)"/>
+  <!-- High clouds and the last light over the field -->
+  <g fill="#ccd1e3" opacity=".13">
+    <path d="M0 401l109-4 52 8 170 14-146 1L0 415zm0 38 310 8-310 5zm720-188 321-36 399-17v49l-495 8 167-12z"/>
+    <path d="M0 555l84 6 89 24 246 18H0zm0 66 488 12-488 5zm665-73 216-27 307-5-235 17 32 3z"/>
+  </g>
+  <g fill="#fbc8ad" opacity=".55">
+    <path d="M130 658l253 5 78 6-271-4zm368-6 223-12 395-8-330 20zm-25 30 171-9h239l-220 8z"/>
+  </g>
+  <circle fill="#fff2ba" cx="558" cy="714" r="32"/>
+  <path fill="#57639a" d="M0 710l134-22 70 2 61-11 123 19 32-3 75 16 123-6 89-21 68 6 159-15 506 13v112H0z"/>
+  <path fill="#283e7c" d="M0 710l125-8 77 6 96-5 107 18 150 7 54-8 136-11 90-14 100 8 238-12 267 14v95H0z"/>
+  <use href="#hangar" x="-36" y="749"/>
+  <use href="#hangar" x="145" y="752"/>
+  <use href="#hangar" x="935" y="747"/>
+  <use href="#hangar" x="1104" y="748"/>
+  <!-- Control tower -->
+  <g fill="#091745" transform="translate(115 747)">
+    <path d="M-16 0v-79l-9-8v-6h50v6l-9 8V0zM-32-117h64v6h-64zm8-3 8-7h32l8 7z"/>
+    <path d="M-29-111h58l-6 18h-46z" fill="#142860"/>
+    <path stroke="#081741" stroke-width="2" d="M0-120v-39m-13 35v-14m24 12v-23M-30-94v10h60v-10"/>
+    <path stroke="#ffcf85" stroke-width="9" stroke-dasharray="7 3" d="M-18-103h28"/>
+    <circle cy="-159" r="2" fill="#ff7357"/>
+  </g>
+  <path fill="#07143e" d="M0 743l414-4 407 3 619-8v66H0z"/>
+  <path fill="#2c3963" d="M0 753l1440-7v7L0 775z"/>
+  <path fill="url(#lamps)" d="M0 740h1440v4H0zM0 776h1440v4H0z"/>
+  <path stroke="#c9cde6" stroke-width="2" stroke-dasharray="55 50" d="M0 764l1439-15" opacity=".6"/>
+</svg>

@@ -11,7 +11,15 @@ Rails.application.routes.draw do
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
   # get "offline" => "rails/pwa#offline", as: :pwa_offline
 
-  root "events#index"
+  get "privacy", to: "pages#privacy"
+  get "terms", to: "pages#terms"
+
+  authenticated :user do
+    root "events#index", as: :dashboard
+  end
+  devise_scope :user do
+    root "devise/sessions#new"
+  end
   resources :events, only: %i[index create]
   resources :role_assignments, only: %i[index create destroy]
 end

@@ -26,6 +26,10 @@ Things you may want to cover:
 
 ## People, accounts and federation
 
+Sign in with an account email address or the linked Person’s full CAPID
+(including leading zeros) and the same application password. Account recovery,
+confirmation and unlock requests use the account email address.
+
 A Person is a persistent local identity. Create one when needed, after verifying
 the CAPID. CAPWATCH refreshes never create or delete people. Link a Devise
 user explicitly. The database allows one user per person and one person per
@@ -158,7 +162,7 @@ Keep exports outside public directories and version control.
 
 ### Scheduled downloads
 
-The downloader follows the CAP invokeCapWatch.ps1 example. It defaults to Texas Wing (ORGID 362) including subordinate units. Use your numeric CAPID as the username and your eServices password for HTTPS Basic authentication.
+The downloader follows the CAP invokeCapWatch.ps1 example. It downloads the organization selected by `capwatch.orgid` and includes subordinate units by default. Use your numeric CAPID as the username and your eServices password for HTTPS Basic authentication.
 Confirm access with a manual sync before enabling. Supply credentials through
 a secure environment for this one-time Rails console setup.
 

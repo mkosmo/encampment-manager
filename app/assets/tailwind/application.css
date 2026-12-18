@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: Rajdhani;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/rajdhani-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: Ubuntu;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ubuntu-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: Ubuntu;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/ubuntu-700.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans: Ubuntu, Arial, sans-serif;
+  --font-display: Rajdhani, Arial, sans-serif;
+  --color-cap: #001871;
+  --color-silver: #9ea2a2;
+  --color-scarlet: #ba0c2f;
+  --color-sun: #ffcd00;
+  --color-mist: #ccd1e3;
+  --color-surface: #f4f6fb;
+  --color-ink: #30384c;
+}
+
+@layer base {
+  body { @apply bg-surface text-ink; }
+  h1, h2, h3 { @apply font-display font-bold; }
+  h2 { @apply text-2xl text-cap; }
+  a, summary { @apply text-cap underline-offset-4 hover:underline; }
+  button, summary, [type="submit"] { @apply cursor-pointer; }
+  :focus-visible { @apply outline-3 outline-offset-3 outline-cap; }
+  input:is([type="text"], [type="email"], [type="password"]), select {
+    @apply block min-h-12 w-full min-w-0 rounded-md border border-silver bg-white px-3 text-base text-ink;
+  }
+  label:not([for$="remember_me"]) { @apply text-sm font-bold; }
+  input[type="submit"] {
+    @apply min-h-12 rounded-md bg-cap px-6 py-3 font-bold text-white transition-colors hover:bg-cap/90;
+  }
+}
+
+@layer components {
+  .shell { @apply mx-auto w-full max-w-7xl px-5 sm:px-10 lg:px-16; }
+  .nav-link { @apply py-2 text-sm font-bold text-cap underline-offset-4 hover:underline; }
+  .nav-link[aria-current="page"] { @apply border-b-3 border-scarlet; }
+  .auth-card h2 { @apply mb-2 text-4xl; }
+  .auth-card .field { @apply mb-5; }
+  .auth-card .field:not(.flex) { @apply grid gap-2; }
+  .auth-card .field br { display: none; }
+  .auth-card [type="submit"] { @apply w-full whitespace-normal; }
+  .auth-card .actions { @apply mb-4; }
+  .auth-card #error_explanation { @apply mb-4 text-sm text-scarlet; }
+  .auth-card #error_explanation h2 { @apply text-xl text-scarlet; }
+  .panel { @apply min-w-0 rounded-xl border border-mist bg-white p-5 shadow-sm sm:p-8; }
+  .policy { @apply mx-auto max-w-3xl leading-7; }
+  .policy h1, .page-heading { @apply mb-5 text-4xl font-bold text-cap sm:text-5xl; }
+  .policy h2 { @apply mt-6 mb-2; }
+  .policy a { @apply underline; }
+}
