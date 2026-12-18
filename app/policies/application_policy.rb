@@ -16,9 +16,10 @@ class ApplicationPolicy
   def edit? = update?
 
   class Scope
-    attr_reader :scope, :access
+    attr_reader :user, :scope, :access
 
     def initialize(user, scope)
+      @user = user
       @scope = scope
       @access = RoleAccess.new(user)
     end

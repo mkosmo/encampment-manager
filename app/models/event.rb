@@ -3,7 +3,7 @@ class Event < ApplicationRecord
   has_rich_text :description
 
   belongs_to :activity_director, class_name: "Person", optional: true
-  validates :activity_director, presence: { message: "must be a current CAPID or local person ID" }
+  validates :activity_director, presence: { message: "must be a CAPWATCH member or a local person" }
   has_many :students, dependent: :restrict_with_error
   has_many :event_organizations, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error

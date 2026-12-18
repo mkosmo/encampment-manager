@@ -1,7 +1,8 @@
 class Person < ApplicationRecord
   has_paper_trail
-  self.filter_attributes += %i[ capid local_name ]
+  self.filter_attributes += %i[ capid local_name local_unit ]
 
+  belongs_to :local_created_by, class_name: "User", optional: true
   has_many :directed_events, class_name: "Event", foreign_key: :activity_director_id, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
@@ -11,11 +12,12 @@ class Person < ApplicationRecord
   belongs_to :capwatch_member, class_name: "CAPWATCH::Member", primary_key: :capid,
     foreign_key: :capid, optional: true, inverse_of: :person
 
-  normalizes :capid, :local_name, with: ->(value) { value.strip.presence }
+  normalizes :capid, :local_name, :local_rank, :local_unit, with: ->(value) { value.strip.presence }
   validates :capid, uniqueness: true, format: { with: /\A[0-9]+\z/ }, allow_nil: true
-  validates :local_name, presence: true, if: -> { capid.nil? }
+  validates :local_name, presence: true, if: -> { capid.nil? || local_created_by_id.present? }
+  validates :local_name, :local_rank, :local_unit, length: { maximum: 150 }
 
-  delegate :name_first, :name_last, :rank, :wing, :unit, :organization, :expiration,
+  delegate :name_first, :name_last, :wing, :unit, :organization, :expiration,
     to: :capwatch_member, allow_nil: true
   has_many :contacts, through: :capwatch_member
   has_many :duty_positions, through: :capwatch_member
@@ -28,10 +30,19 @@ class Person < ApplicationRecord
   def self.for_staff(identifier)
     value = identifier.to_s.strip
     if value.match?(/\A[0-9]+\z/)
-      find_or_initialize_by(capid: value) if CAPWATCH::Member.exists?(capid: value)
+      person = find_or_initialize_by(capid: value)
+      person if person.local_name.present? || person.on_roster?
     elsif value.match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)
       find_by(id: value, capid: nil)
     end
+  end
+
+  def rank
+    capwatch_member ? capwatch_member.rank : local_rank
+  end
+
+  def staff_identifier
+    capid || id
   end
 
   def display_name

@@ -16,7 +16,16 @@
     <% else %>
       <div class="grid gap-2">
         <%= form.label :identifier, "Staff member" %>
+        <% if @selected_person %>
+          <p class="text-sm font-bold"><%= @selected_person.staff_name %></p>
+        <% end %>
         <%= form.text_field :identifier, value: @identifier, required: true, autocomplete: "off", placeholder: "CAPID or local person ID" %>
+      </div>
+    <% end %>
+    <% if @position.new_record? && policy(@event).manage_staff? %>
+      <div class="flex flex-wrap gap-4 text-sm font-bold">
+        <%= link_to "Choose a local person", people_path(event_id: @event.id, manager_id: @position.manager_id) %>
+        <%= link_to "Add a local person", new_person_path(event_id: @event.id, manager_id: @position.manager_id) %>
       </div>
     <% end %>
     <%= render "shared/searchable_select", form: form, field: :manager_id, label: "Reports to",

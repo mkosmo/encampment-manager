@@ -9,7 +9,7 @@ class StaffAssignment < ApplicationRecord
     inverse_of: :manager, dependent: :restrict_with_error
 
   normalizes :title, :department, with: ->(value) { value.strip.presence }
-  validates :person, presence: { message: "must be a current CAPID or local person ID" }
+  validates :person, presence: { message: "must be a CAPWATCH member or a local person" }
   validate :valid_reporting_line
 
   def effective_department

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_18_006000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1146,7 +1146,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_006000) do
     t.string "local_name"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "local_rank"
+    t.string "local_unit"
+    t.uuid "local_created_by_id"
     t.index ["capid"], name: "index_people_on_capid", unique: true
+    t.index ["local_created_by_id"], name: "index_people_on_local_created_by_id"
   end
 
   create_table "role_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1274,6 +1278,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_006000) do
   add_foreign_key "event_organizations", "event_organizations", column: "parent_id"
   add_foreign_key "event_organizations", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "people", "users", column: "local_created_by_id"
   add_foreign_key "staff_assignments", "event_organizations"
   add_foreign_key "staff_assignments", "events"
   add_foreign_key "staff_assignments", "people"

@@ -3,6 +3,11 @@ class StaffAssignmentsController < ApplicationController
   before_action :load_position, only: %i[edit update destroy]
 
   def new
+    if params[:person_id].present?
+      authorize @event, :manage_staff?
+      @selected_person = policy_scope(Person).find(params[:person_id])
+      @identifier = @selected_person.staff_identifier
+    end
     @position = @event.staff_assignments.new(manager_id: params[:manager_id])
     check_manager!
     render_form
