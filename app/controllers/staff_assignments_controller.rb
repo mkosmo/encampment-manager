@@ -53,7 +53,7 @@ class StaffAssignmentsController < ApplicationController
         authorize @event, :staff_editor?
         yield
       end
-      return action.call if request.get?
+      return action.call if action_name.in?(%w[new edit])
 
       @event.with_lock { action.call }
     end

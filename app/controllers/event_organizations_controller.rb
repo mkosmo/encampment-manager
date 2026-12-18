@@ -37,7 +37,7 @@ class EventOrganizationsController < ApplicationController
         @organization = @event.event_organizations.find(params[:id]) if params[:id]
         yield
       end
-      return run.call if request.get?
+      return run.call if action_name.in?(%w[new edit])
 
       @event.with_lock { run.call }
     end
