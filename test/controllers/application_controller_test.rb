@@ -5,6 +5,8 @@ class ApplicationControllerTest < ActionController::TestCase
 
   class ProtectedController < ApplicationController
     def index
+      skip_authorization
+      skip_policy_scope
       render plain: PaperTrail.request.whodunnit
     end
   end

@@ -65,6 +65,40 @@ The mapping layer supports Google issuer aliases. Provider redirects, token
 verification and sign-in callbacks are separate work. A lookup alone does
 not establish a session.
 
+## Authorization
+
+Run `bundle install` and `bin/rails db:migrate` with PostgreSQL 15 or later.
+No administrator is seeded. To grant the first global admin, verify the linked
+Person and account, then run this once in a trusted Rails console with the
+intended account email.
+
+```ruby
+user = User.find_by!(email: "admin@example.org")
+raise "Check account and person" unless user.person && user.active_for_authentication?
+PaperTrail.request(whodunnit: "bootstrap") do
+  user.person.role_assignments.find_or_create_by!(scope_type: "global", role: "admin")
+end
+```
+
+Open **Manage roles** at `/role_assignments` to grant or revoke roles for an
+existing Person by CAPID or Person UUID. Assignments are additive. Removing a
+direct grant leaves any other applicable grants in effect.
+
+- Global roles cover all organizations and events.
+- Organization roles follow CAPWATCH ORGID and NextLevel through all descendants,
+  including groups, and cover events hosted anywhere in that branch.
+- Event roles cover one event only. They grant no authority over its host.
+
+Viewers can read their dashboard. Admins can also grant or revoke either role
+within their scope. Global and organization admins can create events at hosts
+they manage. A global admin cannot revoke their own global admin grant.
+An account without grants has an empty dashboard. CAPID-linked people retain
+their assignments during roster absences and regain access upon return.
+
+For new controllers, call Pundit `authorize` on every action and `policy_scope`
+on index actions. Add new roles to `RoleAssignment::ROLES` and explicitly map
+their permissions in `RoleAccess`.
+
 ## CAPWATCH
 
 Run `bundle install` and `bin/rails db:prepare` to initialize the application and queue databases. Configure Active Record Encryption

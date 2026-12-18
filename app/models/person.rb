@@ -2,6 +2,7 @@ class Person < ApplicationRecord
   has_paper_trail
   self.filter_attributes += %i[ capid local_name ]
 
+  has_many :role_assignments, dependent: :restrict_with_error
   has_one :user, dependent: :restrict_with_error
   has_many :federation_mappings, dependent: :restrict_with_error
   belongs_to :capwatch_member, class_name: "CAPWATCH::Member", primary_key: :capid,

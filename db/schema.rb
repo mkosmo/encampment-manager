@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_17_231000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_17_232000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1064,6 +1064,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_231000) do
     t.index ["vin_id"], name: "index_capwatch_vehicles_on_vin_id"
   end
 
+  create_table "events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.string "orgid", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["orgid"], name: "index_events_on_orgid"
+  end
+
   create_table "federation_mappings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "person_id", null: false
     t.string "issuer", null: false
@@ -1080,6 +1088,21 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_231000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["capid"], name: "index_people_on_capid", unique: true
+  end
+
+  create_table "role_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "person_id", null: false
+    t.string "role", null: false
+    t.string "scope_type", null: false
+    t.string "orgid"
+    t.uuid "event_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_role_assignments_on_event_id"
+    t.index ["orgid"], name: "index_role_assignments_on_orgid"
+    t.index ["person_id", "role", "orgid", "event_id"], name: "unique_person_role_per_target", unique: true, nulls_not_distinct: true
+    t.index ["person_id"], name: "index_role_assignments_on_person_id"
+    t.check_constraint "scope_type::text = 'global'::text AND orgid IS NULL AND event_id IS NULL OR scope_type::text = 'organization'::text AND orgid IS NOT NULL AND event_id IS NULL OR scope_type::text = 'event'::text AND orgid IS NULL AND event_id IS NOT NULL", name: "role_assignment_target"
   end
 
   create_table "settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

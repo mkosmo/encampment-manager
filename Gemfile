@@ -13,6 +13,7 @@ gem "paper_trail"
 gem "pg", "~> 1.1"
 gem "propshaft"
 gem "puma", ">= 7.1"
+gem "pundit", "~> 2.5"
 gem "ruby-vips", "~> 2.3", require: false
 gem "rubyzip", require: "zip"
 gem "solid_cable"
