@@ -19,14 +19,13 @@
     </div>
   <% end %>
   <% if @check && !@check.closed_at %>
-    <%= form_with url: confirm_event_accountability_path(@event), id: "presence-form", class: "flex flex-wrap items-end gap-3" do |f| %>
+    <%= form_with url: confirm_event_accountability_path(@event), id: "presence-form", class: "capid-scanner" do |f| %>
       <%= f.hidden_field :check_id, value: @check.id %>
-      <div class="grid flex-1 basis-48 gap-1">
-        <%= f.label :scan_code, "Check in by CAPID", for: "attendance-scan" %>
-        <%= f.text_field :scan_code, id: "attendance-scan", placeholder: "Scan CAPID and press Enter", required: true,
-          autocomplete: "off", autofocus: true %>
-      </div>
       <%= f.hidden_field :location, value: @check.name %>
+      <%= f.label :scan_code, "Check in by CAPID", for: "attendance-scan" %>
+      <%= render "accountabilities/camera" %>
+      <%= f.text_field :scan_code, id: "attendance-scan", placeholder: "CAPID", inputmode: "numeric", required: true,
+        autocomplete: "off", autofocus: true %>
       <%= f.submit "Check in" %>
     <% end %>
     <%= button_to "Close check", close_event_accountability_path(@event), params: { check_id: @check.id },

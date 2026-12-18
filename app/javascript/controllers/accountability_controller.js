@@ -44,7 +44,7 @@ export default class extends Controller {
   }
 
   async refresh() {
-    if (document.hidden) return
+    if (document.hidden || this.reportTarget.querySelector("dialog[open]")) return
     clearTimeout(this.searchTimer)
     this.request?.abort()
     const request = new AbortController()
@@ -72,6 +72,7 @@ export default class extends Controller {
       const html = await response.text()
       if (request.signal.aborted) return
       const panel = this.reportTarget
+      if (panel.querySelector("dialog[open]")) return
       if (!this.hasQueryTarget && html.includes("attendee-list")) {
         window.location.reload()
         return

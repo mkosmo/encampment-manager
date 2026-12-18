@@ -132,6 +132,7 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
         status: i.even? ? "present" : "arrived")
     end
     get event_accountability_path(@event)
+    assert_select "button[type=button]", text: "Scan with camera"
     assert_select "li[data-attendee]", count: 25
     assert_includes response.body, "30 attendees"
     options = { sort: "capid", direction: "desc", page: 2, limit: 10, attendee_search: "Gym Alex", status: "present" }
@@ -219,6 +220,7 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     sign_in_student
     follow_redirect!
     assert_select "form[action=?] input[name=scan_code][autofocus]", scan_event_accountability_path(@event)
+    assert_select "[data-controller=barcode-camera] dialog input[type=file]:not([name])"
     post scan_event_accountability_path(@event), params: { scan_code: @lead.capid }
     assert_redirected_to event_attendee_path(@event, @event.attendees.find_by!(person: @lead))
     follow_redirect!
@@ -432,7 +434,8 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", checks_event_accountability_path(@event), text: "Attendance checks"
     assert_select "#presence-form, button[data-filter=pending], option[value=pending]", count: 0
     get checks_event_accountability_path(@event)
-    assert_select "#presence-form"
+    assert_select "#presence-form [data-controller=barcode-camera] video[playsinline]"
+    assert_select "#presence-form button[type=button]", text: "Scan with camera"
     assert_select "li[data-attendee]", count: 1
     assert_select "button", text: "Delete check"
     post confirm_event_accountability_path(@event), params: { scan_code: "002", location: "Dinner", check_id: check.id }

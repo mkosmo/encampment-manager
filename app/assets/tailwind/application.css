@@ -48,6 +48,17 @@
 }
 
 @layer components {
+  .capid-scanner {
+    @apply grid min-w-0 gap-x-2 gap-y-1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .capid-scanner > label { grid-column: 1 / -1; }
+  .capid-scanner > input:not([type="hidden"]),
+  .capid-scanner > [data-controller="barcode-camera"] > button {
+    @apply h-11 min-h-0 px-2 py-0 sm:h-10 sm:px-3;
+  }
+  .capid-scanner > [data-controller="barcode-camera"] > button { @apply w-11 px-0 sm:w-10; }
+  .capid-scanner > input[type="submit"] { @apply text-sm; }
   .accountability-button { @apply rounded-md bg-cap px-4 py-3 font-bold text-white; }
   .shell { @apply mx-auto w-full max-w-7xl px-5 sm:px-10 lg:px-16; }
   .nav-link { @apply py-2 text-sm font-bold text-cap underline-offset-4 hover:underline; }
