@@ -3,12 +3,12 @@ class RoleAssignmentsController < ApplicationController
     authorize RoleAssignment
     access = policy(RoleAssignment).access
     @targets = []
-    @targets << [ "Global", "global" ] if access.global_admin?
-    access.organizations(:admin).order(:name).each do |org|
-      @targets << [ "Organization · #{org.name} (#{org.orgid})", "organization:#{org.orgid}" ]
+    @targets << [ "Global", "global", { data: { level: "GLOBAL" } } ] if access.global_admin?
+    access.organizations(:admin).alphabetical.each do |org|
+      @targets << [ org.display_name, "organization:#{org.orgid}", { data: org.unit_filters } ]
     end
-    access.events(:admin).order(:name).each do |event|
-      @targets << [ "Event · #{event.name} (ORGID #{event.orgid}, #{event.id.first(8)})", "event:#{event.id}" ]
+    access.events(:admin).includes(:organization).order(:name).each do |event|
+      @targets << [ "Event · #{event.name} · #{event.host_name} (#{event.id.first(8)})", "event:#{event.id}", { data: { level: "EVENT" } } ]
     end
     @assignments = policy_scope(RoleAssignment).includes(:event, :organization, person: :capwatch_member)
       .order(created_at: :desc)

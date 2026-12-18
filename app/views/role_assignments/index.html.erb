@@ -4,9 +4,9 @@
   <%= form_with scope: :role_assignment, url: role_assignments_path, class: "grid gap-3 panel" do |form| %>
     <%= form.label :identifier, "CAPID or Person UUID", class: "font-medium" %>
     <%= form.text_field :identifier, required: true, autocomplete: "off" %>
-    <%= form.label :target, "Scope", class: "font-medium" %>
-    <%= form.select :target, @targets, { prompt: "Select a scope" }, required: true, class: "w-full" %>
-    <p class="text-sm text-ink">Organization roles include subordinate units and all events hosted in that hierarchy.</p>
+    <%= render "shared/searchable_select", form: form, field: :target, label: "Scope",
+      choices: @targets, prompt: "Select a scope" %>
+    <p class="text-sm text-ink">Unit roles include subordinate units and the events they host.</p>
     <%= form.label :role, class: "font-medium" %>
     <%= form.select :role, RoleAssignment::ROLES.map { |role| [ role.humanize, role ] },
       { selected: "viewer" } %>
@@ -21,11 +21,13 @@
           <strong><%= grant.person.full_name || "Person" %></strong>
           <span class="text-sm break-all text-ink"><%= grant.person.capid || grant.person.id %></span>
           <p class="text-sm text-ink">
-            <%= grant.role.humanize %> · <%= grant.scope_type.humanize %>
+            <%= grant.role.humanize %>
             <% if grant.orgid %>
-              · <%= grant.organization&.name %> (ORGID <%= grant.orgid %>)
+              · <%= grant.organization&.display_name || "ORGID #{grant.orgid}" %>
             <% elsif grant.event_id %>
-              · <%= grant.event.name %> (<%= grant.event_id.first(8) %>)
+              · Event · <%= grant.event.name %> (<%= grant.event_id.first(8) %>)
+            <% else %>
+              · Global
             <% end %>
           </p>
         </div>

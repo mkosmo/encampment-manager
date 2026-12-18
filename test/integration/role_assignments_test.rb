@@ -11,8 +11,25 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
     @other = CAPWATCH::Organization.create!(name: "Other wing", orgid: "20", next_level: 20)
     @event = Event.create!(name: "Training", organization: @unit)
     @other_event = Event.create!(name: "Restricted", organization: @other)
-    users(:one).update!(person: @actor)
+    users(:one).update!(person: @actor, otp_required_for_login: true, otp_secret: User.generate_otp_secret)
     sign_in users(:one)
+  end
+
+  test "unit labels include charters while submitted values remain scoped IDs" do
+    @wing.update!(name: "TEXAS WING HQ", region: "SWR", wing: "TX", unit: "001", scope: "WING")
+    @unit.update!(region: "SWR", wing: "TX", unit: "451", scope: "UNIT")
+    @actor.role_assignments.create!(role: "admin", scope_type: "organization", organization: @wing)
+    get role_assignments_path
+    assert_equal %w[organization:11 organization:10], css_select("option[value^='organization:']").map { |option| option["value"] }
+    assert_select "option[value='organization:10']", text: "Texas Wing HQ (SWR-TX-001)"
+    assert_select "option[value='organization:11'][data-region=SWR][data-wing=TX][data-level=UNIT]", text: "Squadron (SWR-TX-451)"
+    assert_select "option[value='organization:20']", count: 0
+    assert_select "li", text: /Admin · Texas Wing HQ \(SWR-TX-001\)/
+    assert_not_includes response.body, "Organization ·"
+    get events_path
+    assert_select "select[name='event[orgid]'] option[value='11']", text: "Squadron (SWR-TX-451)"
+    assert_select "li span", text: "Squadron (SWR-TX-451)"
+    assert_not_includes response.body, "Your units"
   end
 
   test "unassigned users see no data and cannot grant roles" do
