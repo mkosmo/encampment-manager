@@ -236,8 +236,8 @@ SHA used by Kamal.
 
 A push of a stable version tag such as `v1.2.3` starts CI. Only after all five
 checks, the image push and Cosign signing succeed does GitHub create the
-`production` deployment. Main, pull requests, prereleases and manual CI runs
-never deploy. Production jobs share a concurrency group. A new release does
+`production` deployment. Main, pull requests and manual CI runs never deploy.
+Alpha and beta tags require a manual run of **Deploy**. Production jobs share a concurrency group. A new release does
 not cancel a running deployment.
 
 ### One-time setup
@@ -304,16 +304,19 @@ The check does not automatically roll back a release.
 ### Redeploy a published release from GitHub Actions
 
 The **Deploy** workflow accepts both a CI call and a manual dispatch.
-From this repository, target an existing stable tag with GitHub CLI.
+Manual runs accept stable tags and alpha or beta tags with an optional numeric
+suffix. For example, to deploy a published alpha build, run
 
 ```sh
-gh workflow run deploy.yml --ref v1.2.3
+gh workflow run deploy.yml --ref v1.2.3-alpha.0
 gh run list --workflow deploy.yml --limit 5
 ```
 
 Use the tag as the workflow ref so GitHub records the right release in the
 production environment. The workflow must exist on the default branch and
-at that tag. Branches and prereleases are rejected before production access.
+at that tag. Tags created before alpha and beta support still run the old
+workflow. Create a new tag on the updated commit instead of moving an
+existing tag. Branches and other prerelease types are rejected.
 Leave `KAMAL_SETUP=false` for normal redeployments.
 
 Manual dispatch skips builds and publishing. It resolves the existing full

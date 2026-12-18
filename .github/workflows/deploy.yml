@@ -21,11 +21,17 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - name: Require a stable version tag
+      - name: Validate deployment tag
         shell: bash
         run: |
-          if [[ ! "$GITHUB_REF" =~ ^refs/tags/v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Run Deploy against a stable release tag, for example gh workflow run deploy.yml --ref v1.2.3"
+          number='(0|[1-9][0-9]*)'
+          tag="^refs/tags/v$number[.]$number[.]$number"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag+="(-(alpha|beta)([.]$number)?)?"
+          fi
+          tag+='$'
+          if [[ ! "$GITHUB_REF" =~ $tag ]]; then
+            echo "::error::Use a stable tag like v1.2.3. Manual Deploy also accepts alpha and beta tags like v1.2.3-alpha.0."
             exit 1
           fi
 
