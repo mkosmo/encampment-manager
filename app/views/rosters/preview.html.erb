@@ -1,0 +1,34 @@
+<% content_for :title, "Preview student import" %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<article class="panel mx-auto max-w-3xl">
+  <h1 class="page-heading">Preview student import</h1>
+  <% book = @refresh.workbook %>
+  <p class="text-sm">From Registration Zone</p>
+  <p class="font-bold"><%= book.event_name %> (#<%= book.experience_id %>)</p>
+  <p class="mt-4 text-sm">Import into</p>
+  <p class="font-bold"><%= @event.name %></p>
+  <p class="mt-4"><%= book.rows.size %> registrations · <%= book.slotting? ? "Only slotted students can be assigned" : "All students can be assigned" %></p>
+  <dl class="my-5 grid grid-cols-3 gap-2 rounded-md bg-surface p-4">
+    <% { "Add" => @refresh.added, "Update" => @refresh.updated, "Remove" => @refresh.removed }.each do |label, records| %>
+      <div><dt class="text-sm"><%= label %></dt><dd class="text-2xl font-bold"><%= records.size %></dd></div>
+    <% end %>
+  </dl>
+  <% { "Registrations to remove" => @refresh.removed, "Assignments lost due to slotting" => @refresh.unassigned }.each do |label, records| %>
+    <% if records.any? %>
+      <details class="mb-4" open>
+        <summary class="font-bold text-scarlet"><%= label %> (<%= records.size %>)</summary>
+        <ul class="mt-2 max-h-60 overflow-y-auto text-sm">
+          <% records.each do |student| %>
+            <li><%= student.display_name %> · <%= student.person.capid %></li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  <% end %>
+  <p class="text-sm">Confirm only if this is the complete student report for this event. Existing T-shirt overrides are preserved on retained registrations.</p>
+  <%= form_with url: import_event_roster_path(@event), multipart: true, class: "mt-5 flex flex-wrap items-center gap-4" do |form| %>
+    <%= form.hidden_field :preview_token, value: @token %>
+    <%= form.submit "Confirm import" %>
+    <%= link_to "Cancel", event_roster_path(@event) %>
+  <% end %>
+</article>

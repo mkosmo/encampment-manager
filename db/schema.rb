@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_18_006000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1102,6 +1102,18 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
     t.index ["vin_id"], name: "index_capwatch_vehicles_on_vin_id"
   end
 
+  create_table "event_organizations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "parent_id"
+    t.string "name", null: false
+    t.boolean "student_assignable", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_event_organizations_on_event_id"
+    t.index ["parent_id"], name: "index_event_organizations_on_parent_id"
+    t.check_constraint "parent_id <> id", name: "event_organizations_not_self"
+  end
+
   create_table "events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
     t.string "orgid", null: false
@@ -1111,6 +1123,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
     t.date "end_date"
     t.text "registration_zone_url"
     t.uuid "activity_director_id"
+    t.string "registration_zone_experience_id"
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
@@ -1168,10 +1181,36 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
     t.string "department"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "event_organization_id"
     t.index ["event_id"], name: "index_staff_assignments_on_event_id"
+    t.index ["event_organization_id"], name: "index_staff_assignments_on_event_organization_id"
     t.index ["manager_id"], name: "index_staff_assignments_on_manager_id"
     t.index ["person_id"], name: "index_staff_assignments_on_person_id"
     t.check_constraint "manager_id <> id", name: "staff_cannot_manage_self"
+  end
+
+  create_table "students", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.uuid "event_organization_id"
+    t.string "registration_id", null: false
+    t.string "registration_status", null: false
+    t.string "first_name", null: false
+    t.string "last_name", null: false
+    t.string "grade"
+    t.string "unit"
+    t.string "shirt_size"
+    t.boolean "slotted"
+    t.text "registration_data", null: false
+    t.string "registration_digest", null: false
+    t.string "shirt_size_override"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "person_id"], name: "index_students_on_event_id_and_person_id", unique: true
+    t.index ["event_id", "registration_id"], name: "index_students_on_event_id_and_registration_id", unique: true
+    t.index ["event_id"], name: "index_students_on_event_id"
+    t.index ["event_organization_id"], name: "index_students_on_event_organization_id"
+    t.index ["person_id"], name: "index_students_on_person_id"
   end
 
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1232,8 +1271,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_005000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "event_organizations", "event_organizations", column: "parent_id"
+  add_foreign_key "event_organizations", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "staff_assignments", "event_organizations"
   add_foreign_key "staff_assignments", "events"
   add_foreign_key "staff_assignments", "people"
   add_foreign_key "staff_assignments", "staff_assignments", column: "manager_id"
+  add_foreign_key "students", "event_organizations"
+  add_foreign_key "students", "events"
+  add_foreign_key "students", "people"
 end

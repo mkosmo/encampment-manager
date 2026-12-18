@@ -30,6 +30,13 @@
       <%= form.text_field :department, placeholder: "Administration" %>
       <p class="text-sm">Leave blank to follow the manager’s department.</p>
     </div>
+    <% if @organizations.any? %>
+      <div class="grid min-w-0 gap-2">
+        <%= form.label :event_organization_id, "Event organization" %>
+        <%= form.select :event_organization_id, @organizations, include_blank: "Unassigned" %>
+        <p class="text-sm">Grants roster access for this organization and its subordinates.</p>
+      </div>
+    <% end %>
     <div class="flex items-center gap-5">
       <%= form.submit "Save position" %>
       <%= link_to "Cancel", event_path(@event, anchor: "staff") %>

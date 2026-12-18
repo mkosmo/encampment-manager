@@ -8,15 +8,15 @@ export default class extends Controller {
   static targets = ["controls", "branch", "search", "query", "clear", "status", "label"]
 
   connect() {
-    if (!this.hasSearchTarget) return
+    if (!this.hasLabelTarget) return
 
     this.searchTarget.hidden = false
     this.controlsTarget.hidden = !this.hasBranchTarget
-    // Visit children first so a match can reveal its entire chain of managers.
+    // Visit children first so a match can reveal its ancestors.
     this.entries = this.labelTargets.reverse().map(label => {
       const row = label.closest("li")
       return {
-        label, row, text: normalize(label.textContent),
+        label, row, text: normalize(label.textContent), ancestors: normalize(label.dataset.ancestors || ""),
         branch: row?.querySelector(":scope > details"),
         parent: row?.closest("details")
       }
@@ -35,8 +35,9 @@ export default class extends Controller {
     const revealed = new Set()
     let count = 0
 
-    for (const { label, row, text, branch, parent } of this.entries) {
-      const matches = terms.every(term => text.includes(term))
+    for (const { label, row, text, ancestors, branch, parent } of this.entries) {
+      const matches = terms.some(term => text.includes(term)) &&
+        terms.every(term => text.includes(term) || ancestors.includes(term))
       if (matches) count++
       label.classList.toggle("bg-amber-100", matches)
       if (branch) {
@@ -47,7 +48,7 @@ export default class extends Controller {
       if (parent && !row.hidden) revealed.add(parent)
     }
 
-    this.statusTarget.textContent = count === 0 ? "No matching staff." : count === 1 ? "1 match" : count + " matches"
+    this.statusTarget.textContent = count === 0 ? this.statusTarget.dataset.empty : count === 1 ? "1 match" : count + " matches"
   }
 
   restore() {

@@ -9,7 +9,8 @@ class StaffAssignmentsController < ApplicationController
   end
 
   def create
-    attributes = params.expect(staff_assignment: %i[identifier manager_id title department])
+    attributes = params.expect(staff_assignment: %i[identifier manager_id title department event_organization_id])
+    check_organization!(attributes)
     @identifier = attributes.delete(:identifier)
     @position = @event.staff_assignments.new(attributes)
     check_manager!
@@ -22,7 +23,9 @@ class StaffAssignmentsController < ApplicationController
   end
 
   def update
-    @position.assign_attributes(params.expect(staff_assignment: %i[manager_id title department]))
+    attributes = params.expect(staff_assignment: %i[manager_id title department event_organization_id])
+    check_organization!(attributes)
+    @position.assign_attributes(attributes)
     check_manager!
     save_position
   end
@@ -55,6 +58,13 @@ class StaffAssignmentsController < ApplicationController
       check_manager!
     end
 
+    # Assigning an organization grants access to its student roster.
+    def check_organization!(attributes)
+      if attributes.key?(:event_organization_id) && !policy(@event).manage_roster?
+        raise Pundit::NotAuthorizedError
+      end
+    end
+
     def check_manager!
       raise Pundit::NotAuthorizedError unless policy(@event).manage_reports?(@position.manager_id)
     end
@@ -69,6 +79,7 @@ class StaffAssignmentsController < ApplicationController
 
     def render_form(status: :ok)
       permissions = policy(@event)
+      @organizations = permissions.manage_roster? ? @event.event_organizations.paths.to_a.map(&:reverse) : []
       @managers = []
       if permissions.manage_staff?
         @managers << [ "Activity director · #{@event.activity_director.staff_name}", "" ]

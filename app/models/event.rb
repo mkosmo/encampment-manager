@@ -4,6 +4,8 @@ class Event < ApplicationRecord
 
   belongs_to :activity_director, class_name: "Person", optional: true
   validates :activity_director, presence: { message: "must be a current CAPID or local person ID" }
+  has_many :students, dependent: :restrict_with_error
+  has_many :event_organizations, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
   belongs_to :organization, class_name: "CAPWATCH::Organization", foreign_key: :orgid, primary_key: :orgid
   has_many :role_assignments, dependent: :restrict_with_error

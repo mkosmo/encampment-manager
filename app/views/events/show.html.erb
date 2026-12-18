@@ -16,6 +16,10 @@
         <dd class="mt-1"><%= render "dates", event: @event %></dd>
       </div>
     </dl>
+    <nav class="mt-5 flex flex-wrap gap-5 font-bold" aria-label="Event management">
+      <%= link_to "Student roster", event_roster_path(@event) if policy(@event).view_roster? %>
+      <%= link_to "Event organizations", new_event_organization_path(@event) if policy(@event).manage_roster? %>
+    </nav>
     <% if @event.registration_zone_url.present? %>
       <%= link_to "Registration Zone", @event.registration_zone_url, target: "_blank", rel: "noopener noreferrer",
         class: "mt-6 inline-block rounded-md bg-cap px-5 py-3 font-bold text-white" %>

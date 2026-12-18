@@ -3,6 +3,7 @@ class Person < ApplicationRecord
   self.filter_attributes += %i[ capid local_name ]
 
   has_many :directed_events, class_name: "Event", foreign_key: :activity_director_id, dependent: :restrict_with_error
+  has_many :students, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
   has_many :role_assignments, dependent: :restrict_with_error
   has_one :user, dependent: :restrict_with_error

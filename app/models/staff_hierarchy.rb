@@ -1,11 +1,12 @@
 class StaffHierarchy
-  Row = Data.define(:position, :depth, :department) do
+  Row = Data.define(:position, :depth, :department, :organization) do
     def label
-      [ position.person.staff_name, position.title, department ].compact.join(" · ")
+      [ position.person.staff_name, position.title, department, organization ].compact.join(" · ")
     end
   end
 
   def initialize(event)
+    @paths = event.event_organizations.paths
     @reports = event.staff_assignments.includes(person: :capwatch_member)
       .group_by(&:manager_id)
     @reports.each_value { |reports| reports.sort_by! { |position| sort_key(position) } }
@@ -21,7 +22,7 @@ class StaffHierarchy
         next if position.id == except
 
         department = position.department || department
-        result << Row.new(position, depth, department)
+        result << Row.new(position, depth, department, @paths[position.event_organization_id])
       end
       @reports.fetch(position&.id, []).reverse_each do |report|
         pending << [ report, depth + 1, department ]

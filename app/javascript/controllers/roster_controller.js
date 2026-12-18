@@ -1,0 +1,32 @@
+import { Controller } from "@hotwired/stimulus"
+
+export default class extends Controller {
+  static targets = ["filters", "row", "query", "status", "unit", "count", "apply"]
+
+  connect() {
+    this.filtersTarget.hidden = false
+    this.rows = this.rowTargets.map(row => ({
+      row, text: row.innerText.toLowerCase(), checkbox: row.querySelector("input[type=checkbox]")
+    }))
+    this.filter()
+  }
+
+  filter() {
+    const terms = this.queryTarget.value.toLowerCase().trim().split(/\s+/)
+    const status = this.statusTarget.value
+    const unit = this.unitTarget.value
+    for (const { row, text, checkbox } of this.rows) {
+      row.hidden = !terms.every(term => text.includes(term)) ||
+        (status && row.dataset.status !== status) || (unit && row.dataset.unit !== unit)
+      if (row.hidden && checkbox) checkbox.checked = false
+    }
+    this.count()
+  }
+
+  count() {
+    const shown = this.rows.filter(({ row }) => !row.hidden).length
+    const selected = this.rows.filter(({ checkbox }) => checkbox?.checked).length
+    this.countTarget.textContent = shown + " shown" + (selected ? " · " + selected + " selected" : "")
+    if (this.hasApplyTarget) this.applyTarget.disabled = !selected
+  }
+}

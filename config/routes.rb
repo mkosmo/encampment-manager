@@ -23,6 +23,13 @@ Rails.application.routes.draw do
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
   resources :events, only: %i[index show create edit update] do
+    resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
+    resource :roster, only: :show do
+      post :preview
+      post :import
+      patch :assign
+    end
+    resources :students, only: %i[edit update]
     resources :staff_assignments, path: "staff", only: %i[new create edit update destroy]
   end
   resources :role_assignments, only: %i[index create destroy]
