@@ -1,0 +1,8 @@
+<%= form_with url: scan_event_accountability_path(@event), class: "flex flex-wrap items-end gap-3" do |f| %>
+  <div class="grid min-w-0 flex-1 basis-48 gap-1">
+    <%= f.label :scan_code, "Find attendee by CAPID" %>
+    <%= f.text_field :scan_code, required: true, autocomplete: "off", inputmode: "numeric",
+      autofocus: true, placeholder: "Scan or type CAPID and press Enter" %>
+  </div>
+  <%= f.submit "Look up" %>
+<% end %>

@@ -27,6 +27,15 @@ class EventPolicy < ApplicationPolicy
       user.person_id == record.activity_director_id)
   end
 
+  def accountability?
+    manage_roster? || (user&.active_for_authentication? && user.person_id.present? &&
+      record.staff_assignments.exists?(person_id: user.person_id))
+  end
+
+  def logistics?
+    accountability?
+  end
+
   def view_roster?
     manage_roster? || roster_organization_ids.any?
   end

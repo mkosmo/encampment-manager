@@ -42,7 +42,8 @@ class EventsController < ApplicationController
     end
 
     def event_params
-      params.expect(event: %i[name orgid activity_director_identifier start_date end_date description registration_zone_url])
+      params.expect(event: %i[name orgid activity_director_identifier start_date end_date description registration_zone_url
+        checklist_barcode_type luggage_barcode_type])
     end
 
     def load_dashboard

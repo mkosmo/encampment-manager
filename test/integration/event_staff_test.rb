@@ -129,10 +129,12 @@ class EventStaffTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an ordinary position grants no editing or viewing rights" do
+  test "ordinary staff can operate accountability without managing positions or the student roster" do
     sign_in_as @staff
     get event_path(@event)
-    assert_response :forbidden
+    assert_response :success
+    assert_select "a", text: "Accountability"
+    assert_select "a", text: "Student roster", count: 0
     @staff.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
     get event_path(@event)
     assert_response :success

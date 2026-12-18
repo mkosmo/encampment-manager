@@ -23,6 +23,38 @@ Rails.application.routes.draw do
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
   resources :events, only: %i[index show create edit update] do
+    resources :arrival_windows, only: %i[index create] do
+      post :open, on: :member
+      patch :assign, on: :collection
+    end
+    resource :accountability, only: :show do
+      get :live
+      get :report
+      get :additions
+      post :snapshot
+      post :add
+      post :start
+      get :review
+      post :finish
+      post :transition
+      post :scan
+      get :checks
+      delete :delete_check
+      post :check
+      post :confirm
+      post :close
+    end
+    resource :logistics, controller: "logistics", only: :show do
+      post :issue
+      post :receive
+    end
+    resources :attendees, only: :show do
+      member do
+        patch :late
+        post :move
+        get :label
+      end
+    end
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
     resource :roster, only: :show do
       post :preview
@@ -32,5 +64,6 @@ Rails.application.routes.draw do
     resources :students, only: %i[edit update]
     resources :staff_assignments, path: "staff", only: %i[new create edit update destroy]
   end
+  resources :people, only: %i[index new create edit update]
   resources :role_assignments, only: %i[index create destroy]
 end

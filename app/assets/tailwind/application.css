@@ -48,6 +48,7 @@
 }
 
 @layer components {
+  .accountability-button { @apply rounded-md bg-cap px-4 py-3 font-bold text-white; }
   .shell { @apply mx-auto w-full max-w-7xl px-5 sm:px-10 lg:px-16; }
   .nav-link { @apply py-2 text-sm font-bold text-cap underline-offset-4 hover:underline; }
   .nav-link[aria-current="page"] { @apply border-b-3 border-scarlet; }

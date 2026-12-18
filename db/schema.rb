@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_18_011000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -50,6 +50,91 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
     t.uuid "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "arrival_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.string "name", null: false
+    t.datetime "opened_at"
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "name"], name: "index_arrival_windows_on_event_id_and_name", unique: true
+    t.index ["event_id"], name: "index_arrival_windows_on_event_id"
+    t.index ["event_id"], name: "one_open_arrival_window", unique: true, where: "((opened_at IS NOT NULL) AND (closed_at IS NULL))"
+  end
+
+  create_table "attendance_checks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "user_id", null: false
+    t.string "name", null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_attendance_checks_on_event_id"
+    t.index ["event_id"], name: "one_open_check_per_event", unique: true, where: "(closed_at IS NULL)"
+    t.index ["user_id"], name: "index_attendance_checks_on_user_id"
+  end
+
+  create_table "attendance_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "attendance_check_id", null: false
+    t.uuid "attendee_id", null: false
+    t.uuid "user_id"
+    t.string "status", default: "pending", null: false
+    t.datetime "confirmed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attendance_check_id", "attendee_id"], name: "idx_on_attendance_check_id_attendee_id_3ac957f24d", unique: true
+    t.index ["attendance_check_id"], name: "index_attendance_entries_on_attendance_check_id"
+    t.index ["attendee_id"], name: "index_attendance_entries_on_attendee_id"
+    t.index ["user_id"], name: "index_attendance_entries_on_user_id"
+  end
+
+  create_table "attendee_movements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "attendee_id", null: false
+    t.uuid "user_id", null: false
+    t.string "action", null: false
+    t.string "location", null: false
+    t.string "responsible_party"
+    t.datetime "return_due_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "arrival_note"
+    t.index ["attendee_id"], name: "index_attendee_movements_on_attendee_id"
+    t.index ["user_id"], name: "index_attendee_movements_on_user_id"
+  end
+
+  create_table "attendees", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.string "name", null: false
+    t.string "capid"
+    t.string "assignment", null: false
+    t.string "organization"
+    t.string "home_unit"
+    t.string "shirt_size"
+    t.boolean "student", null: false
+    t.boolean "cadet", null: false
+    t.string "status", default: "expected", null: false
+    t.string "location"
+    t.datetime "last_seen_at"
+    t.datetime "return_due_at"
+    t.datetime "signed_in_at"
+    t.datetime "signed_out_at"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "arrival_window_id"
+    t.uuid "arrived_window_id"
+    t.boolean "expected_late", default: false, null: false
+    t.string "late_note"
+    t.index ["arrival_window_id"], name: "index_attendees_on_arrival_window_id"
+    t.index ["arrived_window_id"], name: "index_attendees_on_arrived_window_id"
+    t.index ["event_id", "capid"], name: "index_attendees_on_event_id_and_capid", unique: true
+    t.index ["event_id", "person_id"], name: "index_attendees_on_event_id_and_person_id", unique: true
+    t.index ["event_id", "status"], name: "index_attendees_on_event_id_and_status"
+    t.index ["event_id"], name: "index_attendees_on_event_id"
+    t.index ["person_id"], name: "index_attendees_on_person_id"
   end
 
   create_table "capwatch_achievement_step_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1102,6 +1187,24 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
     t.index ["vin_id"], name: "index_capwatch_vehicles_on_vin_id"
   end
 
+  create_table "equipment_issues", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "returned_by_id"
+    t.string "item", null: false
+    t.integer "quantity", default: 1, null: false
+    t.boolean "returnable", default: true, null: false
+    t.datetime "returned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.index ["event_id"], name: "index_equipment_issues_on_event_id"
+    t.index ["person_id"], name: "index_equipment_issues_on_person_id"
+    t.index ["returned_by_id"], name: "index_equipment_issues_on_returned_by_id"
+    t.index ["user_id"], name: "index_equipment_issues_on_user_id"
+    t.check_constraint "quantity > 0", name: "positive_equipment_quantity"
+  end
+
   create_table "event_organizations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "event_id", null: false
     t.uuid "parent_id"
@@ -1124,6 +1227,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
     t.text "registration_zone_url"
     t.uuid "activity_director_id"
     t.string "registration_zone_experience_id"
+    t.datetime "roster_frozen_at"
+    t.datetime "processing_started_at"
+    t.string "checklist_barcode_type", default: "code128", null: false
+    t.string "luggage_barcode_type", default: "datamatrix", null: false
+    t.string "accountability_phase", default: "preparation", null: false
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
@@ -1275,6 +1383,22 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_007000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "arrival_windows", "events"
+  add_foreign_key "attendance_checks", "events"
+  add_foreign_key "attendance_checks", "users"
+  add_foreign_key "attendance_entries", "attendance_checks"
+  add_foreign_key "attendance_entries", "attendees"
+  add_foreign_key "attendance_entries", "users"
+  add_foreign_key "attendee_movements", "attendees"
+  add_foreign_key "attendee_movements", "users"
+  add_foreign_key "attendees", "arrival_windows"
+  add_foreign_key "attendees", "arrival_windows", column: "arrived_window_id"
+  add_foreign_key "attendees", "events"
+  add_foreign_key "attendees", "people"
+  add_foreign_key "equipment_issues", "events"
+  add_foreign_key "equipment_issues", "people"
+  add_foreign_key "equipment_issues", "users"
+  add_foreign_key "equipment_issues", "users", column: "returned_by_id"
   add_foreign_key "event_organizations", "event_organizations", column: "parent_id"
   add_foreign_key "event_organizations", "events"
   add_foreign_key "events", "people", column: "activity_director_id"

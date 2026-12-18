@@ -4,6 +4,8 @@ class Person < ApplicationRecord
 
   belongs_to :local_created_by, class_name: "User", optional: true
   has_many :directed_events, class_name: "Event", foreign_key: :activity_director_id, dependent: :restrict_with_error
+  has_many :equipment_issues, dependent: :restrict_with_error
+  has_many :attendees, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
   has_many :role_assignments, dependent: :restrict_with_error

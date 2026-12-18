@@ -1,0 +1,67 @@
+module Accountability
+  class Roster
+    def initialize(event)
+      @event = event
+    end
+
+    def additions
+      ids = [ @event.activity_director_id ] + @event.staff_assignments.pluck(:person_id) +
+        @event.students.where(slotted: [ true, nil ]).pluck(:person_id)
+      people = Person.where(id: ids.compact.uniq - @event.attendees.pluck(:person_id)).includes(:capwatch_member)
+      attendees = people.map { |person| Attendee.new(event: @event, person: person) }
+      profiles(attendees).values.map do |profile|
+        profile.attendee.tap { |attendee| attendee.assign_attributes(profile.details) }
+      end
+    end
+
+    def profile(attendee)
+      profiles([ attendee ]).fetch(attendee.person_id)
+    end
+
+    # Load assignments in batches for the dashboard. Keep the whole management chain
+    # available for inherited departments even when printing only one attendee.
+    def profiles(attendees)
+      return {} if attendees.empty?
+
+      paths = @event.event_organizations.paths
+      positions = @event.staff_assignments.order(:created_at, :id).index_by(&:id)
+      by_person = positions.values.group_by(&:person_id)
+      students = @event.students.where(person_id: attendees.map(&:person_id))
+        .select(:id, :person_id, :first_name, :last_name, :grade, :unit, :shirt_size, :shirt_size_override,
+          :slotted, :event_organization_id).index_by(&:person_id)
+
+      attendees.to_h do |attendee|
+        id = attendee.person_id
+        student = students[id]
+        units = [ paths[student&.event_organization_id] ]
+        roles = []
+        roles << [ "Activity director", nil ] if id == @event.activity_director_id
+        by_person.fetch(id, []).each do |position|
+          units << paths[position.event_organization_id]
+          manager = position
+          manager = positions[manager.manager_id] while manager && !manager.department
+          roles << [ position.title.presence || "Staff", manager&.department ]
+        end
+        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq) ]
+      end
+    end
+
+    def freeze!
+      raise ArgumentError, "Roster already created." if @event.roster_frozen_at
+      raise ArgumentError, "Assign an activity director first." unless @event.activity_director
+
+      additions.each(&:save!)
+      @event.update!(roster_frozen_at: Time.current)
+    end
+
+    def add!(person_id)
+      raise ArgumentError, "Accountability is closed." if @event.accountability_closed?
+      raise ArgumentError, "Create the roster first." unless @event.roster_frozen_at
+
+      attendee = additions.find { |a| a.person_id == person_id }
+      raise ArgumentError, "Choose a new staff member or eligible student." unless attendee
+
+      attendee.save!
+    end
+  end
+end

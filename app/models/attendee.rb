@@ -1,0 +1,65 @@
+class Attendee < ApplicationRecord
+  has_paper_trail
+  self.filter_attributes += %i[name capid location]
+  belongs_to :event
+  belongs_to :person
+  belongs_to :arrival_window, optional: true
+  belongs_to :arrived_window, class_name: "ArrivalWindow", optional: true
+  normalizes :late_note, with: ->(value) { value.strip.presence }
+  validates :late_note, length: { maximum: 120 }
+  validate :windows_belong_to_event
+  has_many :movements, class_name: "AttendeeMovement", dependent: :restrict_with_error
+  has_many :attendance_entries, dependent: :restrict_with_error
+
+  STATUSES = {
+    "expected" => "Not arrived", "arrived" => "At drop-off", "transit" => "In transit",
+    "present" => "Signed in", "away" => "Temporarily out", "departed" => "Signed out",
+    "absent" => "No-show"
+  }.freeze
+  ACTIVE = %w[arrived transit present].freeze
+  validates :name, :assignment, presence: true
+  validates :status, inclusion: { in: STATUSES.keys }
+
+  def equipment_issues
+    event.equipment_issues.where(person_id: person_id)
+  end
+
+  def overdue?
+    return_due_at.present? && return_due_at <= Time.current
+  end
+
+  def arrival_warning(window)
+    return unless window && %w[expected absent].include?(status)
+    return if arrival_window_id == window.id
+
+    expected = arrival_window ? "Expected during #{arrival_window.name}" : "No assigned window"
+    "#{expected}. Current window is #{window.name}. Arrival is allowed and will be logged."
+  end
+
+  def awaiting_sign_in?
+    %w[expected absent arrived transit].include?(status)
+  end
+
+  def actions
+    return [] if event.accountability_closed? || event.accountability_phase == "preparation"
+
+    options = case status
+    when "expected" then event.in_processing? ? %w[drop_off no_show] : []
+    when "absent" then event.in_processing? ? %w[drop_off] : []
+    when "arrived", "transit" then %w[relocate sign_out]
+    when "present" then %w[relocate leave sign_out]
+    when "away" then %w[return]
+    else []
+    end
+    options.delete("no_show") if expected_late?
+    options.unshift("sign_in") if awaiting_sign_in? && (event.in_processing? || %w[arrived transit].include?(status))
+    options
+  end
+
+  private
+    def windows_belong_to_event
+      [ arrival_window, arrived_window ].compact.each do |window|
+        errors.add(:arrival_window, "must belong to this event") unless window.event_id == event_id
+      end
+    end
+end

@@ -29,8 +29,7 @@ class RoleAccess
     return visible unless permission == :view && @person
 
     visible.or(Event.where(activity_director_id: @person.id))
-      .or(Event.where(id: managed_positions.select(:event_id)))
-      .or(Event.where(id: @person.staff_assignments.where.not(event_organization_id: nil).select(:event_id)))
+      .or(Event.where(id: @person.staff_assignments.select(:event_id)))
   end
 
   def managed_positions

@@ -1,0 +1,82 @@
+module Accountability
+  # A request-local view of a roster entry. Never save refreshed details over the snapshot.
+  class Profile
+    attr_reader :attendee, :student, :roles, :paths
+    delegate :person, to: :attendee
+    delegate :capid, to: :person
+
+    def initialize(attendee, student, roles, paths)
+      @attendee = attendee
+      @student = student
+      @roles = roles
+      @paths = paths
+    end
+
+    def name
+      person.display_name || registration_name || attendee.name || "Member unavailable"
+    end
+
+    def home_unit
+      member = person.capwatch_member
+      return student.unit if student&.unit.present? && member&.unit.blank?
+
+      [ member&.region, member&.wing, member&.unit ].compact_blank.join("-").presence || person.local_unit
+    end
+
+    def student?
+      student.present?
+    end
+
+    def cadet?
+      student? || person.capwatch_member&.record_type == "CADET" || person.rank.to_s.upcase.start_with?("C/") ||
+        (person.display_name.blank? && attendee.cadet?)
+    end
+
+    STAFF_FILTERS = { "All staff" => "staff", "Cadet cadre" => "cadre", "Senior staff" => "senior" }.freeze
+
+    def staff_groups
+      return [] if roles.empty?
+
+      groups = [ "staff" ]
+      groups << "cadre" if cadet? && !student?
+      groups << "senior" if !cadet? && capid.present?
+      groups
+    end
+
+    def shirt_size
+      student&.effective_shirt_size
+    end
+
+    def assignment
+      titles = roles.map { |title, department| [ title, department ].compact.join(" · ") }
+      titles << (student.eligible? ? "Student" : "Student (not slotted)") if student?
+      titles.uniq.join(" / ").presence || "No current assignment"
+    end
+
+    def organization
+      paths.join(" / ").presence
+    end
+
+    def warning
+      return "Registration missing. Verify this attendee before proceeding." if attendee.student? && !student?
+      return "Student is no longer slotted." if student? && !student.eligible?
+      return "Staff assignment missing." if roles.empty? && !student?
+      return "Current member details unavailable. Showing roster name." if person.display_name.blank? && registration_name.blank?
+    end
+
+    def details
+      { name: name, capid: capid, home_unit: home_unit, student: student?, cadet: cadet?,
+        shirt_size: shirt_size, assignment: assignment, organization: organization }
+    end
+
+    def revision
+      Digest::SHA256.hexdigest([ attendee.event.name, attendee.person_id, details, warning, attendee.arrival_window_id,
+        attendee.expected_late?, attendee.late_note, attendee.event.current_arrival_window&.id ].to_json)
+    end
+
+    private
+      def registration_name
+        [ student.grade, student.first_name, student.last_name ].compact.join(" ") if student?
+      end
+  end
+end

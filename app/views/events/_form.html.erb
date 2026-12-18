@@ -45,6 +45,19 @@
     <%= form.label :registration_zone_url, "Registration Zone link" %>
     <%= form.url_field :registration_zone_url, placeholder: "https://", pattern: "https://.+" %>
   </div>
+  <fieldset>
+    <legend class="mb-2 font-bold">Barcode types</legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid gap-2">
+        <%= form.label :checklist_barcode_type, "Sign-in checklist" %>
+        <%= form.select :checklist_barcode_type, Event::BARCODE_TYPES %>
+      </div>
+      <div class="grid gap-2">
+        <%= form.label :luggage_barcode_type, "Luggage tag" %>
+        <%= form.select :luggage_barcode_type, Event::BARCODE_TYPES %>
+      </div>
+    </div>
+  </fieldset>
   <div class="flex items-center gap-5">
     <%= form.submit event.persisted? ? "Save changes" : "Create event" %>
     <%= link_to "Cancel", event_path(event) if event.persisted? %>

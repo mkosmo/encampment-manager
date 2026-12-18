@@ -2,13 +2,48 @@ class Event < ApplicationRecord
   has_paper_trail
   has_rich_text :description
 
+  BARCODE_TYPES = {
+    "Code 93" => "code93", "Code 39" => "code39", "Data Matrix" => "datamatrix",
+    "QR" => "qrcode", "Code 128" => "code128"
+  }.freeze
+  validates :checklist_barcode_type, :luggage_barcode_type, inclusion: { in: BARCODE_TYPES.values }
+
   belongs_to :activity_director, class_name: "Person", optional: true
   validates :activity_director, presence: { message: "must be a CAPWATCH member or a local person" }
+  has_many :equipment_issues, dependent: :restrict_with_error
+  has_many :arrival_windows, dependent: :restrict_with_error
+  has_many :attendees, dependent: :restrict_with_error
+  has_many :attendance_checks, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :event_organizations, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
   belongs_to :organization, class_name: "CAPWATCH::Organization", foreign_key: :orgid, primary_key: :orgid
   has_many :role_assignments, dependent: :restrict_with_error
+
+  ACCOUNTABILITY_PHASES = {
+    "preparation" => "Preparation", "in_processing" => "In-processing open",
+    "active" => "Active", "out_processing" => "Out-processing", "closed" => "Accountability closed"
+  }.freeze
+  validates :accountability_phase, inclusion: { in: ACCOUNTABILITY_PHASES.keys }
+
+  def arrival_revision(people = nil)
+    window = current_arrival_window
+    scope = window ? window.attendees : attendees
+    rows = people ? people.map { |person| [ person.id, person.lock_version ] } : scope.pluck(:id, :lock_version)
+    Digest::SHA256.hexdigest([ updated_at, window&.id, rows.sort ].to_json)
+  end
+
+  def current_arrival_window
+    arrival_windows.open_now.first
+  end
+
+  def in_processing?
+    accountability_phase == "in_processing"
+  end
+
+  def accountability_closed?
+    accountability_phase == "closed"
+  end
 
   DESCRIPTION_TAGS = %w[div p br strong b em i del s strike h1 blockquote pre code ol ul li a].freeze
 

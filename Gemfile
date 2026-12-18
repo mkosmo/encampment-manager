@@ -14,6 +14,7 @@ gem "paper_trail"
 gem "pg", "~> 1.1"
 gem "propshaft"
 gem "puma", ">= 7.1"
+gem "pagy", "~> 43.8"
 gem "pundit", "~> 2.5"
 gem "rqrcode", "~> 3.2"
 gem "ruby-vips", "~> 2.3", require: false
