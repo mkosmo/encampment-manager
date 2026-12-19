@@ -104,14 +104,33 @@ class AccountManagementTest < ActionDispatch::IntegrationTest
     assert_nil AccountInvitation.find_by_token_for(:activation, token)
   end
 
-  test "shared alternate and missing addresses cannot be invited" do
-    other = CAPWATCH::MemberContact.create!(capid: "222", record_type: "EMAIL",
-      priority: "SECONDARY", contact: "AVERY@example.org")
+  test "parent and secondary contacts do not block a unique primary personal email" do
+    CAPWATCH::MemberContact.create!(capid: "222", record_type: "EMAIL", priority: "SECONDARY", contact: "AVERY@example.org")
+    CAPWATCH::MemberContact.create!(capid: "333", record_type: "CADET PARENT EMAIL", priority: "PRIMARY", contact: @contact.contact)
+    get accounts_path
+    assert_not_includes response.body, "Shared email"
+    assert_difference "AccountInvitation.count", 1 do
+      post invite_accounts_path, params: { capid: @person.capid }
+    end
+    assert @person.reload.account_invitation.available?
+  end
+
+  test "existing account emails remain unavailable for invitations" do
+    @contact.update!(contact: users(:two).email.upcase)
+    get accounts_path
+    assert_includes response.body, "Email already linked"
+    assert_no_difference "AccountInvitation.count" do
+      post invite_accounts_path, params: { capid: @person.capid }
+    end
+  end
+
+  test "shared primary and missing addresses cannot be invited" do
+    CAPWATCH::MemberContact.create!(capid: "222", record_type: " email ",
+      priority: " primary ", contact: " AVERY@example.org ")
     get accounts_path
     assert_includes response.body, "Shared email"
     assert_no_difference "AccountInvitation.count" do
       post invite_accounts_path, params: { capid: @person.capid }
-      other.destroy!
       @contact.destroy!
       post invite_accounts_path, params: { capid: @person.capid }
     end

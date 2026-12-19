@@ -1,9 +1,8 @@
 class InvitationAddress
-  # Use only the member's own primary email. Shared addresses include other
-  # members' secondary and parent contacts, even outside the admin's scope.
   def self.lookup(capids, issues: {})
-    candidates = CAPWATCH::MemberContact.where(capid: CAPWATCH::Member.where(capid: capids.compact).select(:capid))
-      .where("upper(btrim(record_type)) = 'EMAIL' AND upper(btrim(priority)) = 'PRIMARY'").group_by(&:capid)
+    # Compare primary personal emails across all units, including those outside the admin's scope.
+    primary_emails = CAPWATCH::MemberContact.where("upper(btrim(record_type)) = 'EMAIL' AND upper(btrim(priority)) = 'PRIMARY'")
+    candidates = primary_emails.where(capid: CAPWATCH::Member.where(capid: capids.compact).select(:capid)).group_by(&:capid)
     addresses = candidates.filter_map do |capid, rows|
       email = rows.first.contact.to_s.strip.downcase
       reason = if !rows.one?
@@ -21,7 +20,7 @@ class InvitationAddress
     end.to_h
     return {} if addresses.empty?
 
-    shared = CAPWATCH::MemberContact.where("lower(btrim(contact)) IN (?)", addresses.values)
+    shared = primary_emails.where("lower(btrim(contact)) IN (?)", addresses.values)
       .group("lower(btrim(contact))").having("count(distinct capid) > 1")
       .pluck(Arel.sql("lower(btrim(contact))"))
     taken = User.where("lower(email) IN (?)", addresses.values).pluck(:email).map(&:downcase)
