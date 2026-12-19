@@ -38,7 +38,7 @@
   a, summary { @apply text-cap underline-offset-4 hover:underline; }
   button, summary, [type="submit"] { @apply cursor-pointer; }
   :focus-visible { @apply outline-3 outline-offset-3 outline-cap; }
-  input:is([type="text"], [type="email"], [type="password"], [type="date"], [type="url"]), select {
+  input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="date"], [type="url"]), select {
     @apply block min-h-12 w-full min-w-0 rounded-md border border-silver bg-white px-3 text-base text-ink;
   }
   label:not([for$="remember_me"]) { @apply text-sm font-bold; }

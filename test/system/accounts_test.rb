@@ -52,11 +52,30 @@ class AccountsTest < ApplicationSystemTestCase
     end
     select "Winter Camp", from: "Event staff"
     assert_text "of 26"
+    assert_equal find_field("Event staff").rect.y, find_field("Search").rect.y
+    original_size = page.current_window.size
+    begin
+      page.current_window.resize_to(360, 740)
+      assert page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")
+      assert_operator find_field("Search").rect.y, :>, find_field("Event staff").rect.y
+    ensure
+      page.current_window.resize_to(*original_size)
+    end
     click_link "Next"
-    assert_text "Page 2"
+    assert_text "Page 2 of 2"
+    within "nav[aria-label='Account pages']" do
+      select "50", from: "Per page"
+      assert_text "1–26 of 26 · Page 1 of 1"
+      assert_no_link "Next"
+    end
+    assert_equal find_field("Event staff").rect.height, find_field("Search").rect.height
+    fill_in "Search", with: "absent"
+    assert_text "0 results"
+    assert_no_button "Apply", disabled: :all
     fill_in "Search", with: "Jones"
     assert_text "of 2 · Page 1"
     assert_no_text "Smith"
+    assert_select "Per page", selected: "50"
     check "Select page"
     assert_text "2 selected"
     select "Invite", from: "Action"
