@@ -108,7 +108,7 @@ jobs:
           KAMAL_SSH_PORT: ${{ vars.KAMAL_SSH_PORT || '22' }}
           KAMAL_SETUP: ${{ vars.KAMAL_SETUP || 'false' }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
           ENCAMPMENT_MANAGER_DATABASE_PASSWORD: ${{ secrets.ENCAMPMENT_MANAGER_DATABASE_PASSWORD }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
