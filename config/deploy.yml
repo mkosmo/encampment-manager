@@ -35,9 +35,23 @@ registry:
 env:
   secret:
     - RAILS_MASTER_KEY
+<% if ENV["MAIL_DELIVERY_METHOD"] == "smtp2go" %>
+    - SMTP2GO_API_KEY
+<% elsif ENV["SMTP_ADDRESS"].present? %>
+    - SMTP_USERNAME
+    - SMTP_PASSWORD
+<% end %>
     - ENCAMPMENT_MANAGER_DATABASE_PASSWORD
   clear:
     APP_HOST: <%= ENV.fetch("APP_HOST").inspect %>
+    MAIL_DELIVERY_METHOD: <%= ENV.fetch("MAIL_DELIVERY_METHOD", "smtp").inspect %>
+<% if ENV["MAIL_DELIVERY_METHOD"] == "smtp2go" %>
+    MAIL_FROM: <%= ENV.fetch("MAIL_FROM").inspect %>
+<% elsif ENV["SMTP_ADDRESS"].present? %>
+    SMTP_ADDRESS: <%= ENV.fetch("SMTP_ADDRESS").inspect %>
+    SMTP_PORT: <%= ENV.fetch("SMTP_PORT", "587").inspect %>
+    MAIL_FROM: <%= ENV.fetch("MAIL_FROM").inspect %>
+<% end %>
     DB_HOST: encampment_manager-db
     SOLID_QUEUE_IN_PUMA: true
 

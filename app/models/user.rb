@@ -9,6 +9,10 @@ class User < ApplicationRecord
 
   include TwoFactorSecurity
 
+  validates :account_state, inclusion: { in: %w[enabled disabled archived] }
+  # Record the change without putting password hashes in PaperTrail.
+  before_update :record_password_change, if: :will_save_change_to_encrypted_password?
+
   has_paper_trail skip: %i[
     encrypted_password reset_password_token confirmation_token unlock_token otp_secret otp_backup_codes consumed_timestep
   ]
@@ -26,10 +30,12 @@ class User < ApplicationRecord
 
   # Devise runs this for new sign-ins and when restoring a session.
   def active_for_authentication?
-    super && capwatch_access?
+    account_state == "enabled" && super && capwatch_access?
   end
 
   def inactive_message
+    return :inactive unless account_state == "enabled"
+
     capwatch_access? ? super : :membership_unavailable
   end
 
@@ -42,6 +48,10 @@ class User < ApplicationRecord
   end
 
   private
+    def record_password_change
+      self.password_changed_at = Time.current
+    end
+
     def capwatch_access?
       return true if person_id.nil?
 

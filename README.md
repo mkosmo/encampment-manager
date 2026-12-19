@@ -69,6 +69,47 @@ The mapping layer supports Google issuer aliases. Provider redirects, token
 verification and sign-in callbacks are separate work. A lookup alone does
 not establish a session.
 
+## Account administration
+
+Open **Accounts** or **Staff accounts** from an event. The directory lists
+existing people under your authority. Organization and global admins can also
+invite a CAPWATCH member by CAPID before a local Person exists. Event admins
+can invite their director and staff by selecting rows in the event directory.
+No role is granted by sending an invitation.
+
+The scope excludes yourself and anyone with an explicit grant, staff position
+or directorship outside your administrative coverage. Use the event filter
+and **No account** to select invitees. Selections apply to one page (up to
+100 people). Changing filters or pages resets the selection. A rejected
+selection applies no changes. Review shared or missing addresses in CAPWATCH.
+Invitations use the unique primary member email and expire after 72 hours.
+Resend replaces the link. Revoke invalidates it. Solid Queue handles delivery.
+Sent means the mail service accepted the message.
+
+Disable and archive both block login and invalidate sessions. Restore
+re-enables the existing account with its original roles and MFA settings.
+CAPWATCH and Devise checks still apply. PaperTrail records invitation and
+account changes. Tokens and passwords stay out of audit records.
+
+### Production email
+
+Set GitHub production environment variables `MAIL_FROM` (verified sender)
+and `APP_HOST` (public HTTPS hostname). Choose one delivery method for
+invitations and Devise mail, then redeploy.
+
+| MAIL_DELIVERY_METHOD | Additional variables | Environment secrets |
+| --- | --- | --- |
+| `smtp` (default) | `SMTP_ADDRESS`, `SMTP_PORT` (default 587, authenticated STARTTLS) | `SMTP_USERNAME`, `SMTP_PASSWORD` |
+| `smtp2go` | None | `SMTP2GO_API_KEY` |
+
+For SMTP2GO, verify the sending domain and create an API key allowed to use
+the [MIME email endpoint](https://developers.smtp2go.com/reference/send-mime-email).
+Use an API key, distinct from SMTP login credentials. Allow outbound HTTPS
+to `api.smtp2go.com`. The adapter handles To and Cc, rejects Bcc and treats
+partial acceptance as failure. It does not retry through another provider.
+Review failed deliveries before resending. Disable click tracking for
+authentication links and keep invitation URLs out of proxy logs and caches.
+
 ## Two-factor authentication
 
 Run `bundle install` and `bin/rails db:migrate` before serving requests. Keep the

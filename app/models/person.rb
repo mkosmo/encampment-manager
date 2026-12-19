@@ -9,6 +9,7 @@ class Person < ApplicationRecord
   has_many :students, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
   has_many :role_assignments, dependent: :restrict_with_error
+  has_one :account_invitation, dependent: :restrict_with_error
   has_one :user, dependent: :restrict_with_error
   has_many :federation_mappings, dependent: :restrict_with_error
   belongs_to :capwatch_member, class_name: "CAPWATCH::Member", primary_key: :capid,

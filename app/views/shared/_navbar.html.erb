@@ -11,6 +11,7 @@
             <%= link_to "People", people_path, class: "nav-link", aria: { current: ("page" if controller_name == "people") } %>
           <% end %>
           <% if policy(RoleAssignment).index? %>
+            <%= link_to "Accounts", accounts_path, class: "nav-link", aria: { current: ("page" if controller_name == "accounts") } %>
             <%= link_to "Manage roles", role_assignments_path, class: "nav-link", aria: { current: ("page" if controller_name == "role_assignments") } %>
           <% end %>
           <%= link_to "Security", two_factor_path, class: "nav-link", aria: { current: ("page" if controller_name == "two_factors") } %>

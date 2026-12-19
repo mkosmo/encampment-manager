@@ -1,0 +1,161 @@
+require "test_helper"
+
+class AccountManagementTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+  include ActiveJob::TestHelper
+
+  setup do
+    @actor = users(:one)
+    @actor.update!(person: Person.create!(local_name: "Operator"), otp_required_for_login: true,
+      otp_secret: User.generate_otp_secret)
+    @wing = CAPWATCH::Organization.create!(orgid: "100", name: "Test Wing")
+    @unit = CAPWATCH::Organization.create!(orgid: "101", next_level: 100, name: "Test Unit")
+    @actor.person.role_assignments.create!(role: "admin", scope_type: "organization", orgid: "100")
+    @event = Event.create!(organization: @unit, name: "Training", activity_director: @actor.person)
+    @person = Person.create!(capid: "00981")
+    CAPWATCH::Member.create!(capid: @person.capid, orgid: "101", name_first: "Avery", name_last: "Example")
+    @contact = CAPWATCH::MemberContact.create!(capid: @person.capid, record_type: "EMAIL", priority: "PRIMARY",
+      contact: "avery@example.org")
+    @event.staff_assignments.create!(person: @person)
+    sign_in @actor
+  end
+
+  test "even a global admin cannot select themselves through an event filter" do
+    @actor.person.role_assignments.create!(role: "admin", scope_type: "global")
+    post accounts_path, params: { event_id: @event.id, person_ids: [ @actor.person_id ], operation: "archive" }
+    assert_response :forbidden
+    assert_equal "enabled", @actor.reload.account_state
+  end
+
+  test "an event administrator can invite their staff but cannot select another event or another admin outside it" do
+    @actor.person.role_assignments.destroy_all
+    @actor.person.role_assignments.create!(role: "admin", scope_type: "event", event: @event)
+    hidden = Person.create!(local_name: "Elsewhere")
+    hidden.role_assignments.create!(role: "admin", scope_type: "organization", orgid: "100")
+    get accounts_path(event_id: @event.id, account_search: "avery@example.org")
+    assert_select "input[name='person_ids[]']", count: 1
+    assert_no_match "Elsewhere", response.body
+    post accounts_path, params: { event_id: @event.id, person_ids: [ hidden.id ], operation: "archive" }
+    assert_response :forbidden
+    post accounts_path, params: { event_id: @event.id, person_ids: [ @person.id ], operation: "invite" }
+    assert_response :see_other
+    record = @person.reload.account_invitation
+    @actor.person.role_assignments.destroy_all
+    assert_no_difference "ActionMailer::Base.deliveries.size" do
+      AccountInvitationJob.perform_now(record.id, record.generation)
+    end
+    assert_equal "blocked", record.reload.status
+    assert_equal @actor.id, record.versions.last.whodunnit
+    get accounts_path
+    assert_response :forbidden
+  end
+
+  test "single invitation creates a person, expires and cannot be replayed" do
+    CAPWATCH::Member.create!(capid: "003", orgid: "101")
+    CAPWATCH::MemberContact.create!(capid: "003", record_type: "EMAIL", priority: "PRIMARY", contact: "single@example.org")
+    assert_difference "Person.count", 1 do
+      post invite_accounts_path, params: { capid: "003" }
+    end
+    person = Person.find_by!(capid: "003")
+    assert_equal @actor.id, person.versions.first.whodunnit
+    invitation = person.account_invitation
+    token = invitation.generate_token_for(:activation)
+    sign_out @actor
+    travel 73.hours do
+      assert_no_difference "User.count" do
+        post activation_path, params: { token: token, password: "unique-password", password_confirmation: "unique-password" }
+      end
+      assert_redirected_to root_path
+    end
+  end
+
+  test "password changes are audited without storing password hashes" do
+    user = users(:two)
+    PaperTrail.request(whodunnit: user.id) { user.update!(password: "new-test-password") }
+    version = user.versions.last
+    assert_equal user.id, version.whodunnit
+    assert_includes version.object_changes, "password_changed_at"
+    assert_not_includes version.object_changes, "encrypted_password"
+  end
+
+  test "multiple positions yield one selectable person and one invitation" do
+    @event.staff_assignments.create!(person: @person, title: "Second duty")
+    get accounts_path(event_id: @event.id, account_search: "Avery")
+    assert_response :success
+    assert_select "input[name='person_ids[]']", count: 1
+    assert_enqueued_jobs 1, only: AccountInvitationJob do
+      post accounts_path, params: { event_id: @event.id, operation: "invite", person_ids: [ @person.id, @person.id ] }
+    end
+    invitation = @person.reload.account_invitation
+    assert_equal @actor.id, invitation.versions.first.whodunnit
+    AccountInvitationJob.perform_now(invitation.id, invitation.generation)
+    assert_equal "sent", invitation.reload.status
+    assert_equal [ @contact.contact ], ActionMailer::Base.deliveries.last.to
+    token = invitation.generate_token_for(:activation)
+    sign_out @actor
+    get activation_path(token: token)
+    assert_response :success
+    post activation_path, params: { token: token, password: "unique-password", password_confirmation: "unique-password" }
+    assert_redirected_to new_user_session_path
+    assert @person.reload.user.confirmed?
+    assert_equal "accepted", invitation.reload.status
+    assert_not invitation.available?
+    assert_not_includes invitation.versions.to_json, token
+    assert_nil AccountInvitation.find_by_token_for(:activation, token)
+  end
+
+  test "shared alternate and missing addresses cannot be invited" do
+    other = CAPWATCH::MemberContact.create!(capid: "222", record_type: "EMAIL",
+      priority: "SECONDARY", contact: "AVERY@example.org")
+    get accounts_path
+    assert_includes response.body, "Shared email"
+    assert_no_difference "AccountInvitation.count" do
+      post invite_accounts_path, params: { capid: @person.capid }
+      other.destroy!
+      @contact.destroy!
+      post invite_accounts_path, params: { capid: @person.capid }
+    end
+  end
+
+  test "revocation and changed contact information invalidate links" do
+    post invite_accounts_path, params: { capid: @person.capid }
+    invitation = @person.reload.account_invitation
+    old = invitation.generate_token_for(:activation)
+    post accounts_path, params: { person_ids: [ @person.id ], operation: "resend" }
+    assert_nil AccountInvitation.find_by_token_for(:activation, old)
+    @contact.update!(contact: "changed@example.org")
+    assert_not invitation.reload.available?
+    post accounts_path, params: { person_ids: [ @person.id ], operation: "revoke" }
+    assert_equal "revoked", invitation.reload.status
+  end
+
+  test "archive disables an administrator and restores without deleting their grants" do
+    target = users(:two)
+    target.update!(person: @person)
+    @person.role_assignments.create!(scope_type: "organization", orgid: "101", role: "admin")
+    %w[disable archive restore].each do |operation|
+      previous = target.authenticatable_salt
+      post accounts_path, params: { person_ids: [ @person.id ], operation: operation }
+      assert_response :see_other
+      assert_equal operation == "restore", target.reload.active_for_authentication?
+      assert_not_equal previous, target.authenticatable_salt
+      assert_equal @actor.id, target.versions.last.whodunnit
+    end
+    assert_equal 1, @person.role_assignments.count
+  end
+
+  test "rejects the whole batch on self, outside event or broader grant" do
+    outside = Person.create!(local_name: "Other")
+    unit = CAPWATCH::Organization.create!(orgid: "102")
+    Event.create!(name: "Outside", activity_director: outside, organization: unit)
+    @event.staff_assignments.create!(person: outside)
+    [ @actor.person_id, outside.id ].each do |id|
+      post accounts_path, params: { event_id: @event.id, person_ids: [ @person.id, id ], operation: "invite" }
+      assert_response :forbidden
+    end
+    @person.role_assignments.create!(scope_type: "global", role: "viewer")
+    post accounts_path, params: { person_ids: [ @person.id ], operation: "invite" }
+    assert_response :forbidden
+    assert_empty AccountInvitation.all
+  end
+end

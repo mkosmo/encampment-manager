@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_18_011000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_19_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
+
+  create_table "account_invitations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "person_id", null: false
+    t.uuid "inviter_id", null: false
+    t.string "email", null: false
+    t.string "status", null: false
+    t.integer "generation", default: 0, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["inviter_id"], name: "index_account_invitations_on_inviter_id"
+    t.index ["person_id"], name: "index_account_invitations_on_person_id", unique: true
+  end
 
   create_table "action_text_rich_texts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
@@ -679,6 +692,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_011000) do
     t.date "date_mod"
     t.boolean "do_not_contact"
     t.text "contact_name"
+    t.index "lower(btrim(contact))", name: "idx_contact_normalized"
     t.index ["capid", "record_type", "priority"], name: "idx_on_capid_record_type_priority_ac822ef5f9"
   end
 
@@ -1351,6 +1365,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_18_011000) do
     t.boolean "otp_required_for_login", default: false, null: false
     t.string "otp_backup_codes", default: [], null: false, array: true
     t.integer "otp_session_version", default: 0, null: false
+    t.string "account_state", default: "enabled", null: false
+    t.datetime "password_changed_at"
+    t.index ["account_state"], name: "index_users_on_account_state"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["person_id"], name: "index_users_on_person_id", unique: true

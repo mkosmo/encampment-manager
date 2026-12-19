@@ -102,6 +102,13 @@ jobs:
       - name: Deploy signed release over SSH
         id: deploy
         env:
+          MAIL_DELIVERY_METHOD: ${{ vars.MAIL_DELIVERY_METHOD || 'smtp' }}
+          SMTP2GO_API_KEY: ${{ secrets.SMTP2GO_API_KEY }}
+          SMTP_ADDRESS: ${{ vars.SMTP_ADDRESS }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           APP_HOST: ${{ vars.APP_HOST }}
           KAMAL_HOST: ${{ vars.KAMAL_HOST || vars.APP_HOST }}
           KAMAL_SSH_USER: ${{ vars.KAMAL_SSH_USER }}
