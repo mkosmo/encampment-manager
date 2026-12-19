@@ -60,6 +60,6 @@
   </fieldset>
   <div class="flex items-center gap-5">
     <%= form.submit event.persisted? ? "Save changes" : "Create event" %>
-    <%= link_to "Cancel", event_path(event) if event.persisted? %>
+    <%= link_to "Cancel", event.persisted? ? event_path(event) : events_path %>
   </div>
 <% end %>

@@ -3,8 +3,12 @@ class EventsController < ApplicationController
 
   def index
     authorize Event
-    @event = Event.new
-    load_dashboard
+    @events = policy_scope(Event).includes(:organization).order(:name)
+  end
+
+  def new
+    @event = authorize Event.new
+    load_hosts
   end
 
   def show
@@ -16,8 +20,8 @@ class EventsController < ApplicationController
     if @event.save
       redirect_to @event, notice: "Event created.", status: :see_other
     else
-      load_dashboard
-      render :index, status: :unprocessable_content
+      load_hosts
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -46,12 +50,11 @@ class EventsController < ApplicationController
         checklist_barcode_type luggage_barcode_type])
     end
 
-    def load_dashboard
-      @events = policy_scope(Event).includes(:organization).order(:name)
-      @hosts = policy(Event).access.organizations(:admin).alphabetical
+    def load_hosts
+      @hosts = policy(@event).access.organizations(:admin).alphabetical
     end
 
     def load_owners
-      @hosts = policy(@event).access.organizations(:admin).alphabetical if policy(@event).manage_owner?
+      load_hosts if policy(@event).manage_owner?
     end
 end

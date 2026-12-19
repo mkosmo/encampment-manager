@@ -8,6 +8,10 @@ class EventPolicy < ApplicationPolicy
     access.events.exists?(id: record.id)
   end
 
+  def new?
+    access.organizations(:admin).exists?
+  end
+
   def create?
     access.organizations(:admin).exists?(orgid: record.orgid)
   end

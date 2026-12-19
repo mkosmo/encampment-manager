@@ -26,7 +26,7 @@ Rails.application.routes.draw do
   end
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
-  resources :events, only: %i[index show create edit update] do
+  resources :events, only: %i[index show new create edit update] do
     resources :arrival_windows, only: %i[index create] do
       post :open, on: :member
       patch :assign, on: :collection

@@ -28,9 +28,15 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
     assert_select "li", text: /Admin · Texas Wing HQ \(SWR-TX-001\)/
     assert_not_includes response.body, "Organization ·"
     get events_path
-    assert_select "select[name='event[orgid]'] option[value='11']", text: "Squadron (SWR-TX-451)"
     assert_select "li span", text: "Squadron (SWR-TX-451)"
     assert_not_includes response.body, "Your units"
+    assert_select "a[href=?]", new_event_path, text: "New event"
+    assert_select "form[action=?]", events_path, count: 0
+    get new_event_path
+    assert_response :success
+    assert_select "select[name='event[orgid]'] option[value='11']", text: "Squadron (SWR-TX-451)"
+    assert_select "select[name='event[orgid]'] option[value='20']", count: 0
+    assert_select "a[href=?]", events_path, text: "Cancel"
   end
 
   test "unassigned users see no data and cannot grant roles" do
@@ -49,7 +55,9 @@ class RoleAssignmentsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, @event.name
     assert_not_includes response.body, @other_event.name
-    assert_not_includes response.body, "Create an event"
+    assert_select "a[href=?]", new_event_path, count: 0
+    get new_event_path
+    assert_response :forbidden
     assign("event:#{@event.id}")
     assert_response :forbidden
     post events_path, params: { event: { name: "Invalid", orgid: @unit.orgid } }

@@ -64,6 +64,10 @@ class EventsTest < ActionDispatch::IntegrationTest
   test "event admins can edit details without transferring ownership" do
     event = Event.create!(@details)
     @person.role_assignments.create!(role: "admin", scope_type: "event", event: event)
+    get events_path
+    assert_select "a[href=?]", new_event_path, count: 0
+    get new_event_path
+    assert_response :forbidden
     get edit_event_path(event)
     assert_response :success
     assert_select "select[name='event[orgid]']", count: 0
@@ -93,6 +97,7 @@ class EventsTest < ActionDispatch::IntegrationTest
       post events_path, params: { event: @details.merge(end_date: "2027-06-01", registration_zone_url: "javascript:alert(1)") }
     end
     assert_response :unprocessable_content
+    assert_select "h1", text: "New event"
     assert_select "[role=alert] li", count: 2
     assert_select "input[name='event[name]'][value=?]", @details[:name]
     assert_select "option[selected][value=?]", @unit.orgid

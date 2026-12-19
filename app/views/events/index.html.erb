@@ -1,6 +1,11 @@
 <div class="mx-auto w-full max-w-5xl">
   <%= content_for :title, 'Events' %>
-  <h1 class="page-heading">Events</h1>
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <h1 class="page-heading mb-0">Events</h1>
+    <% if policy(Event).new? %>
+      <%= link_to "New event", new_event_path, class: "rounded-md bg-cap px-4 py-3 font-bold text-white" %>
+    <% end %>
+  </div>
   <% if @events.empty? %>
     <p class="panel">No events are available to your account.</p>
   <% else %>
@@ -15,10 +20,5 @@
         </li>
       <% end %>
     </ul>
-  <% end %>
-
-  <% if @hosts.any? %>
-    <h2 class="mt-8 mb-3">Create an event</h2>
-    <%= render "form", event: @event %>
   <% end %>
 </div>
