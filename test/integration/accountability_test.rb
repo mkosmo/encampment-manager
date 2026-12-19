@@ -335,6 +335,7 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "L", @person.reload.shirt_size
     @student.destroy!
     get event_attendee_path(@event, @person)
+    assert_select "footer .disclosure", count: 1
     assert_includes response.body, "Registration missing"
     assert_select "p", text: "Bravo", count: 0
   end
@@ -359,11 +360,13 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @student.update!(event_organization: flight)
     @event.update!(checklist_barcode_type: "code93", luggage_barcode_type: "qrcode")
     get label_event_attendee_path(@event, @person, kind: "checklist")
+    assert_select ".disclosure", count: 0
     assert_select "canvas[data-format=code93][data-capid='002']"
     assert_select ".name", "C/Amn Example, Alex"
     assert_select ".organization", "Juliet Flight, 161st Training Squadron"
     assert_select "li", count: 7
     get label_event_attendee_path(@event, @person, kind: "luggage")
+    assert_select ".disclosure", count: 0
     assert_select "canvas[data-format=qrcode][data-capid='002']"
     assert_select ".organization", "Juliet Flight, 161st Training Squadron"
     assert_select ".housing", "Dorm: TBD / Room: TBD"

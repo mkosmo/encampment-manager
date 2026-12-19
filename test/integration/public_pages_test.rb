@@ -7,6 +7,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     get root_path
     assert_response :success
     assert_wing_neutral
+    assert_select "footer .disclosure", text: /18 United States Code Section 2511/
     assert_select "footer span", text: "Civil Air Patrol"
     assert_select "form[action=?][method=post]", user_session_path do
       assert_select "label[for=user_email]", text: "CAPID or email address"
@@ -27,6 +28,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_response :success
       assert_wing_neutral
+      assert_select "footer .disclosure", count: 0
       assert_select "article h1"
       assert_select "header a[href=?]", root_path, text: "Sign in"
     end
@@ -53,6 +55,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     sign_in users(:one)
     get terms_path
     assert_response :success
+    assert_select "footer .disclosure", count: 1
     assert_select "nav a[href=?]", events_path
     assert_select "form[action=?]", destroy_user_session_path
     get root_path
