@@ -4,7 +4,7 @@ class TwoFactorsController < ApplicationController
 
   def show
     authorize :two_factor
-    redirect_to new_two_factor_path if two_factor_setup_pending?
+    redirect_to two_factor_setup_pending? ? new_two_factor_path : user_security_path
   end
 
   def new
@@ -43,9 +43,9 @@ class TwoFactorsController < ApplicationController
     if current_user.disable_two_factor(password: params[:current_password], code: params[:current_otp])
       session.delete(:otp_setup)
       bypass_sign_in current_user
-      redirect_to two_factor_path, notice: "Two-factor authentication disabled.", status: :see_other
+      redirect_to user_security_path, notice: "Two-factor authentication disabled.", status: :see_other
     else
-      redirect_to two_factor_path, alert: "Could not disable two-factor authentication.", status: :see_other
+      redirect_to user_security_path, alert: "Could not disable two-factor authentication.", status: :see_other
     end
   end
 

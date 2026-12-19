@@ -24,6 +24,8 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     get new_two_factor_path
     assert_response :success
     assert_select "img[alt='Authenticator setup QR code'][src^='data:image/png']"
+    assert_select "input[name=current_otp], label[for=totp], #current-code-help", count: 0
+    assert_select "input[name=otp_attempt][required]"
     assert_select "a[href=?]", role_assignments_path, count: 0
     assert_includes response.headers["Cache-Control"], "no-store"
     secret = css_select("code").first.text
@@ -86,6 +88,8 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     sign_in @user
     old_secret = @user.otp_secret
     get new_two_factor_path
+    assert_select "input[name=current_otp][required]"
+    assert_select "label[for=totp]", text: "Current verification code"
     secret = css_select("code").first.text
     credentials = { current_password: @password, otp_attempt: ROTP::TOTP.new(secret).now }
     post two_factor_path, params: credentials
@@ -101,6 +105,8 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     enroll
     sign_in @user
     get two_factor_path
+    assert_redirected_to user_security_path
+    follow_redirect!
     assert_response :success
     delete two_factor_path, params: { current_password: @password, current_otp: "wrong" }
     assert @user.reload.otp_required_for_login?

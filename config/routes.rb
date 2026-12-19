@@ -24,6 +24,7 @@ Rails.application.routes.draw do
   devise_scope :user do
     root "devise/sessions#new"
   end
+  resource :user_security, controller: "user_security", only: %i[show edit update]
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
   resources :events, only: %i[index show new create edit update] do

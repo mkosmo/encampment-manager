@@ -39,6 +39,26 @@ class User < ApplicationRecord
     capwatch_access? ? super : :membership_unavailable
   end
 
+  def change_password(current_password:, code:, password:, confirmation:)
+    with_lock do
+      unless password.is_a?(String) && password.present? && self.class.password_length.cover?(password.length)
+        errors.add(:base, "Enter a new password between #{self.class.password_length.min} and #{self.class.password_length.max} characters.")
+        next false
+      end
+      unless password == confirmation
+        errors.add(:base, "New passwords do not match.")
+        next false
+      end
+      unless verify_security_credentials(current_password, code)
+        errors.add(:base, otp_required_for_login? ? "Check your current password and verification code." : "Check your current password.")
+        next false
+      end
+
+      self.remember_created_at = nil
+      reset_password(password, confirmation)
+    end
+  end
+
   # Only call after verifying the provider's ID token.
   def self.find_by_federation(issuer:, subject:)
     return unless issuer.is_a?(String) && subject.is_a?(String)

@@ -63,7 +63,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     assert_select "h1", text: "Events"
     assert_select "nav a[href=?]", role_assignments_path, count: 0
     assert_select "nav details", count: 0
-    assert_select "header a[href=?]", two_factor_path
+    assert_select "header a[href=?]", user_security_path
   end
 
   test "activity directors only see People under Admin without additional roles" do

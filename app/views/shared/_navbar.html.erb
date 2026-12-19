@@ -12,13 +12,13 @@
       <% end %>
       <div class="flex items-center gap-5">
         <% unless two_factor_setup_pending? %>
-          <%= link_to two_factor_path, class: "nav-link flex items-center gap-2", title: "Account security",
-                aria: { current: ("page" if controller_name == "two_factors") } do %>
+          <%= link_to user_security_path, class: "nav-link flex items-center gap-2", title: "User security",
+                aria: { current: ("page" if controller_name.in?(%w[user_security two_factors])) } do %>
             <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="5" y="10" width="14" height="11" rx="2" />
               <path d="M8 10V7a4 4 0 0 1 8 0v3" />
             </svg>
-            <span class="sr-only">Account security</span>
+            <span class="sr-only">User security</span>
             <span class="hidden max-w-48 truncate sm:block"><%= current_person&.display_name || current_user.email %></span>
           <% end %>
         <% end %>
