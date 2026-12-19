@@ -16,7 +16,9 @@ ssh:
 
 proxy:
   host: <%= ENV.fetch("APP_HOST").inspect %>
-  ssl: true
+  ssl:
+    certificate_pem: ORIGIN_CERTIFICATE
+    private_key_pem: ORIGIN_PRIVATE_KEY
   app_port: 80
   healthcheck:
     path: /up

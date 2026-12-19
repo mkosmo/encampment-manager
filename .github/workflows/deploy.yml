@@ -115,4 +115,6 @@ jobs:
           KAMAL_REGISTRY_USERNAME: ${{ github.actor }}
           KAMAL_REGISTRY_PASSWORD: ${{ github.token }}
           IMAGE_DIGEST: ${{ needs.release.outputs.digest }}
+          ORIGIN_CERTIFICATE: ${{ vars.ORIGIN_CERTIFICATE }}
+          ORIGIN_PRIVATE_KEY: ${{ secrets.ORIGIN_PRIVATE_KEY }}
         run: bash script/deploy-production
