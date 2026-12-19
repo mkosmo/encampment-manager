@@ -3,6 +3,29 @@ require "application_system_test_case"
 class AccountsTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "admin dropdown fits a narrow screen and dismisses with Escape or an outside click" do
+    actor = users(:one)
+    actor.update!(person: Person.create!(local_name: "Operator"), otp_required_for_login: true,
+      otp_secret: User.generate_otp_secret)
+    actor.person.role_assignments.create!(scope_type: "global", role: "admin")
+    sign_in actor
+    original_size = page.current_window.size
+    page.current_window.resize_to(360, 740)
+    visit events_path
+    toggle = find("nav summary", text: "Admin")
+    toggle.click
+    assert_link "Security", href: two_factor_rules_path
+    assert page.evaluate_script("document.querySelector('nav details div').getBoundingClientRect().right <= innerWidth")
+    find("nav details a", text: "People").send_keys(:escape)
+    assert_no_selector "nav details[open]"
+    assert_selector "nav summary:focus"
+    toggle.click
+    find("h1", text: "Events").click
+    assert_no_selector "nav details[open]"
+  ensure
+    page.current_window.resize_to(*original_size) if original_size
+  end
+
   test "search and page event staff and invite the selected matches" do
     actor = users(:one)
     actor.update!(person: Person.create!(local_name: "Operator"), otp_required_for_login: true,
@@ -19,7 +42,14 @@ class AccountsTest < ApplicationSystemTestCase
       event.staff_assignments.create!(person: person)
     end
     Person.create!(local_name: "Guest")
-    visit accounts_path
+    visit events_path
+    find("nav summary", text: "Admin").click
+    within "nav details" do
+      assert_link "People", href: people_path
+      assert_link "Manage roles", href: role_assignments_path
+      assert_link "Security", href: two_factor_rules_path
+      click_link "Accounts"
+    end
     select "Winter Camp", from: "Event staff"
     assert_text "of 26"
     click_link "Next"

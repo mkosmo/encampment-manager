@@ -62,6 +62,22 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     assert_wing_neutral
     assert_select "h1", text: "Events"
     assert_select "nav a[href=?]", role_assignments_path, count: 0
+    assert_select "nav details", count: 0
+    assert_select "header a[href=?]", two_factor_path
+  end
+
+  test "activity directors only see People under Admin without additional roles" do
+    director = Person.create!(local_name: "Director")
+    users(:one).update!(person: director)
+    sign_in users(:one)
+    unit = CAPWATCH::Organization.create!(name: "Example", orgid: "101")
+    Event.create!(organization: unit, activity_director: director, name: "Training")
+    get events_path
+    assert_select "nav details" do
+      assert_select "summary", text: "Admin"
+      assert_select "a", count: 1
+      assert_select "a[href=?]", people_path, text: "People"
+    end
   end
 
   private
