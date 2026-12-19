@@ -264,22 +264,31 @@ In production, run `ruby bin/jobs` or enable
 ## Container publishing
 
 CI runs on pushes to main, release tags matching `v*.*.*`, pull requests and
-manual runs from **Actions → CI**. Pull requests targeting main build the
-image without publishing. After both scans, lint, tests and system tests pass,
-main and release builds publish to `ghcr.io/mkosmo/encampment-manager`.
+manual runs from **Actions → CI**. Every pull request builds the proposed merge.
+Same-repository PRs publish an unsigned test image as soon as the build succeeds.
+For example, pull the latest build of PR #42 with
+
+```sh
+docker pull ghcr.io/mkosmo/encampment-manager:pr-42
+```
+
+Fork and Dependabot PRs build only. PRs never update `latest` or deploy.
+After both scans, lint, tests and system tests pass,
+pushes to main and version tags publish to `ghcr.io/mkosmo/encampment-manager`.
+Manual CI runs only perform checks.
 Cosign signs the image digest once.
 
 Main updates `main` and `latest`. A stable release such as `v1.2.3` updates
 `1.2.3` and `1.2`. Both publish a short `sha-...` tag and the full Git commit
-SHA used by Kamal.
+SHA for manual deployments.
 
 ## GitHub production deployments
 
-A push of a stable version tag such as `v1.2.3` starts CI. Only after all five
-checks, the image push and Cosign signing succeed does GitHub create the
-`production` deployment. Main, pull requests and manual CI runs never deploy.
-Alpha and beta tags require a manual run of **Deploy**. Production jobs share a concurrency group. A new release does
-not cancel a running deployment.
+Every push to `main` automatically deploys `:latest` to production after
+all five checks, publishing and signing succeed. CI queues pushes to main
+through the entire deployment so they cannot overwrite each other's image
+mid-deploy. Production jobs also share a lock with manual deployments.
+Version tags publish images for manual deployment only.
 
 ### One-time setup
 
@@ -296,10 +305,10 @@ not cancel a running deployment.
    Put the **server** public key in the known-hosts entry below. The runner
    checks the key before sending credentials. Do not trust an unverified
    key scan from the deployment job.
-4. In GitHub under **Settings → Environments**, create `production`. Limit
-   deployment tags to `v*.*.*` and exclude branches. Use a tag ruleset to
-   restrict who can create, move or delete release tags. Only tag reviewed
-   commits. Leave required reviewers off for automatic deployment.
+4. Under **Settings → Environments → production**, allow the branch `main`
+   under deployment branches and tags. Keep the `v*.*.*` tag rule for manual
+   releases. Protect main and release tags from unauthorized changes.
+   Required reviewers will pause each deployment for approval.
 
 Set these **environment variables** in GitHub.
 
@@ -309,7 +318,7 @@ Set these **environment variables** in GitHub.
 | `KAMAL_HOST` | Optional SSH hostname or IPv4 address, defaults to APP_HOST |
 | `KAMAL_SSH_USER` | SSH account with Docker access |
 | `KAMAL_SSH_PORT` | Optional, defaults to 22 |
-| `KAMAL_SETUP` | Set to `true` for the first tag on a fresh host, then `false` |
+| `KAMAL_SETUP` | Set to `true` for the first deployment on a fresh host, then `false` |
 
 Set these **environment secrets** in the same environment.
 
@@ -327,17 +336,10 @@ separate secure backup. Never put credentials in Git or issue comments.
 
 ### Release
 
-From the reviewed commit with these workflows, choose a new version and push it.
-
-```sh
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
-```
-
-Watch **Actions → CI → Deploy to production** and the **production** deployment
-history. Kamal pulls the full commit SHA tag over SSH. A local pre-deploy
-hook checks the server's image digest against the digest CI signed before
-Kamal starts the release. The job checks HTTPS `/up` after switching traffic.
+Merge or push to `main`. Watch **Actions → CI → Deploy to production** and
+the **production** deployment history. Kamal pulls `:latest` over SSH. Its
+pre-deploy hook stops deployment if the server's image does not match
+the signed digest from that run. The job checks HTTPS `/up` after switching traffic.
 After the first successful setup, set `KAMAL_SETUP=false` for normal deploys.
 If the final HTTPS check fails, inspect the live version before retrying.
 The check does not automatically roll back a release.
@@ -345,24 +347,21 @@ The check does not automatically roll back a release.
 ### Redeploy a published release from GitHub Actions
 
 The **Deploy** workflow accepts both a CI call and a manual dispatch.
-Manual runs accept stable tags and alpha or beta tags with an optional numeric
-suffix. For example, to deploy a published alpha build, run
+Choose main to redeploy the signed latest image, or select a stable, alpha
+or beta tag to deploy its published commit. For example, run one of
 
 ```sh
+gh workflow run deploy.yml --ref main
 gh workflow run deploy.yml --ref v1.2.3-alpha.0
 gh run list --workflow deploy.yml --limit 5
 ```
 
-Use the tag as the workflow ref so GitHub records the right release in the
-production environment. The workflow must exist on the default branch and
-at that tag. Tags created before alpha and beta support still run the old
-workflow. Create a new tag on the updated commit instead of moving an
-existing tag. Branches and other prerelease types are rejected.
+GitHub runs the workflow at the selected ref. Wait for the corresponding
+CI run to finish before redeploying. Other branches are rejected.
 Leave `KAMAL_SETUP=false` for normal redeployments.
 
-Manual dispatch skips builds and publishing. It resolves the existing full
-commit SHA image in GHCR and verifies its Cosign signature against the
-publishing workflow, release tag and commit. If the image is missing or
+Manual dispatch skips builds and publishing. It resolves the image in GHCR
+and verifies its Cosign signature against the publishing workflow, ref and commit. If the image is missing or
 no longer carries that release signature, deployment stops. Both paths
 check the pulled digest on the server and share the production lock.
 Before redeploying an older version, check database compatibility.
@@ -425,7 +424,8 @@ entered via a hidden prompt, keeping passwords out of console history.
 
 For each published revision, from the corresponding checkout run
 `bin/kamal deploy --skip-push --version "$(git rev-parse HEAD)"`.
-Use `bin/kamal rollback PREVIOUS_SHA` for a retained application version
+Use `bin/kamal app containers` to identify a retained container version and
+`bin/kamal rollback VERSION` to restore it
 only if it is compatible with the current schema. An application rollback
 does not reverse migrations or restore data.
 

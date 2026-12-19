@@ -21,17 +21,16 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - name: Validate deployment tag
+      - name: Validate deployment ref
         shell: bash
         run: |
-          number='(0|[1-9][0-9]*)'
-          tag="^refs/tags/v$number[.]$number[.]$number"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            tag+="(-(alpha|beta)([.]$number)?)?"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            exit 0
           fi
-          tag+='$'
-          if [[ ! "$GITHUB_REF" =~ $tag ]]; then
-            echo "::error::Use a stable tag like v1.2.3. Manual Deploy also accepts alpha and beta tags like v1.2.3-alpha.0."
+          number='(0|[1-9][0-9]*)'
+          tag="^refs/tags/v$number[.]$number[.]$number(-(alpha|beta)([.]$number)?)?$"
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || ! "$GITHUB_REF" =~ $tag ]]; then
+            echo "::error::Deploy from main or manually select a stable, alpha or beta version tag."
             exit 1
           fi
 
@@ -60,7 +59,9 @@ jobs:
               ;;
             workflow_dispatch)
               image="ghcr.io/${GITHUB_REPOSITORY,,}"
-              digest=$(docker buildx imagetools inspect "$image:$GITHUB_SHA" | awk '/^Digest:/ {print $2}')
+              version="$GITHUB_SHA"
+              if [[ "$GITHUB_REF" == refs/heads/main ]]; then version=latest; fi
+              digest=$(docker buildx imagetools inspect "$image:$version" | awk '/^Digest:/ {print $2}')
               ;;
             *) exit 1 ;;
           esac
@@ -88,7 +89,7 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     concurrency:
       group: encampment-manager-production
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       packages: read
