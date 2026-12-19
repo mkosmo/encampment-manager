@@ -200,5 +200,7 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/deploy.yml
+    # Work around empty environment secrets on workflow_call (actions/runner#4453).
+    secrets: inherit
     with:
       image_digest: ${{ needs.docker-publish.outputs.digest }}
