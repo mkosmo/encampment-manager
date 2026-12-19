@@ -63,6 +63,26 @@ class Smtp2goDeliveryTest < ActiveSupport::TestCase
     end
   end
 
+  test "reports only safe diagnostics for nested and flat SMTP2GO errors" do
+    details = { error_code: "E_ApiResponseCodes.NON_VALIDATING_IN_PAYLOAD", error: "private details",
+      field_validation_errors: { fieldname: "mime_email", message: "member@example.org" } }
+    id = SecureRandom.uuid
+    [ { data: details }, details ].each do |payload|
+      @adapter.response = response(JSON.generate(payload.merge(request_id: id)), Net::HTTPBadRequest)
+      error = assert_raises(Smtp2goDelivery::DeliveryError) { @adapter.deliver!(@message) }
+      assert_equal "SMTP2GO HTTP 400 code=E_ApiResponseCodes.NON_VALIDATING_IN_PAYLOAD field=mime_email request_id=#{id}", error.message
+    end
+  end
+
+  test "retains HTTP status without exposing malformed or unexpected provider data" do
+    [ "invalid JSON", JSON.generate(error_code: "private", request_id: "private",
+      field_validation_errors: { fieldname: "member@example.org" }) ].each do |body|
+      @adapter.response = response(body, Net::HTTPBadRequest)
+      error = assert_raises(Smtp2goDelivery::DeliveryError) { @adapter.deliver!(@message) }
+      assert_equal "SMTP2GO HTTP 400", error.message
+    end
+  end
+
   test "does not silently discard blind recipients" do
     @message.bcc = "hidden@example.org"
     assert_raises(Smtp2goDelivery::DeliveryError) { @adapter.deliver!(@message) }
@@ -71,7 +91,7 @@ class Smtp2goDeliveryTest < ActiveSupport::TestCase
 
   private
     def response(data, klass = Net::HTTPOK)
-      result = klass.new("1.1", klass == Net::HTTPOK ? "200" : "401", "test")
+      result = klass.new("1.1", Net::HTTPResponse::CODE_TO_OBJ.key(klass), "test")
       result.instance_variable_set(:@read, true)
       result.body = data.is_a?(String) ? data : JSON.generate(data: data)
       result
