@@ -1,7 +1,7 @@
 class TwoFactorRules
   KEY = "authentication.two_factor.required"
   LEVELS = %w[global region wing group unit event].freeze
-  OPTIONS = LEVELS.product(RoleAssignment::ROLES).map { |level, role| "#{level}:#{role}" }.freeze
+  OPTIONS = LEVELS.product(RoleAssignment::SCOPED_ROLES).map { |level, role| "#{level}:#{role}" }.freeze
   DEFAULTS = LEVELS.map { |level| "#{level}:admin" }.freeze
 
   def self.required
@@ -19,6 +19,8 @@ class TwoFactorRules
 
     rules = required
     person.role_assignments.includes(:organization).any? do |grant|
+      next true if grant.role == "sysop"
+
       level = grant.scope_type
       if level == "organization"
         level = grant.organization&.scope&.downcase

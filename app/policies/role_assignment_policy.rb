@@ -4,6 +4,8 @@ class RoleAssignmentPolicy < ApplicationPolicy
   end
 
   def create?
+    return false if record.role == "sysop" && record.scope_type != "global"
+
     case record.scope_type
     when "global" then access.global_admin?
     when "organization" then access.organizations(:admin).exists?(orgid: record.orgid)

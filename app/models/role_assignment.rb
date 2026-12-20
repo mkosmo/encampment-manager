@@ -1,5 +1,6 @@
 class RoleAssignment < ApplicationRecord
-  ROLES = %w[admin viewer].freeze
+  SCOPED_ROLES = %w[admin viewer].freeze
+  ROLES = (SCOPED_ROLES + %w[sysop]).freeze
   SCOPES = %w[global organization event].freeze
 
   has_paper_trail
@@ -11,6 +12,7 @@ class RoleAssignment < ApplicationRecord
 
   validates :role, inclusion: { in: ROLES }, uniqueness: { scope: %i[person_id orgid event_id] }
   validates :scope_type, inclusion: { in: SCOPES }
+  validates :scope_type, inclusion: { in: %w[global], message: "must be global for Sysop" }, if: -> { role == "sysop" }
   validates :organization, presence: true, if: -> { scope_type == "organization" }
   validates :event, presence: true, if: -> { scope_type == "event" }
   validates :orgid, absence: true, unless: -> { scope_type == "organization" }

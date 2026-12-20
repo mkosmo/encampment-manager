@@ -2,8 +2,8 @@
   <div class="shell flex flex-wrap items-center justify-between gap-3 py-5 text-sm">
     <span>Civil Air Patrol</span>
     <nav aria-label="Legal" class="flex gap-5">
-      <%= link_to "Privacy policy", privacy_path %>
-      <%= link_to "Terms of service", terms_path %>
+      <%= link_to "Privacy policy", main_app.privacy_path %>
+      <%= link_to "Terms of service", main_app.terms_path %>
     </nav>
   </div>
   <% if user_signed_in? || devise_controller? %>

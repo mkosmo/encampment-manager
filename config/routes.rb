@@ -3,6 +3,8 @@ Rails.application.routes.draw do
     sessions: "users/sessions", passwords: "users/passwords",
     confirmations: "users/confirmations", unlocks: "users/unlocks"
   }
+  mount MissionControl::Jobs::Engine, at: "/admin/jobs", as: :mission_control_jobs
+
   resources :accounts, only: %i[index create] do
     post :invite, on: :collection
   end

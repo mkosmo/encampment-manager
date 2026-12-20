@@ -4,6 +4,10 @@ class RoleAccess
     @person = user.person if user&.active_for_authentication?
   end
 
+  def sysop?
+    @person.present? && @person.role_assignments.exists?(scope_type: "global", role: "sysop")
+  end
+
   def global_admin?
     grants(:admin).exists?(scope_type: "global")
   end

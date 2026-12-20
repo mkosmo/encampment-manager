@@ -179,7 +179,7 @@ Open **Manage roles** at `/role_assignments` to grant or revoke roles for an
 existing Person by CAPID or Person UUID. Assignments are additive. Removing a
 direct grant leaves any other applicable grants in effect.
 
-- Global roles cover all organizations and events.
+- Global Admin and Viewer roles cover all organizations and events.
 - Organization roles follow CAPWATCH ORGID and NextLevel through all descendants,
   including groups, and cover events hosted anywhere in that branch.
 - Event roles cover one event only. They grant no authority over its host.
@@ -193,6 +193,20 @@ their assignments during roster absences and regain access upon return.
 For new controllers, call Pundit `authorize` on every action and `policy_scope`
 on index actions. Add new roles to `RoleAssignment::ROLES` and explicitly map
 their permissions in `RoleAccess`.
+
+## Mission Control
+
+A global admin can grant **Sysop** under **Admin → Manage roles**. Choose
+**Global** and enter the person's CAPID or Person UUID. Sysop requires MFA
+even if all optional MFA rules are cleared. Revoke it from Direct assignments.
+Role changes are audited by PaperTrail.
+
+Open **Admin → Mission Control** at `/admin/jobs` to inspect Solid Queue,
+workers, recurring tasks and failures. Sysops can pause queues and retry or
+discard jobs across the application. Restrict this role to trusted operators.
+It grants no event or user administration rights and is separate from Admin.
+The dashboard uses the existing login and doesn't need another password.
+Restart Rails after installing the bundle. No new queue database is required.
 
 ## Event permissions
 

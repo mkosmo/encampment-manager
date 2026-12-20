@@ -22,6 +22,7 @@ gem "rubyzip", require: "zip"
 gem "solid_cable"
 gem "solid_cache"
 gem "solid_queue"
+gem "mission_control-jobs", "~> 1.3"
 gem "stimulus-rails"
 gem "tailwindcss-rails"
 gem "thruster", require: false

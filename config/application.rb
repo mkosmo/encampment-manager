@@ -11,6 +11,12 @@ module EncampmentManager
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.2
 
+    # Every engine action uses our authenticated, MFA-protected Sysop controller.
+    config.mission_control.jobs.base_controller_class = "::SysopController"
+    config.mission_control.jobs.http_basic_auth_enabled = false
+    config.mission_control.jobs.filter_arguments = %w[email password token secret api_key note_text capid]
+    config.mission_control.jobs.show_console_help = false
+
     # Event details allow formatted text and links only.
     config.active_storage.draw_direct_upload_route = false
 
