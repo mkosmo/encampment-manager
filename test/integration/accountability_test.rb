@@ -42,6 +42,27 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_select "li[data-attendee] a", "Maj Taylor Smith"
   end
 
+  test "dashboard and filters agree on outstanding sign-ins and exclude no-shows and departures" do
+    lead = @event.attendees.find_by!(person: @lead)
+    director = @event.attendees.find_by!(person: @operator)
+    lead.update!(expected_late: true)
+    @person.update!(status: "arrived")
+    director.update!(status: "absent")
+    get live_event_accountability_path(@event), params: { status: "unsigned" }
+    labels = [ "All", "Not yet arrived", "At Drop Off", "Signed In", "Not Yet Signed In",
+      "Temporarily Out", "Signed Out", "No Show", "Expected Late" ]
+    assert_equal labels, css_select("button[data-filter] span").map(&:text)
+    assert_equal labels, css_select("select[aria-label='Filter status'] option").map(&:text)
+    assert_equal %w[3 1 1 0 2 0 0 1 1], css_select("button[data-filter] strong").map(&:text)
+    assert_select "li[data-attendee]", count: 2
+    @person.update!(status: "departed")
+    get live_event_accountability_path(@event), params: { status: "unsigned" }
+    assert_select "[data-filter=unsigned] strong", text: "1"
+    assert_select "li[data-attendee]", count: 1
+    get live_event_accountability_path(@event), params: { status: "" }
+    assert_select "li[data-attendee]", count: 3
+  end
+
   test "manual arrival windows scope expectations and record a wrong-window arrival without blocking it" do
     post event_arrival_windows_path(@event), params: { arrival_window: { name: "Staff" } }
     staff = @event.arrival_windows.sole
@@ -77,7 +98,9 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "present", @person.reload.status
     assert_equal students, @person.arrival_window
     get live_event_accountability_path(@event), params: { window: "all", status: "wrong_window" }
-    assert_select "li[data-attendee]", count: 1
+    assert_select "li[data-attendee]", count: 3
+    assert_select "li[data-attendee] p", text: /outside assigned window/, count: 1
+    assert_select "[data-filter=wrong_window], option[value=wrong_window]", count: 0
     post finish_event_accountability_path(@event), params: { review_revision: @event.arrival_revision, no_show_ids: [ lead.id ] }
     assert_equal "absent", lead.reload.status
     assert staff.reload.closed_at
@@ -174,11 +197,14 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
   end
 
   test "sign in opens verification for existing travelers after processing starts" do
-    @person.update!(status: "transit")
+    @person.update_column(:status, "transit") # Existing record from before shuttle tracking was retired.
     get event_attendee_path(@event, @person)
     assert_select "form#sign-in", count: 0
     post start_event_accountability_path(@event)
-    get event_accountability_path(@event)
+    get event_accountability_path(@event), params: { status: "arrived" }
+    assert_select "[data-filter=transit], option[value=transit]", count: 0
+    assert_not_includes response.body, "In transit"
+    assert_select "[data-filter=arrived] strong", text: "1"
     assert_select "a[href=?]", event_attendee_path(@event, @person), text: "Sign in"
     get event_attendee_path(@event, @person)
     assert_select "a[target=_blank]", text: "Print Sign-In Checklist"

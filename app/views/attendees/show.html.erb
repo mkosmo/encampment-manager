@@ -11,7 +11,7 @@
       <div data-attendee-profile-target="details"><%= render "profile" %></div>
       <p data-attendee-profile-target="notice" role="status" class="font-bold text-scarlet"></p>
       <div class="mt-4 break-words rounded-md bg-surface p-4">
-        <p class="font-bold"><%= Attendee::STATUSES.fetch(@attendee.status) %></p>
+        <p class="font-bold"><%= @attendee.status_label %></p>
         <p><%= @attendee.location %> <%= @attendee.last_seen_at&.strftime("%d %b %H:%M UTC") %></p>
         <% if @attendee.return_due_at %>
           <p class="font-bold text-scarlet">Return due <%= @attendee.return_due_at.strftime("%d %b %H:%M UTC") %></p>

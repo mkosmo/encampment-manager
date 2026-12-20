@@ -1,6 +1,13 @@
 module Accountability
   class AttendeeList
     LIMITS = [ 10, 25, 50, 100 ].freeze
+    STATUS_FILTERS = {
+      "" => "All",
+      **Attendee::STATUSES.slice("expected", "arrived", "present"),
+      "unsigned" => "Not Yet Signed In",
+      **Attendee::STATUSES.slice("away", "departed", "absent"),
+      "late" => "Expected Late"
+    }.freeze
     SORTS = {
       "Last name" => "name", "CAPID" => "capid", "Organization" => "organization",
       "Assignment" => "assignment", "Status" => "status", "Location" => "location",
@@ -13,7 +20,7 @@ module Accountability
       @query = params[:attendee_search].to_s.strip
       @terms = @query.downcase.split
       @group = params[:group].presence_in(%w[cadet student] + Profile::STAFF_FILTERS.values)
-      @status = params[:status].presence_in(Attendee::STATUSES.keys + %w[pending overdue late wrong_window])
+      @status = params[:status].presence&.presence_in(STATUS_FILTERS.keys + %w[pending])
       @sort = params[:sort].presence_in(SORTS.values) || "name"
       @direction = params[:direction] == "desc" ? "desc" : "asc"
       limit = params[:limit].to_s.to_i.presence_in(LIMITS) || 25
@@ -35,15 +42,14 @@ module Accountability
         entry = @entries[person.id]
         case status
         when "late" then return false unless person.expected_late?
-        when "wrong_window" then return false unless person.arrived_window_id && person.arrived_window_id != person.arrival_window_id
+        when "unsigned" then return false unless person.not_signed_in_yet?
         when "pending" then return false unless entry&.status == "pending"
-        when "overdue" then return false unless person.overdue?
-        else return false if status && status != person.status
+        else return false if status && status != person.report_status
         end
         return true if @terms.empty?
 
         text = [ profile.name, profile.capid, profile.organization, profile.assignment, profile.home_unit,
-          person.arrival_window&.name, person.late_note, profile.warning, ("Cadet" if profile.cadet?), person.location, Attendee::STATUSES[person.status],
+          person.arrival_window&.name, person.late_note, profile.warning, ("Cadet" if profile.cadet?), person.location, person.status_label,
           ("Overdue" if person.overdue?),
           entry&.status == "pending" ? "Unconfirmed" : entry&.status ].compact.join(" ").downcase
         @terms.all? { |term| text.include?(term) }
@@ -57,7 +63,7 @@ module Accountability
         when "capid" then profile.capid&.to_i
         when "organization" then profile.organization&.downcase
         when "assignment" then profile.assignment.downcase
-        when "status" then Attendee::STATUSES.fetch(person.status)
+        when "status" then person.status_label
         when "location" then person.location&.downcase
         when "seen" then person.last_seen_at
         when "due" then person.return_due_at

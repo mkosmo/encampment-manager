@@ -12,13 +12,22 @@ class Attendee < ApplicationRecord
   has_many :attendance_entries, dependent: :restrict_with_error
 
   STATUSES = {
-    "expected" => "Not arrived", "arrived" => "At drop-off", "transit" => "In transit",
-    "present" => "Signed in", "away" => "Temporarily out", "departed" => "Signed out",
-    "absent" => "No-show"
+    "expected" => "Not yet arrived", "arrived" => "At Drop Off",
+    "present" => "Signed In", "away" => "Temporarily Out", "departed" => "Signed Out",
+    "absent" => "No Show"
   }.freeze
   ACTIVE = %w[arrived transit present].freeze
   validates :name, :assignment, presence: true
-  validates :status, inclusion: { in: STATUSES.keys }
+  validates :status, inclusion: { in: STATUSES.keys }, if: :will_save_change_to_status?
+
+  # Legacy shuttle arrivals still need to be counted and signed in.
+  def report_status
+    status == "transit" ? "arrived" : status
+  end
+
+  def status_label
+    STATUSES.fetch(report_status)
+  end
 
   def equipment_issues
     event.equipment_issues.where(person_id: person_id)
@@ -36,23 +45,27 @@ class Attendee < ApplicationRecord
     "#{expected}. Current window is #{window.name}. Arrival is allowed and will be logged."
   end
 
+  def not_signed_in_yet?
+    %w[expected arrived].include?(report_status)
+  end
+
   def awaiting_sign_in?
-    %w[expected absent arrived transit].include?(status)
+    not_signed_in_yet? || status == "absent"
   end
 
   def actions
     return [] if event.accountability_closed? || event.accountability_phase == "preparation"
 
-    options = case status
+    options = case report_status
     when "expected" then event.in_processing? ? %w[drop_off no_show] : []
     when "absent" then event.in_processing? ? %w[drop_off] : []
-    when "arrived", "transit" then %w[relocate sign_out]
+    when "arrived" then %w[relocate sign_out]
     when "present" then %w[relocate leave sign_out]
     when "away" then %w[return]
     else []
     end
     options.delete("no_show") if expected_late?
-    options.unshift("sign_in") if awaiting_sign_in? && (event.in_processing? || %w[arrived transit].include?(status))
+    options.unshift("sign_in") if awaiting_sign_in? && (event.in_processing? || report_status == "arrived")
     options
   end
 

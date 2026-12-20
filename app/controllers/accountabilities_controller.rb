@@ -28,7 +28,7 @@ class AccountabilitiesController < AccountabilityBaseController
         entry = @entries[person.id]
         profile = @profiles.fetch(person.person_id)
         values = [ profile.name, profile.capid, profile.assignment, profile.organization, profile.cadet?,
-          Attendee::STATUSES[person.status], person.location, person.last_seen_at&.utc&.iso8601,
+          person.status_label, person.location, person.last_seen_at&.utc&.iso8601,
           person.return_due_at&.utc&.iso8601, @check&.name, entry&.status, entry&.confirmed_at&.utc&.iso8601,
           profile.home_unit, profile.shirt_size, profile.warning, person.arrival_window&.name,
           person.arrived_window&.name, person.expected_late?, person.late_note ]
@@ -73,7 +73,7 @@ class AccountabilitiesController < AccountabilityBaseController
     @people.select! { |person| person.arrival_window_id == @current_window.id } if @current_window
     @late = @people.select(&:expected_late?)
     @expected = @people.select { |person| person.status == "expected" && !person.expected_late? }
-    @arrivals = @people.select { |person| %w[arrived transit].include?(person.status) }
+    @arrivals = @people.select { |person| person.report_status == "arrived" }
     @absent = @people.select { |person| person.status == "absent" }
   end
 
@@ -153,7 +153,10 @@ class AccountabilitiesController < AccountabilityBaseController
       @people = attendees.includes(:arrival_window, :arrived_window, person: :capwatch_member).to_a
       @profiles = roster.profiles(@people)
       @pending = @entries.values.count { |entry| entry.status == "pending" }
-      @counts = @people.map(&:status).tally
+      @counts = @people.map(&:report_status).tally
+      @counts[""] = @people.size
+      @counts["unsigned"] = @people.count(&:not_signed_in_yet?)
+      @counts["late"] = @people.count(&:expected_late?)
       @overdue = @people.count(&:overdue?)
       if paginate
         @window_filter = params[:window].presence || (@current_window && !checks ? "current" : "all")
