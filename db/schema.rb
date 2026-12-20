@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_19_010000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_20_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1219,6 +1219,15 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_010000) do
     t.check_constraint "quantity > 0", name: "positive_equipment_quantity"
   end
 
+  create_table "event_departments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "event_id, lower((name)::text)", name: "index_event_departments_on_event_id_lower_name", unique: true
+    t.index ["event_id"], name: "index_event_departments_on_event_id"
+  end
+
   create_table "event_organizations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "event_id", null: false
     t.uuid "parent_id"
@@ -1229,6 +1238,37 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_010000) do
     t.index ["event_id"], name: "index_event_organizations_on_event_id"
     t.index ["parent_id"], name: "index_event_organizations_on_parent_id"
     t.check_constraint "parent_id <> id", name: "event_organizations_not_self"
+  end
+
+  create_table "event_permission_grants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "event_permission_set_id"
+    t.string "capability"
+    t.string "recipient", null: false
+    t.string "coverage", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "recipient"], name: "index_event_permission_grants_on_event_id_and_recipient"
+    t.index ["event_id"], name: "index_event_permission_grants_on_event_id"
+    t.index ["event_permission_set_id"], name: "index_event_permission_grants_on_event_permission_set_id"
+  end
+
+  create_table "event_permission_set_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_permission_set_id", null: false
+    t.string "capability", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_permission_set_id", "capability"], name: "idx_on_event_permission_set_id_capability_6e6cfc72d5", unique: true
+    t.index ["event_permission_set_id"], name: "index_event_permission_set_entries_on_event_permission_set_id"
+  end
+
+  create_table "event_permission_sets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "event_id, lower((name)::text)", name: "index_event_permission_sets_on_event_id_lower_name", unique: true
+    t.index ["event_id"], name: "index_event_permission_sets_on_event_id"
   end
 
   create_table "events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1308,6 +1348,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_010000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "event_organization_id"
+    t.uuid "event_department_id"
+    t.boolean "access_approved", default: true, null: false
+    t.index ["event_department_id"], name: "index_staff_assignments_on_event_department_id"
     t.index ["event_id"], name: "index_staff_assignments_on_event_id"
     t.index ["event_organization_id"], name: "index_staff_assignments_on_event_organization_id"
     t.index ["manager_id"], name: "index_staff_assignments_on_manager_id"

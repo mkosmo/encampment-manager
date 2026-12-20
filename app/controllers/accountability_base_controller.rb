@@ -2,7 +2,25 @@ class AccountabilityBaseController < ApplicationController
   before_action :load_event
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::StaleObjectError, ArgumentError, with: :operation_failed
 
+  helper_method :permitted?, :event_wide?
+
   private
+    def permissions
+      @permissions ||= policy(@event).operations
+    end
+
+    def permitted?(key, attendee = nil)
+      permissions.allows?(key, attendee&.person_id)
+    end
+
+    def event_wide?(key)
+      permissions.person_ids(key).nil?
+    end
+
+    def require_permission!(key, attendee = nil)
+      raise Pundit::NotAuthorizedError unless permitted?(key, attendee)
+    end
+
     def load_event
       response.headers["Cache-Control"] = "no-store"
       @event = authorize Event.find(params[:event_id]), :accountability?
@@ -10,7 +28,12 @@ class AccountabilityBaseController < ApplicationController
 
     def change(permission = :accountability?)
       @event.with_lock do
-        authorize @event, permission
+        # Re-evaluate after waiting for concurrent roster or grant edits.
+        current = EventPolicy.new(current_user, @event)
+        raise Pundit::NotAuthorizedError unless current.public_send(permission)
+
+        @permissions = current.operations
+
         yield
       end
       # Only broadcast an invalidation. Every dashboard refresh rechecks access.

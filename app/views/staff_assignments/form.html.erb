@@ -34,11 +34,20 @@
       <%= form.label :title, "Title (optional)" %>
       <%= form.text_field :title, placeholder: "Officer in Charge" %>
     </div>
+    <% if policy(@event).manage_staff? %>
     <div class="grid gap-2">
       <%= form.label :department, "Department (optional)" %>
-      <%= form.text_field :department, placeholder: "Administration" %>
-      <p class="text-sm">Leave blank to follow the manager’s department.</p>
+      <%= form.text_field :department, placeholder: "Administration", list: "departments" %>
+      <datalist id="departments">
+        <% @event.event_departments.order(:name).each do |department| %>
+          <option value="<%= department.name %>"></option>
+        <% end %>
+      </datalist>
+      <p class="text-sm">Leave blank to follow the manager’s department. Department membership can grant permissions.</p>
     </div>
+    <% elsif @position.new_record? %>
+      <p>New positions require director or administrator approval for operational permissions.</p>
+    <% end %>
     <% if @organizations.any? %>
       <div class="grid min-w-0 gap-2">
         <%= form.label :event_organization_id, "Event organization" %>

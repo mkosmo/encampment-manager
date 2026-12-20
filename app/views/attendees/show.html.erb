@@ -17,7 +17,7 @@
           <p class="font-bold text-scarlet">Return due <%= @attendee.return_due_at.strftime("%d %b %H:%M UTC") %></p>
         <% end %>
       </div>
-      <% if @attendee.actions.include?("sign_in") %>
+      <% if permitted?("sign_in", @attendee) && @attendee.actions.include?("sign_in") %>
         <%= form_with url: move_event_attendee_path(@event, @attendee), class: "mt-4 grid gap-3", id: "sign-in" do |f| %>
           <%= f.hidden_field :movement, value: "sign_in" %>
           <%= f.hidden_field :profile_revision, value: @profile.revision %>
@@ -28,10 +28,10 @@
           <label><%= f.check_box :verified, required: true %> I verified identity, assignment and registration details.</label>
           <%= f.submit "Sign in", class: "accountability-button" %>
         <% end %>
-      <% elsif @attendee.awaiting_sign_in? %>
+      <% elsif permitted?("sign_in", @attendee) && @attendee.awaiting_sign_in? %>
         <p class="mt-4 font-bold">Sign-in is unavailable outside in-processing.</p>
       <% end %>
-      <% if @attendee.status == "expected" && !@event.accountability_closed? %>
+      <% if permitted?("late", @attendee) && @attendee.status == "expected" && !@event.accountability_closed? %>
         <details class="mt-4">
           <summary class="font-bold text-cap"><%= @attendee.expected_late? ? "Update late arrival" : "Mark expected late" %></summary>
           <%= form_with url: late_event_attendee_path(@event, @attendee), method: :patch, class: "mt-3 grid gap-3" do |f| %>
@@ -48,16 +48,17 @@
           <% end %>
         </details>
       <% end %>
-      <% if @entry&.status == "pending" %>
+      <% if permitted?("confirm", @attendee) && @entry&.status == "pending" %>
         <%= button_to "Check in · #{@check.name}", confirm_event_accountability_path(@event),
           params: { check_id: @check.id, attendee_id: @attendee.id, location: @check.name }, class: "accountability-button mt-4" %>
       <% end %>
     </section>
+    <% actions = @attendee.actions.excluding("sign_in").select { |action| permitted?(action, @attendee) } %>
+    <% actions.delete("no_show") if @window && @attendee.arrival_window_id != @window.id %>
+    <% if actions.any? || @attendee.status == "departed" %>
     <section class="panel">
       <h2>Movement</h2>
       <% if @attendee.status == "departed" %><p>Final sign-out recorded.</p><% end %>
-      <% actions = @attendee.actions.excluding("sign_in") %>
-      <% actions.delete("no_show") if @window && @attendee.arrival_window_id != @window.id %>
       <% actions.each do |action| %>
         <details class="border-b border-mist py-3" <%= "open" if action == "return" %>>
           <summary class="font-bold text-cap"><%= AttendeeMovement::LABELS.fetch(action) %></summary>
@@ -85,14 +86,17 @@
         </details>
       <% end %>
     </section>
+    <% end %>
   </div>
   <div class="min-w-0 space-y-5">
+    <% if permitted?("print", @attendee) %>
     <div class="panel flex flex-wrap gap-3">
       <%= link_to "Print Sign-In Checklist", label_event_attendee_path(@event, @attendee, kind: "checklist"),
         target: "_blank", rel: "noopener", class: "accountability-button grow text-center" %>
       <%= link_to "Print Luggage Tags", label_event_attendee_path(@event, @attendee, kind: "luggage"),
         target: "_blank", rel: "noopener", class: "accountability-button grow text-center" %>
     </div>
+    <% end %>
     <section class="panel">
       <h2>Location history</h2>
       <ol class="divide-y divide-mist">

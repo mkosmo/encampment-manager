@@ -37,7 +37,9 @@
 <%= form_with url: finish_event_accountability_path(@event), class: "panel", data: { controller: "arrival-review", turbo_confirm: "#{heading} and mark only the selected people as no-shows?" } do |form| %>
   <%= form.hidden_field :review_revision, value: @event.arrival_revision(@people) %>
   <h2>Not arrived (<%= @expected.size %>)</h2>
-  <% if @expected.any? %>
+  <% if @expected.any? && !event_wide?("no_show") %>
+    <p>These attendees will remain on the roster as not yet arrived. Bulk no-shows require event-wide permission.</p>
+  <% elsif @expected.any? %>
     <p class="my-3 font-bold text-scarlet" role="alert">Check for late arrivals before marking no-shows.</p>
     <p>Select people to mark as no-shows. Unselected people stay on the roster as not arrived.</p>
     <label class="my-3 flex gap-2"><input type="checkbox" data-arrival-review-target="all" data-action="arrival-review#toggle"> Select all for no-show</label>

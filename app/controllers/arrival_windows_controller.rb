@@ -12,7 +12,7 @@ class ArrivalWindowsController < AccountabilityBaseController
   end
 
   def create
-    change(:manage_roster?) do
+    change(:windows?) do
       ensure_planning!
       @event.arrival_windows.create!(name: params.expect(arrival_window: [ :name ])[:name])
     end
@@ -20,7 +20,7 @@ class ArrivalWindowsController < AccountabilityBaseController
   end
 
   def open
-    change(:manage_roster?) do
+    change(:windows?) do
       ensure_planning!
       raise ArgumentError, "Create the attendee roster first." unless @event.roster_frozen_at
       raise ArgumentError, "Close the current window first." if @event.current_arrival_window
@@ -33,7 +33,7 @@ class ArrivalWindowsController < AccountabilityBaseController
   end
 
   def assign
-    change(:manage_roster?) do
+    change(:windows?) do
       ensure_planning!
       target = params.require(:window_id)
       window = @event.arrival_windows.find(target) unless target == "none"
@@ -54,7 +54,7 @@ class ArrivalWindowsController < AccountabilityBaseController
 
   private
     def authorize_management
-      authorize @event, :manage_roster?
+      authorize @event, :windows?
     end
 
     def ensure_planning!

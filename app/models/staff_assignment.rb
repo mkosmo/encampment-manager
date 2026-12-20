@@ -3,6 +3,9 @@ class StaffAssignment < ApplicationRecord
   has_paper_trail
 
   belongs_to :event
+  belongs_to :event_department, optional: true
+  before_save :sync_department, if: :will_save_change_to_department?
+  after_destroy :remove_position_grants
   belongs_to :person, optional: true
   belongs_to :manager, class_name: "StaffAssignment", optional: true, inverse_of: :direct_reports
   has_many :direct_reports, class_name: "StaffAssignment", foreign_key: :manager_id,
@@ -17,6 +20,17 @@ class StaffAssignment < ApplicationRecord
   end
 
   private
+    def sync_department
+      self.event_department = EventDepartment.resolve(event, department) if department
+      self.event_department = nil unless department
+    end
+
+    def remove_position_grants
+      recipients = [ "branch:#{id}" ]
+      recipients << "person:#{person_id}" unless event.staff_assignments.exists?(person_id: person_id)
+      event.event_permission_grants.where(recipient: recipients).destroy_all
+    end
+
     def valid_reporting_line
       return unless event
 

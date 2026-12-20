@@ -12,6 +12,7 @@ class EventOrganization < ApplicationRecord
   validates :name, presence: true, uniqueness: { scope: %i[event_id parent_id], case_sensitive: false }
   validate :valid_parent, if: :parent_id?
   validate :keep_assigned_students
+  after_destroy { event.event_permission_grants.where(recipient: "organization:#{id}").destroy_all }
 
   # Use full paths to distinguish, for example, two flights with the same name.
   def self.paths(except: nil)

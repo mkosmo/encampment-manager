@@ -182,6 +182,50 @@ For new controllers, call Pundit `authorize` on every action and `policy_scope`
 on index actions. Add new roles to `RoleAssignment::ROLES` and explicitly map
 their permissions in `RoleAccess`.
 
+## Event permissions
+
+Open an event and choose **Permissions** as the activity director or an applicable
+event, organization or global administrator. These users retain full operational
+access. Event permissions do not grant account management, staff editing,
+student roster access, event editing or administrative roles.
+
+The migration installs the same editable starting sets on existing and new events.
+
+| Recipient | Set | Event-wide permissions |
+| --- | --- | --- |
+| All staff | Accountability Scanner | Dashboard, attendee details, location updates, attendance confirmations and expected-late flags |
+| Administration | In-Processing Operator | Drop-off, sign-in, late flags and printing |
+| Logistics | Logistics Operator | View, issue and receive equipment |
+
+Department names match exactly after trimming and ignoring case. Use **Assignments**
+to give another department such as Admin and Personnel the In-Processing Operator
+set. A blank department inherits the nearest manager's department. A branch
+includes the selected position and all its reports. Senior and cadre grants
+require the CAPWATCH SENIOR or CADET member type respectively. Guests can receive
+individual, organization, branch, department and all-staff grants.
+
+Permissions add together. To restrict dashboard visibility, edit or revoke the
+event-wide scanner grant first. A narrower grant cannot cancel a wider one.
+Organization recipients select staff directly assigned there. Coverage limits
+which people they can act on, using only the positions matching that grant.
+Assigned-only coverage includes members of the matching organizations. Tree
+coverage adds their descendants. People without an organization need an
+event-wide grant to be visible. Individual grants require an approved position
+and are removed with the final staff position.
+
+A staff manager can propose direct reports. An administrator or director must
+approve those positions under **Permissions** before they grant operational
+access. Only administrators and directors can assign departments and move
+existing positions between managers. Use **Effective access** to check the
+combined result. **Permission sets** can be copied from another event you
+manage without copying assignments.
+
+Operational actions include their required views. Exports have their own scope.
+Starting, closing or deleting checks and managing windows require entire-event
+coverage. Bulk no-shows at window close also require event-wide no-show access.
+Roster snapshots, late additions and event phase transitions remain restricted
+to administrators and directors. Grants, set entries and approvals use PaperTrail.
+
 ## CAPWATCH
 
 Run `bundle install` and `bin/rails db:prepare` to initialize the application and queue databases. Configure Active Record Encryption

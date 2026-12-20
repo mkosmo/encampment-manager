@@ -1,0 +1,203 @@
+require "test_helper"
+
+class EventPermissionsTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup do
+    @director = Person.create!(local_name: "Director")
+    @operator = Person.create!(local_name: "Operator")
+    @admin = users(:one)
+    @admin.update!(person: @director)
+    @staff = users(:two)
+    @staff.update!(person: @operator)
+    unit = CAPWATCH::Organization.create!(orgid: "123", name: "Wing")
+    @event = Event.create!(name: "Camp", organization: unit, activity_director: @director)
+    @other = Event.create!(name: "Another", organization: unit, activity_director: @director)
+    @squadron = @event.event_organizations.create!(name: "Training Squadron")
+    @flight = @event.event_organizations.create!(parent: @squadron, name: "Alpha")
+    @lead = @event.staff_assignments.create!(person: @director, department: "Training")
+    @position = @event.staff_assignments.create!(person: @operator, manager: @lead, event_organization: @squadron)
+    @cadet = Person.create!(local_name: "Example Cadet")
+    @event.staff_assignments.create!(person: @cadet, event_organization: @flight)
+    Accountability::Roster.new(@event).freeze!
+    @attendee = @event.attendees.find_by!(person: @cadet)
+    @outside = @event.attendees.find_by!(person: @director)
+    @recipient = "person:#{@operator.id}"
+    sign_in @admin
+  end
+
+  test "director assigns, inspects, edits and revokes grants with attribution" do
+    get event_permissions_path(@event)
+    assert_response :success
+    assert_select "summary", text: "Assign permissions"
+    assert_select "input[value=?]", @recipient
+    assert_difference "EventPermissionGrant.count", 2 do
+      post event_permissions_path(@event), params: { recipients: [ @recipient, "cadre" ], permission: "sign_in", coverage: "tree" }
+    end
+    grants = @event.event_permission_grants.where(capability: "sign_in")
+    grant = grants.find_by!(recipient: @recipient)
+    assert_equal @admin.id, grant.versions.first.whodunnit
+    get event_permissions_path(@event), params: { tab: "effective", person_id: @operator.id }
+    assert_response :success
+    assert_select "dd", text: /Alpha.*Operator/
+    patch event_permission_path(@event, grant), params: { permission: "print", coverage: "event" }
+    assert_equal "print", grant.reload.capability
+    assert_difference "EventPermissionGrant.count", -2 do
+      delete revoke_event_permissions_path(@event), params: { grant_ids: [ grant.id, *grants.ids ].uniq }
+    end
+    assert_not access.allows?("print")
+  end
+
+  test "sets can be edited and copied, assigned sets cannot be deleted and grants cannot cross events" do
+    post save_set_event_permissions_path(@event), params: { name: "Checkout", capabilities: %w[sign_out leave] }
+    set = @event.event_permission_sets.find_by!(name: "Checkout")
+    get event_permissions_path(@event), params: { tab: "sets" }
+    assert_response :success
+    post event_permissions_path(@event), params: { recipients: [ @recipient ], permission: "set:#{set.id}", coverage: "unit" }
+    assert access.allows?("sign_out", @operator.id)
+    assert_not access.allows?("sign_out", @cadet.id)
+    post save_set_event_permissions_path(@event), params: { set_id: set.id, name: set.name, capabilities: %w[print] }
+    assert_not access.allows?("sign_out")
+    assert access.allows?("print")
+    delete remove_set_event_permissions_path(@event), params: { set_id: set.id }
+    assert EventPermissionSet.exists?(set.id)
+    post copy_set_event_permissions_path(@other), params: { name: "Copy", source_id: set.id }
+    copy = @other.event_permission_sets.find_by!(name: "Copy")
+    assert_equal %w[print], copy.capabilities
+    assert_empty copy.grants
+    assert_no_difference "EventPermissionGrant.count" do
+      post event_permissions_path(@other), params: { recipients: [ "staff", @recipient ], permission: "leave", coverage: "event" }
+      post event_permissions_path(@other), params: { recipients: [ "staff" ], permission: "set:#{set.id}", coverage: "event" }
+      assert_response :not_found
+    end
+  end
+
+  test "default staff can scan but cannot sign in, print, export, issue equipment or administer" do
+    sign_in @staff
+    get event_permissions_path(@event)
+    assert_response :forbidden
+    post event_permissions_path(@event), params: { recipients: [ @recipient ], permission: "print", coverage: "event" }
+    assert_response :forbidden
+    get event_accountability_path(@event)
+    assert_response :success
+    assert_select "a", text: "Download CSV", count: 0
+    get report_event_accountability_path(@event)
+    assert_response :forbidden
+    get event_attendee_path(@event, @attendee)
+    assert_response :success
+    assert_select "a", text: "Print Luggage Tags", count: 0
+    get label_event_attendee_path(@event, @attendee, kind: "luggage")
+    assert_response :forbidden
+    post move_event_attendee_path(@event, @attendee), params: { movement: "sign_in" }
+    assert_response :forbidden
+    post issue_event_logistics_path(@event), params: { person_id: @cadet.id }
+    assert_response :forbidden
+    assert access.allows?("confirm")
+    assert access.allows?("relocate")
+  end
+
+  test "department inheritance changes access immediately and branch grants follow the reporting line" do
+    @lead.update!(department: "administration")
+    assert access.allows?("sign_in")
+    assert access.allows?("print")
+    @position.update!(department: "Logistics")
+    assert_not access.allows?("sign_in")
+    assert access.allows?("issue")
+    grant("leave", "branch:#{@lead.id}")
+    assert access.allows?("leave")
+    @position.update!(manager: nil)
+    assert_not access.allows?("leave")
+    grant("return", @recipient)
+    @position.destroy!
+    assert_not access.allows?("return")
+    assert_not access.allows?("dashboard")
+  end
+
+  test "scoped grants filter dashboard, CSV, detail pages and individual actions by matching positions" do
+    @event.event_permission_grants.destroy_all
+    %w[print export].each { |key| grant(key, "organization:#{@squadron.id}", "tree") }
+    other_unit = @event.event_organizations.create!(name: "Other")
+    @event.staff_assignments.create!(person: @operator, event_organization: other_unit)
+    @lead.update!(event_organization: other_unit)
+    sign_in @staff
+    assert access.allows?("dashboard")
+    assert_equal [ @operator.id, @cadet.id ].sort, access.person_ids("dashboard").sort
+    get live_event_accountability_path(@event)
+    assert_response :success
+    assert_select "li[data-attendee]", count: 2
+    assert_not_includes response.body, "Director"
+    get report_event_accountability_path(@event)
+    assert_includes response.body, "Example Cadet"
+    assert_not_includes response.body, "Director"
+    get event_attendee_path(@event, @outside, details: 1)
+    assert_response :forbidden
+    get label_event_attendee_path(@event, @outside, kind: "luggage")
+    assert_response :forbidden
+    get label_event_attendee_path(@event, @attendee, kind: "luggage")
+    assert_response :success
+    grant("equipment", @recipient, "unit")
+    get event_logistics_path(@event), params: { person_id: @cadet.id }
+    assert_response :forbidden
+    post issue_event_logistics_path(@event), params: { person_id: @operator.id }
+    assert_response :forbidden
+  end
+
+  test "managers cannot change access through a department or newly added position" do
+    report = @event.staff_assignments.create!(person: @cadet, manager: @position)
+    sign_in @staff
+    patch event_staff_assignment_path(@event, report), params: { staff_assignment: { department: "Administration" } }
+    assert_response :forbidden
+    post event_staff_assignments_path(@event), params: { staff_assignment: { manager_id: @position.id, identifier: @operator.id } }
+    pending = @event.staff_assignments.find_by!(access_approved: false)
+    grant("sign_out", "branch:#{pending.id}")
+    assert_not access.allows?("sign_out")
+    patch approve_event_permissions_path(@event), params: { positions: [ pending.id ] }
+    assert_response :forbidden
+    sign_in @admin
+    patch approve_event_permissions_path(@event), params: { positions: [ pending.id ] }
+    assert access.allows?("sign_out")
+  end
+
+  test "CAPWATCH membership types and individual grants add together only for this event" do
+    @operator.update!(capid: "770001")
+    member = CAPWATCH::Member.create!(capid: "770001", record_type: "CADET")
+    @staff.reload
+    grant("print", "cadre")
+    grant("sign_out", "senior")
+    grant("leave", @recipient)
+    assert access.allows?("print")
+    assert access.allows?("leave")
+    assert_not access.allows?("sign_out")
+    member.update!(record_type: "SENIOR")
+    @staff.reload
+    assert access.allows?("sign_out")
+    assert_not access.allows?("print")
+    @other.staff_assignments.create!(person: @operator)
+    assert_not EventPolicy.new(@staff, @other).operations.allows?("leave")
+    member.destroy!
+    @staff.reload
+    assert_not access.allows?("dashboard")
+  end
+
+  test "window management cannot be used to bulk mark no-shows without permission" do
+    sign_in @staff
+    grant("windows", "staff")
+    post start_event_accountability_path(@event)
+    assert @event.reload.in_processing?
+    post finish_event_accountability_path(@event), params: { no_show_ids: [ @attendee.id ], review_revision: @event.arrival_revision }
+    assert_response :forbidden
+    assert_equal "expected", @attendee.reload.status
+    assert @event.reload.in_processing?
+    post transition_event_accountability_path(@event), params: { from: "active", to: "closed" }
+    assert_response :forbidden
+  end
+
+  private
+    def access
+      EventPolicy.new(@staff, @event).operations
+    end
+
+    def grant(key, recipient, coverage = "event")
+      @event.event_permission_grants.create!(recipient: recipient, capability: key, coverage: coverage)
+    end
+end

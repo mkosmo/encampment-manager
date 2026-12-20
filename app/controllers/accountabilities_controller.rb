@@ -18,6 +18,7 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def report
+    authorize @event, :export?
     load_report(paginate: false, checks: params[:check_id].present?)
     return if performed?
 
@@ -54,7 +55,7 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def start
-    change(:manage_roster?) do
+    change(:windows?) do
       raise ArgumentError, "Create the roster first." unless @event.roster_frozen_at
       raise ArgumentError, "In-processing has already started." unless @event.accountability_phase == "preparation"
 
@@ -66,7 +67,7 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def review
-    authorize @event, :manage_roster?
+    authorize @event, :windows?
     raise ArgumentError, "In-processing is not open." unless @event.in_processing?
 
     load_report(paginate: false)
@@ -78,7 +79,9 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def finish
-    change(:manage_roster?) do
+    change(:windows?) do
+      raise Pundit::NotAuthorizedError if params[:no_show_ids].present? && !event_wide?("no_show")
+
       operations.finish_processing!(Array(params[:no_show_ids]), params[:review_revision])
     end
     redirect_to dashboard, notice: "In-processing closed. Accountability is active.", status: :see_other
@@ -91,17 +94,19 @@ class AccountabilitiesController < AccountabilityBaseController
 
   def scan
     attendee = scanned_attendee
+    require_permission!("details", attendee)
     redirect_to event_attendee_path(@event, attendee), status: :see_other
   end
 
   def check
-    change { operations.start_check!(params[:name]) }
+    change(:checks?) { operations.start_check!(params[:name]) }
     redirect_to dashboard, notice: "Attendance check started.", status: :see_other
   end
 
   def confirm
     change do
       person = params[:attendee_id].present? ? @event.attendees.find(params[:attendee_id]) : scanned_attendee
+      require_permission!("confirm", person)
       operations.confirm!(params[:check_id], person, params[:location])
       @confirmed_name = roster.profile(person).name
     end
@@ -109,12 +114,12 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def close
-    change { operations.close!(params[:check_id]) }
+    change(:checks?) { operations.close!(params[:check_id]) }
     redirect_to dashboard, notice: "Check closed. Unconfirmed names remain in the report.", status: :see_other
   end
 
   def delete_check
-    change(:manage_roster?) do
+    change(:delete_checks?) do
       @event.attendance_checks.find(params[:check_id]).destroy!
     end
     redirect_to dashboard, notice: "Attendance check deleted. Individual check-in logs were retained.", status: :see_other
@@ -129,7 +134,10 @@ class AccountabilitiesController < AccountabilityBaseController
 
     def scanned_attendee
       code = params[:scan_code].to_s.strip
-      person = @event.attendees.joins(:person).find_by(people: { capid: code }) if code.match?(/\A[0-9]+\z/)
+      ids = permissions.person_ids(action_name == "confirm" ? "confirm" : "details")
+      scope = @event.attendees
+      scope = scope.where(person_id: ids) if ids
+      person = scope.joins(:person).find_by(people: { capid: code }) if code.match?(/\A[0-9]+\z/)
       raise ArgumentError, "No roster match. Try scanning again or search by name." unless person
 
       person
@@ -139,13 +147,19 @@ class AccountabilitiesController < AccountabilityBaseController
       @checking = checks
       @entries = {}
       attendees = @event.attendees
+      ids = permissions.person_ids(action_name == "report" ? "export" : "dashboard")
+      attendees = attendees.where(person_id: ids) if ids
       if checks || !paginate
         @checks = @event.attendance_checks.order(created_at: :desc).to_a
         @check = params[:check_id].present? ? @checks.find { |check| check.id == params[:check_id] } : @checks.first
         if params[:check_id].present? && !@check
           return redirect_to checks_event_accountability_path(@event), alert: "This attendance check is no longer available."
         end
-        @entries = @check.entries.index_by(&:attendee_id) if @check
+        if @check
+          entries = @check.entries
+          entries = entries.where(attendee_id: attendees.select(:id)) if ids
+          @entries = entries.index_by(&:attendee_id)
+        end
         attendees = attendees.where(id: @entries.keys) if checks
       end
       @windows = @event.arrival_windows.order(:created_at).to_a

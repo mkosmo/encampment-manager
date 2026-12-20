@@ -28,6 +28,15 @@ Rails.application.routes.draw do
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
   resources :events, only: %i[index show new create edit update] do
+    resources :permissions, controller: "event_permissions", only: %i[index create update] do
+      collection do
+        post :save_set
+        post :copy_set
+        delete :remove_set
+        delete :revoke
+        patch :approve
+      end
+    end
     resources :arrival_windows, only: %i[index create] do
       post :open, on: :member
       patch :assign, on: :collection

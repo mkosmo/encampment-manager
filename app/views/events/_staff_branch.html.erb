@@ -6,6 +6,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 break-words" data-tree-target="label">
           <p class="font-bold"><%= position.person.staff_name %></p>
+          <% unless position.access_approved? %><p class="text-sm font-bold text-scarlet">Operational access pending</p><% end %>
           <p class="text-sm text-cap">
             <%= [ position.title, row.department, row.organization ].compact.join(" · ").presence || "Staff" %>
           </p>

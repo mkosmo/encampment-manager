@@ -5,6 +5,8 @@
     <% if policy(@event).manage_roster? %>
       <%= button_to "Create attendee roster", snapshot_event_accountability_path(@event),
         class: "accountability-button", form: { data: { turbo_confirm: "Capture the current roster for in-processing?" } } %>
+    <% end %>
+    <% if permitted?("windows") %>
       <%= link_to "Plan arrival windows", event_arrival_windows_path(@event), class: "mt-3 inline-block font-bold underline" %>
     <% else %>
       <p>An administrator or the director can create the roster.</p>
@@ -18,7 +20,7 @@
       <h2><%= Event::ACCOUNTABILITY_PHASES.fetch(@event.accountability_phase) %></h2>
       <p class="text-sm"><%= @people.size %> attendees · <%= @profiles.values.count(&:cadet?) %> cadets · Roster captured <%= @event.roster_frozen_at.strftime("%d %b %H:%M UTC") %></p>
     </div>
-    <%= render "phase" if policy(@event).manage_roster? %>
+    <%= render "phase" if permitted?("windows") %>
   </div>
   <% if @current_window %>
     <% assigned = @people.select { |p| p.arrival_window_id == @current_window.id } %>
@@ -29,7 +31,7 @@
     </section>
   <% end %>
   <div class="mb-3 flex flex-wrap items-center gap-4 font-bold">
-    <span>Entire event</span>
+    <span><%= event_wide?("dashboard") ? "Entire event" : "Your assigned scope" %></span>
     <% if @overdue.positive? %>
       <span class="text-scarlet"><%= pluralize(@overdue, "overdue trip") %></span>
     <% end %>

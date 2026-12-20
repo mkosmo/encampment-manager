@@ -14,12 +14,12 @@
   <h1 class="page-heading mt-4"><%= heading %></h1>
   <% if @event.roster_frozen_at && !@checking %>
     <div class="panel mb-5 grid gap-4">
-      <%= render "accountabilities/scanner" %>
+      <%= render "accountabilities/scanner" if permitted?("details") %>
       <div class="flex flex-wrap items-center gap-5 text-sm font-bold">
         <% if !@event.accountability_closed? && policy(@event).manage_roster? %>
           <%= link_to "Add late attendee", additions_event_accountability_path(@event) %>
         <% end %>
-        <%= link_to "Download CSV", report_event_accountability_path(@event), data: { turbo: false } %>
+        <%= link_to "Download CSV", report_event_accountability_path(@event), data: { turbo: false } if permitted?("export") %>
         <%= link_to "Attendance checks", checks_event_accountability_path(@event), class: "accountability-button" %>
       </div>
     </div>

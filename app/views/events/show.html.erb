@@ -17,6 +17,7 @@
       </div>
     </dl>
     <nav class="mt-5 flex flex-wrap gap-5 font-bold" aria-label="Event management">
+      <%= link_to "Permissions", event_permissions_path(@event) if policy(@event).manage_permissions? %>
       <%= link_to "Staff accounts", accounts_path(event_id: @event.id) if policy(@event).update? %>
       <%= link_to "Accountability", event_accountability_path(@event) if policy(@event).accountability? %>
       <%= link_to "Logistics", event_logistics_path(@event) if policy(@event).logistics? %>

@@ -1,0 +1,37 @@
+<section class="panel">
+  <%= form_with url: event_permissions_path(@event), method: :get, class: "grid gap-4" do |f| %>
+    <%= hidden_field_tag :tab, "effective" %>
+    <%= render "shared/searchable_select", form: f, field: :person_id, label: "Staff member",
+          choices: options_for_select(@people.map { |p| [ "#{p.staff_name} · #{p.capid || p.id.first(8)}", p.id ] }, @person&.id),
+          unit_filters: false, prompt: "Choose a person", placeholder: "Search by name, grade or CAPID" %>
+    <%= f.submit "Check access", class: "justify-self-start" %>
+  <% end %>
+</section>
+<% if @person %>
+  <section class="panel">
+    <h2><%= @person.staff_name %></h2>
+    <% if @login %><p class="my-3 font-bold text-scarlet"><%= @login %></p><% end %>
+    <% if @rows.any? { |row| row.position.person_id == @person.id && !row.position.access_approved? } %>
+      <p>Positions awaiting approval are excluded.</p>
+    <% end %>
+    <dl class="mt-4 divide-y divide-mist">
+      <% EventPermissionGrant::CAPABILITIES.each do |key, name| %>
+        <div class="grid gap-1 py-3 text-sm sm:grid-cols-3">
+          <dt class="font-bold"><%= name %></dt>
+          <dd class="sm:col-span-2">
+            <% if @authority %>
+              Entire event · <%= @authority %>
+            <% elsif @access.allows?(key) %>
+              <% @access.sources[key].each do |source| %>
+                <p><strong><%= source.units ? source.units.map { |id| @paths[id] }.join(", ") : "Entire event" %></strong>
+                · <%= @targets[source.grant.recipient] %> · <%= source.grant.label %></p>
+              <% end %>
+            <% else %>
+              No access
+            <% end %>
+          </dd>
+        </div>
+      <% end %>
+    </dl>
+  </section>
+<% end %>

@@ -1,0 +1,104 @@
+# Request-local authorization for one staff member at one event.
+class EventAccess
+  Grant = EventPermissionGrant
+  Source = Data.define(:grant, :units)
+  attr_reader :sources
+
+  def initialize(event, person, full: false)
+    @event = event
+    @full = full
+    @sources = Hash.new { |hash, key| hash[key] = [] }
+    return if full || !person
+
+    positions = event.staff_assignments.where(person_id: person.id, access_approved: true).to_a
+    return if positions.empty?
+
+    targets = Hash.new { |hash, key| hash[key] = [] }
+    group = case person.capwatch_member&.record_type.to_s.strip.upcase
+    when "CADET" then "cadre"
+    when "SENIOR" then "senior"
+    end
+    positions.each do |position|
+      recipients(position, group).push("person:#{person.id}").each do |key|
+        targets[key] << position.event_organization_id
+      end
+    end
+    event.event_permission_grants.where(recipient: targets.keys).includes(event_permission_set: :entries).each do |grant|
+      units = units_for(grant.coverage, targets.fetch(grant.recipient))
+      next if units&.empty?
+
+      source = Source.new(grant, units)
+      keys = grant.capabilities.to_set
+      keys.add("equipment") if keys.intersect?(Grant::EQUIPMENT.to_set)
+      operational = keys.to_a - Grant::EQUIPMENT
+      keys.add("dashboard") if operational.any?
+      keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
+      keys.each { |key| @sources[key] << source }
+    end
+  end
+
+  def full?
+    @full
+  end
+
+  def allows?(key, person_id = nil)
+    return false unless Grant::CAPABILITIES.key?(key)
+    return true if full?
+
+    sources[key].any? { |source| !person_id || !source.units || source.units.intersect?(memberships[person_id]) }
+  end
+
+  # nil means event-wide. Empty means deny, including unassigned attendees.
+  def person_ids(key)
+    return if full? || sources[key].any? { |source| !source.units }
+
+    units = sources[key].each_with_object(Set.new) { |source, result| result.merge(source.units) }
+    memberships.filter_map { |id, ids| id if units.intersect?(ids) }
+  end
+
+  private
+    def memberships
+      @memberships ||= begin
+        result = Hash.new { |hash, key| hash[key] = Set.new }
+        [ @event.students, @event.staff_assignments ].each do |records|
+          records.where.not(event_organization_id: nil).pluck(:person_id, :event_organization_id).each do |person_id, id|
+            result[person_id] << id
+          end
+        end
+        result
+      end
+    end
+
+    def recipients(position, group)
+      result = [ "staff", group ].compact
+      result << "organization:#{position.event_organization_id}" if position.event_organization_id
+      cursor = position
+      department = nil
+      seen = Set.new
+      while cursor && seen.add?(cursor.id)
+        department ||= cursor.event_department_id
+        result << "branch:#{cursor.id}"
+        cursor = cursor.manager_id && hierarchy[cursor.manager_id]
+      end
+      result << "department:#{department}" if department
+      result
+    end
+
+    def hierarchy
+      @hierarchy ||= @event.staff_assignments.index_by(&:id)
+    end
+
+    def units_for(coverage, ids)
+      return if coverage == "event"
+
+      units = ids.compact.to_set
+      if coverage == "tree"
+        @children ||= @event.event_organizations.pluck(:parent_id, :id).group_by(&:first)
+        pending = units.to_a
+        until pending.empty?
+          @children.fetch(pending.pop, []).each { |_, child| pending << child if units.add?(child) }
+        end
+      end
+      units
+    end
+end

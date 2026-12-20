@@ -7,8 +7,11 @@ class LogisticsController < ApplicationController
     @people = search_people if @search.present?
     @outstanding = @event.equipment_issues.where(returnable: true, returned_at: nil)
       .includes(person: :capwatch_member).order(:created_at)
+    ids = policy(@event).operations.person_ids("equipment")
+    @outstanding = @outstanding.where(person_id: ids) if ids
     if params[:person_id].present? || params[:attendee_id].present?
       load_person
+      raise Pundit::NotAuthorizedError unless policy(@event).operations.allows?("equipment", @person.id)
       @issues = @event.equipment_issues.where(person: @person).order(:created_at, :id)
     end
     ids = [ @person&.id, *@people.to_a.map(&:id), *@outstanding.map(&:person_id) ].compact
@@ -47,7 +50,8 @@ class LogisticsController < ApplicationController
     end
 
     def search_people
-      scope = Person.all
+      ids = policy(@event).operations.person_ids("equipment")
+      scope = ids ? Person.where(id: ids) : Person.all
       @search.first(150).split.first(10).each do |term|
         pattern = "%#{Person.sanitize_sql_like(term)}%"
         members = CAPWATCH::Member.where("name_first ILIKE ? OR name_last ILIKE ?", pattern, pattern)
@@ -68,8 +72,8 @@ class LogisticsController < ApplicationController
 
     def update_equipment
       @event.with_lock do
-        authorize @event, :logistics?
         load_person
+        raise Pundit::NotAuthorizedError unless EventPolicy.new(current_user, @event).operations.allows?(action_name, @person.id)
         yield
       end
       redirect_to logistics_path, notice: "Equipment record saved.", status: :see_other

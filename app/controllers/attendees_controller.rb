@@ -1,6 +1,7 @@
 class AttendeesController < AccountabilityBaseController
   def show
     @attendee = @event.attendees.find(params[:id])
+    require_permission!("details", @attendee)
     @profile = roster.profile(@attendee)
     @window = @event.current_arrival_window
     return render partial: "profile" if params[:details] == "1"
@@ -11,7 +12,7 @@ class AttendeesController < AccountabilityBaseController
   end
 
   def move
-    update_attendee do
+    update_attendee(params[:movement]) do
       raise ActiveRecord::StaleObjectError.new(@attendee, "move") unless params[:revision].to_s == @attendee.lock_version.to_s
 
       if params[:movement] == "sign_in" && params[:profile_revision] != @profile.revision
@@ -23,7 +24,7 @@ class AttendeesController < AccountabilityBaseController
   end
 
   def late
-    update_attendee do
+    update_attendee("late") do
       unless @attendee.status == "expected" && !@event.accountability_closed?
         raise ArgumentError, "Only people who have not arrived can be marked expected late."
       end
@@ -36,6 +37,7 @@ class AttendeesController < AccountabilityBaseController
 
   def label
     @attendee = @event.attendees.find(params[:id])
+    require_permission!("print", @attendee)
     raise ActiveRecord::RecordNotFound unless %w[checklist luggage].include?(params[:kind])
 
     @checklist = params[:kind] == "checklist"
@@ -46,9 +48,10 @@ class AttendeesController < AccountabilityBaseController
   end
 
   private
-    def update_attendee
+    def update_attendee(permission)
       change do
         @attendee = @event.attendees.find(params[:id])
+        require_permission!(permission, @attendee)
         @profile = roster.profile(@attendee)
         yield
       end

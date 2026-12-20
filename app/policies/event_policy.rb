@@ -31,14 +31,18 @@ class EventPolicy < ApplicationPolicy
       user.person_id == record.activity_director_id)
   end
 
-  def accountability?
-    manage_roster? || (user&.active_for_authentication? && user.person_id.present? &&
-      record.staff_assignments.exists?(person_id: user.person_id))
+  def manage_permissions? = manage_roster?
+
+  def operations
+    @operations ||= EventAccess.new(record, user&.active_for_authentication? ? user.person : nil, full: manage_roster?)
   end
 
-  def logistics?
-    accountability?
-  end
+  def accountability? = operations.allows?("dashboard")
+  def logistics? = operations.allows?("equipment")
+  def windows? = operations.allows?("windows")
+  def checks? = operations.allows?("checks")
+  def delete_checks? = operations.allows?("delete_checks")
+  def export? = operations.allows?("export")
 
   def view_roster?
     manage_roster? || roster_organization_ids.any?

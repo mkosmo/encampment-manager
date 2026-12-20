@@ -1,0 +1,56 @@
+class EventPermissionGrant < ApplicationRecord
+  has_paper_trail
+  belongs_to :event
+  belongs_to :event_permission_set, optional: true
+
+  CAPABILITIES = {
+    "dashboard" => "View accountability dashboard", "details" => "View attendee details",
+    "relocate" => "Update locations", "confirm" => "Confirm attendance",
+    "checks" => "Start and close checks", "delete_checks" => "Delete checks",
+    "export" => "Export accountability reports", "drop_off" => "Record drop-offs",
+    "sign_in" => "Sign in attendees", "late" => "Manage expected late", "no_show" => "Mark no-shows",
+    "print" => "Print checklists and tags", "windows" => "Manage arrival windows and in-processing",
+    "leave" => "Temporary sign-out", "return" => "Return from trip", "sign_out" => "Final sign-out",
+    "equipment" => "View equipment", "issue" => "Issue equipment", "receive" => "Receive equipment"
+  }.freeze
+  EQUIPMENT = %w[equipment issue receive].freeze
+  EVENT_ONLY = %w[windows checks delete_checks].freeze
+  GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
+  SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
+    "tree" => "Assigned organizations and descendants" }.freeze
+
+  validates :recipient, presence: true, uniqueness: { scope: %i[event_id coverage capability event_permission_set_id] }
+  validates :coverage, inclusion: { in: SCOPES.keys }
+  validates :capability, inclusion: { in: CAPABILITIES.keys }, allow_nil: true
+  validate :valid_assignment
+
+  def capabilities
+    event_permission_set ? event_permission_set.capabilities : [ capability ]
+  end
+
+  def label
+    event_permission_set&.name || CAPABILITIES.fetch(capability)
+  end
+
+  private
+    def valid_assignment
+      unless event && (capability.present? ^ event_permission_set_id.present?) &&
+          (!event_permission_set_id || event_permission_set&.event_id == event_id)
+        errors.add(:base, "Choose one permission or set from this event.")
+        return
+      end
+      if coverage != "event" && (capabilities & EVENT_ONLY).any?
+        errors.add(:coverage, "must be Entire event for checks and windows management.")
+      end
+      return if GROUPS.key?(recipient)
+
+      kind, id = recipient.to_s.split(":", 2)
+      valid = case kind
+      when "person" then event.staff_assignments.exists?(person_id: id)
+      when "department" then event.event_departments.exists?(id: id)
+      when "organization" then event.event_organizations.exists?(id: id)
+      when "branch" then event.staff_assignments.exists?(id: id)
+      end
+      errors.add(:recipient, "must belong to this event") unless id.present? && valid
+    end
+end

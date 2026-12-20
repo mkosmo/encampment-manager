@@ -570,7 +570,7 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "departed", @person.reload.status
   end
 
-  test "all event staff can operate the desk, viewers cannot, and setup is restricted" do
+  test "desk and check management require grants and setup is restricted" do
     @event.update!(activity_director: Person.create!(local_name: "Other"))
     @operator.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
     get event_accountability_path(@event)
@@ -589,6 +589,13 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     get review_event_accountability_path(@event)
     assert_response :forbidden
     @event.update!(processing_started_at: Time.current, accountability_phase: "in_processing")
+    move("drop_off")
+    assert_response :forbidden
+    post check_event_accountability_path(@event), params: { name: "Arrival" }
+    assert_response :forbidden
+    %w[drop_off checks].each do |key|
+      @event.event_permission_grants.create!(recipient: "person:#{@operator.id}", capability: key, coverage: "event")
+    end
     move("drop_off")
     assert_equal "arrived", @person.reload.status
     post check_event_accountability_path(@event), params: { name: "Arrival" }

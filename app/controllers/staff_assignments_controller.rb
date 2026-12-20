@@ -15,10 +15,11 @@ class StaffAssignmentsController < ApplicationController
 
   def create
     attributes = params.expect(staff_assignment: %i[identifier manager_id title department event_organization_id])
-    check_organization!(attributes)
+    check_access_fields!(attributes)
     @identifier = attributes.delete(:identifier)
     @position = @event.staff_assignments.new(attributes)
     check_manager!
+    @position.access_approved = policy(@event).manage_staff?
     @position.person = Person.for_staff(@identifier)
     save_position
   end
@@ -29,7 +30,10 @@ class StaffAssignmentsController < ApplicationController
 
   def update
     attributes = params.expect(staff_assignment: %i[manager_id title department event_organization_id])
-    check_organization!(attributes)
+    check_access_fields!(attributes)
+    if !policy(@event).manage_staff? && attributes.fetch(:manager_id, @position.manager_id) != @position.manager_id
+      raise Pundit::NotAuthorizedError
+    end
     @position.assign_attributes(attributes)
     check_manager!
     save_position
@@ -63,9 +67,9 @@ class StaffAssignmentsController < ApplicationController
       check_manager!
     end
 
-    # Assigning an organization grants access to its student roster.
-    def check_organization!(attributes)
-      if attributes.key?(:event_organization_id) && !policy(@event).manage_roster?
+    # Both fields can grant access to other people’s data.
+    def check_access_fields!(attributes)
+      if (attributes.key?(:event_organization_id) || attributes.key?(:department)) && !policy(@event).manage_roster?
         raise Pundit::NotAuthorizedError
       end
     end
@@ -90,7 +94,10 @@ class StaffAssignmentsController < ApplicationController
         @managers << [ "Activity director · #{@event.activity_director.staff_name}", "" ]
       end
       StaffHierarchy.new(@event).rows(except: @position.id).each do |row|
-        @managers << [ row.label, row.position.id ] if permissions.manage_reports?(row.position.id)
+        next unless permissions.manage_reports?(row.position.id)
+        next if @position.persisted? && !permissions.manage_staff? && row.position.id != @position.manager_id
+
+        @managers << [ row.label, row.position.id ]
       end
       render :form, status: status
     end
