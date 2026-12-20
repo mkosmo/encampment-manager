@@ -97,6 +97,7 @@
         target: "_blank", rel: "noopener", class: "accountability-button grow text-center" %>
     </div>
     <% end %>
+    <%= link_to "Member notes", event_member_notes_path(@event, @attendee.person_id), class: "panel block font-bold text-cap underline" %>
     <section class="panel">
       <h2>Location history</h2>
       <ol class="divide-y divide-mist">

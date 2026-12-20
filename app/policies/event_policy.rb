@@ -55,6 +55,31 @@ class EventPolicy < ApplicationPolicy
     record.students.where(event_organization_id: roster_organization_ids)
   end
 
+  def staff_notes?(person_id, manager_id)
+    manage_reports?(manager_id) || operations.allows?("details", person_id)
+  end
+
+  def member_notes?(person_id)
+    return true if visible_students.exists?(person_id: person_id)
+
+    if operations.allows?("details", person_id)
+      return true if record.activity_director_id == person_id || record.attendees.exists?(person_id: person_id)
+    end
+    record.staff_assignments.where(person_id: person_id).pluck(:manager_id).any? do |manager_id|
+      staff_notes?(person_id, manager_id)
+    end
+  end
+
+  def note_classifications(person_id)
+    return [] unless member_notes?(person_id)
+
+    classes = [ "general" ]
+    classes << "senior" if user.person&.capwatch_member&.record_type.to_s.strip.casecmp?("SENIOR")
+    classes << "health_services" if operations.allows?("health_services", person_id)
+    classes << "privileged" if operations.allows?("privileged_notes", person_id)
+    classes
+  end
+
   def roster_organization_ids
     return [] unless user&.active_for_authentication? && user.person_id.present?
 

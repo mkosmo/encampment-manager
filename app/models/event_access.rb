@@ -31,12 +31,11 @@ class EventAccess
 
       source = Source.new(grant, units)
       keys = grant.capabilities.to_set
-      # Only a direct event-wide assignment can expand logistics beyond participants.
-      unless grant.recipient == "person:#{person.id}" && grant.capability == "equipment_directory" && !units
-        keys.delete("equipment_directory")
+      Grant::INDIVIDUAL_ONLY.each do |key|
+        keys.delete(key) unless grant.recipient == "person:#{person.id}" && grant.capability == key && !units
       end
       keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
-      operational = keys.to_a - Grant::EQUIPMENT - %w[lock_shirt_sizes equipment_directory]
+      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - %w[lock_shirt_sizes]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }
@@ -51,12 +50,13 @@ class EventAccess
     return false unless Grant::CAPABILITIES.key?(key)
     # Ordering is reserved to the director unless explicitly delegated.
     return @director || sources[key].any? if key == "lock_shirt_sizes"
-    return sources[key].any? if key == "equipment_directory"
+    return true if key == "privileged_notes" && @director
+    return sources[key].any? if Grant::INDIVIDUAL_ONLY.include?(key)
     if person_id && Grant::EQUIPMENT.include?(key)
       ids = person_ids(key)
       return ids.nil? || ids.include?(person_id)
     end
-    return true if full?
+    return true if full? && !Grant::EXPLICIT.include?(key)
 
     sources[key].any? { |source| !person_id || !source.units || source.units.intersect?(memberships[person_id]) }
   end
@@ -65,8 +65,8 @@ class EventAccess
   # from the directory, so even event-wide access needs a participant boundary.
   def person_ids(key)
     return allows?(key) ? nil : [] if key == "lock_shirt_sizes"
-    return allows?(key) ? nil : [] if key == "equipment_directory"
-    if full? || sources[key].any? { |source| !source.units }
+    return allows?(key) ? nil : [] if Grant::INDIVIDUAL_ONLY.include?(key)
+    if (full? && !Grant::EXPLICIT.include?(key)) || sources[key].any? { |source| !source.units }
       return logistics_ids if Grant::EQUIPMENT.include?(key) && !allows?("equipment_directory")
       return
     end

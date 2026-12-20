@@ -197,6 +197,27 @@ The migration installs the same editable starting sets on existing and new event
 | Administration | In-Processing Operator | Drop-off, sign-in, late flags and printing |
 | Logistics | Logistics Operator | View, issue and receive equipment |
 
+### Member notes
+
+Open **Notes** on a student or staff record, or **Member notes** on an attendee.
+Notes stay with the person in that event when the attendance roster is created.
+Seeing a name in the staff chart alone does not grant access. Staff need access
+to that member through the student roster, staff management or attendee details.
+
+| Classification | Additional requirement |
+| --- | --- |
+| General | None |
+| Senior Restricted | Current CAPWATCH record type SENIOR |
+| Health Services Restricted | Health Services permission covering this member |
+| Privileged | Activity director or an individual Privileged notes grant for this event |
+
+Anyone who can read a classification can add a note in it. Changing classification
+requires access to both classes and changes who can read the existing text.
+PaperTrail records the author and classification changes without copying note text.
+Notes are encrypted and excluded from accountability exports and printed labels.
+
+### Logistics access
+
 Logistics covers the activity director, staff, eligible students and people on
 the event attendance roster. This applies to administrators and directors too.
 For an outside driver, use **Permissions → Assignments** to grant **Logistics ·

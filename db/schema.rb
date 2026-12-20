@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_20_010000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_20_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1304,6 +1304,21 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_010000) do
     t.index ["person_id"], name: "index_federation_mappings_on_person_id"
   end
 
+  create_table "member_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.uuid "author_id", null: false
+    t.string "classification", null: false
+    t.text "note_text", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_member_notes_on_author_id"
+    t.index ["event_id", "person_id", "created_at"], name: "index_member_notes_on_event_id_and_person_id_and_created_at"
+    t.index ["person_id"], name: "index_member_notes_on_person_id"
+    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying]::text[])"
+  end
+
   create_table "people", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "capid"
     t.string "local_name"
@@ -1463,6 +1478,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_010000) do
   add_foreign_key "event_organizations", "event_organizations", column: "parent_id"
   add_foreign_key "event_organizations", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "member_notes", "events"
+  add_foreign_key "member_notes", "people"
+  add_foreign_key "member_notes", "users", column: "author_id"
   add_foreign_key "people", "users", column: "local_created_by_id"
   add_foreign_key "staff_assignments", "event_organizations"
   add_foreign_key "staff_assignments", "events"

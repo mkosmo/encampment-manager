@@ -128,7 +128,7 @@ class EventPermissionsController < ApplicationController
         @targets["person:#{person.id}"] = "Person · #{person.staff_name} · #{person.capid || person.id.first(8)}"
       end
       unless @rows.any? { |r| r.position.person_id == @event.activity_director_id }
-        @targets["person:#{@event.activity_director_id}"] += " (directory grant only)" if @event.activity_director
+        @targets["person:#{@event.activity_director_id}"] += " (directory and restricted note grants only)" if @event.activity_director
       end
     end
 

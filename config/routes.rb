@@ -65,6 +65,9 @@ Rails.application.routes.draw do
       post :issue
       post :receive
     end
+    resources :members, only: [] do
+      resources :notes, controller: "member_notes", only: %i[index create update]
+    end
     resources :attendees, only: :show do
       member do
         patch :late

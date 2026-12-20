@@ -71,6 +71,7 @@
               <div>
                 <p class="font-bold text-cap"><%= student.display_name %></p>
                 <%= student.person.capid %> · <%= student.home_unit %>
+                <%= link_to "Notes", event_member_notes_path(@event, student.person_id), class: "block font-bold underline" %>
               </div>
               <div>
                 <p class="font-bold"><%= @paths[student.event_organization_id] || "Unassigned" %></p>

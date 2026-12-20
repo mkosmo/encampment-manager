@@ -1,0 +1,52 @@
+<% content_for :title, "Member notes" %>
+<article class="mx-auto max-w-3xl space-y-5">
+  <nav class="flex flex-wrap gap-4 text-sm font-bold">
+    <%= link_to "← #{@event.name}", @event %>
+    <%= link_to "Attendee record", event_attendee_path(@event, @attendee) if @attendee %>
+    <%= link_to "Student roster", event_roster_path(@event) if policy(@event).view_roster? %>
+  </nav>
+  <header>
+    <h1 class="page-heading">Member notes</h1>
+    <p class="font-bold"><%= @name || "Member unavailable" %><%= " · CAPID #{@person.capid}" if @person.capid %></p>
+  </header>
+  <% choices = MemberNote::CLASSIFICATIONS.slice(*@classes).invert %>
+  <section class="panel">
+    <%= form_with url: event_member_notes_path(@event, @person), class: "grid gap-4" do |form| %>
+      <div class="grid gap-1">
+        <%= form.label :classification %>
+        <%= form.select :classification, choices, { prompt: "Choose who can read this note" }, required: true %>
+        <p class="text-sm">Anyone with access to this member’s record can read General notes.</p>
+      </div>
+      <div class="grid gap-1">
+        <%= form.label :note_text, "New note" %>
+        <%= form.text_area :note_text, required: true, maxlength: 4000, rows: 4, autocomplete: "off",
+          class: "w-full rounded-md border p-3" %>
+      </div>
+      <%= form.submit "Add note", class: "justify-self-start" %>
+    <% end %>
+  </section>
+  <% if @notes.empty? %>
+    <p class="panel">No notes to display.</p>
+  <% end %>
+  <% @notes.each do |note| %>
+    <section class="panel space-y-3" id="<%= dom_id(note) %>">
+      <h2><%= MemberNote::CLASSIFICATIONS.fetch(note.classification) %></h2>
+      <p class="text-sm"><%= note.author.person&.staff_name || "Operator" %> · <%= note.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+      <p class="whitespace-pre-wrap break-words"><%= note.note_text %></p>
+      <% if choices.size > 1 %>
+        <details>
+          <summary class="text-sm font-bold text-cap">Change classification</summary>
+          <%= form_with url: event_member_note_path(@event, @person, note), method: :patch,
+                namespace: dom_id(note), class: "mt-3 grid gap-3",
+                data: { turbo_confirm: "Change who can read this note? General notes are visible to everyone with access to this member’s record." } do |form| %>
+            <%= form.hidden_field :revision, value: note.lock_version %>
+            <%= form.label :classification, "New classification" %>
+            <%= form.select :classification, choices.except(MemberNote::CLASSIFICATIONS.fetch(note.classification)),
+                  { prompt: "Choose classification" }, required: true %>
+            <%= form.submit "Save classification", class: "justify-self-start" %>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+</article>

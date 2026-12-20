@@ -6,6 +6,7 @@
       <div data-tree-target="label">
         <p class="text-sm font-bold text-cap">Activity director</p>
         <p class="font-bold"><%= event.activity_director.staff_name %></p>
+        <%= link_to "Notes", event_member_notes_path(event, event.activity_director_id), class: "text-sm font-bold underline" if permissions.staff_notes?(event.activity_director_id, nil) %>
       </div>
       <% if permissions.manage_staff? %>
         <%= link_to "Add staff", new_event_staff_assignment_path(event),

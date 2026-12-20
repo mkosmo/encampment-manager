@@ -12,6 +12,9 @@
           </p>
         </div>
         <div class="flex gap-4 text-sm font-bold">
+          <% if permissions.staff_notes?(position.person_id, position.manager_id) %>
+            <%= link_to "Notes", event_member_notes_path(event, position.person_id) %>
+          <% end %>
           <% if permissions.manage_reports?(position.id) %>
             <%= link_to "Add direct report", new_event_staff_assignment_path(event, manager_id: position.id) %>
           <% end %>

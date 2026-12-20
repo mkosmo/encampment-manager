@@ -1,0 +1,152 @@
+require "test_helper"
+
+class MemberNotesTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup do
+    @director = Person.create!(local_name: "Director")
+    @staff = Person.create!(local_name: "Staff", capid: "712345")
+    @member = CAPWATCH::Member.create!(capid: @staff.capid, record_type: "CADET")
+    @admin = users(:one)
+    @admin.update!(person: @director)
+    @operator = users(:two)
+    @operator.update!(person: @staff)
+    unit = CAPWATCH::Organization.create!(orgid: "345", name: "Test Wing")
+    @event = Event.create!(name: "Summer", organization: unit, activity_director: @director)
+    @flight = @event.event_organizations.create!(name: "Alpha", student_assignable: true)
+    @event.staff_assignments.create!(person: @staff, event_organization: @flight)
+    @student = Person.create!(capid: "812345")
+    @event.students.create!(person: @student, registration_id: "101", registration_status: "Slotted",
+      first_name: "A", last_name: "Student", event_organization: @flight, registration_data: "{}", registration_digest: "test")
+    @path = event_member_notes_path(@event, @student)
+    sign_in @admin
+  end
+
+  test "notes follow a participant into accountability and keep text out of audits, labels and exports" do
+    get event_roster_path(@event)
+    assert_select "a[href=?]", @path
+    get event_path(@event)
+    assert_select "a[href=?]", event_member_notes_path(@event, @staff)
+    post event_member_notes_path(@event, @staff), params: { classification: "general", note_text: "Staff record" }
+    assert_response :redirect
+    post @path, params: { classification: "general", note_text: "Private details <script>" }
+    assert_redirected_to @path
+    note = @event.member_notes.find_by!(person: @student)
+    assert_equal @admin, note.author
+    assert_not_includes note.note_text_before_type_cast, "Private details"
+    assert_not_includes note.versions.last.object_changes.to_s, "Private details"
+    assert_equal @admin.id, note.versions.last.whodunnit
+    Accountability::Roster.new(@event).freeze!
+    attendee = @event.attendees.find_by!(person: @student)
+    get event_attendee_path(@event, attendee)
+    assert_select "a[href=?]", @path
+    get @path
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_includes response.body, "Private details &lt;script&gt;"
+    assert_not_includes response.body, "Staff record"
+    get report_event_accountability_path(@event)
+    assert_not_includes response.body, "Private details"
+    get label_event_attendee_path(@event, attendee, kind: "checklist")
+    assert_not_includes response.body, "Private details"
+  end
+
+  test "senior access uses current CAPWATCH type and reclassification requires both classes" do
+    post @path, params: { classification: "general", note_text: "Example text" }
+    note = @event.member_notes.sole
+    path = event_member_note_path(@event, @student, note)
+    sign_in @operator
+    patch path, params: { classification: "senior", revision: 0 }
+    assert_response :forbidden
+    @member.update!(record_type: "SENIOR")
+    patch path, params: { classification: "senior", revision: 0, note_text: "Replacement" }
+    assert_redirected_to @path
+    assert_equal "senior", note.reload.classification
+    assert_equal "Example text", note.note_text
+    assert_equal @operator.id, note.versions.last.whodunnit
+    assert_not_includes note.versions.last.object.to_s, "Example text"
+    patch path, params: { classification: "general", revision: 0 }
+    assert_equal "senior", note.reload.classification
+    @member.update!(record_type: "CADET")
+    get @path
+    assert_not_includes response.body, "Example text"
+    patch path, params: { classification: "general", revision: 1 }
+    assert_response :forbidden
+    assert_equal "senior", note.reload.classification
+  end
+
+  test "privileged is individual only and health services can be scoped to an organization" do
+    %w[health_services senior invalid].each do |classification|
+      post @path, params: { classification: classification, note_text: "Denied" }
+      assert_response :forbidden
+    end
+    assert_raises(ActiveRecord::RecordInvalid) { grant("privileged_notes", "staff") }
+    assert_raises(ActiveRecord::RecordInvalid) { grant("privileged_notes", "person:#{@staff.id}", "unit") }
+    assert_raises(ActiveRecord::RecordInvalid) { @event.event_permission_sets.new.configure!("Invalid", %w[privileged_notes]) }
+    post @path, params: { classification: "privileged", note_text: "Restricted content" }
+    assert_redirected_to @path
+    sign_in @operator
+    grant("health_services", "staff", "unit")
+    get @path
+    assert_not_includes response.body, "Restricted content"
+    post @path, params: { classification: "health_services", note_text: "Health entry" }
+    assert_redirected_to @path
+    post event_member_notes_path(@event, @director), params: { classification: "health_services", note_text: "Outside" }
+    assert_response :forbidden
+    permission = grant("privileged_notes", "person:#{@staff.id}")
+    get @path
+    assert_includes response.body, "Restricted content"
+    assert_includes response.body, "Health entry"
+    permission.destroy!
+    get @path
+    assert_not_includes response.body, "Restricted content"
+    sign_in @admin
+    get @path
+    assert_not_includes response.body, "Health entry"
+  end
+
+  test "note permissions cannot grant member access or cross event and person boundaries" do
+    other = Event.create!(name: "Winter", organization: @event.organization, activity_director: @director)
+    other.staff_assignments.create!(person: @student)
+    post @path, params: { classification: "general", note_text: "Summer only" }
+    note = @event.member_notes.sole
+    get event_member_notes_path(other, @student)
+    assert_not_includes response.body, "Summer only"
+    patch event_member_note_path(other, @student, note), params: { classification: "general", revision: 0 }
+    assert_response :forbidden
+    patch event_member_note_path(@event, @staff, note), params: { classification: "general", revision: 0 }
+    assert_response :forbidden
+    outsider = Person.create!(local_name: "Outsider")
+    get event_member_notes_path(@event, outsider)
+    assert_response :forbidden
+    @event.event_permission_grants.destroy_all
+    grant("privileged_notes", "person:#{@staff.id}")
+    grant("health_services", "staff")
+    sign_in @operator
+    get event_member_notes_path(@event, @director)
+    assert_response :forbidden
+    post event_member_notes_path(@event, @director), params: { classification: "privileged", note_text: "No access" }
+    assert_response :forbidden
+    assert_equal 1, @event.member_notes.count
+  end
+
+  test "privileged access follows the director and is not inherited by other admins" do
+    post @path, params: { classification: "privileged", note_text: "Director handoff" }
+    assert_redirected_to @path
+    @admin.update!(otp_secret: User.generate_otp_secret, otp_required_for_login: true)
+    @director.role_assignments.create!(scope_type: "global", role: "admin")
+    @event.update!(activity_director: @staff)
+    sign_in @admin
+    get @path
+    assert_response :success
+    assert_not_includes response.body, "Director handoff"
+    sign_in @operator
+    get @path
+    assert_includes response.body, "Director handoff"
+  end
+
+  private
+    def grant(key, recipient, coverage = "event")
+      @event.event_permission_grants.create!(recipient: recipient, capability: key, coverage: coverage)
+    end
+end
