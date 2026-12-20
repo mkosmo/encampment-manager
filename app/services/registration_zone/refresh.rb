@@ -1,6 +1,6 @@
 module RegistrationZone
   class Refresh
-    attr_reader :workbook, :added, :updated, :removed, :unassigned
+    attr_reader :workbook, :added, :updated, :removed, :unassigned, :changes
 
     def initialize(event, workbook)
       @event = event
@@ -13,6 +13,7 @@ module RegistrationZone
       @revision = Digest::SHA256.hexdigest(current.map { |s| [ s.id, s.updated_at.iso8601(6) ] }.to_json)
       by_capid = current.index_by { |s| s.person.capid }
       registrations = current.index_by(&:registration_id)
+      @changes = {}
       @added, @updated, @unassigned = [], [], []
       workbook.rows.each do |row|
         capid = row.fetch("RegistrantsCAPID").strip
@@ -27,6 +28,11 @@ module RegistrationZone
           next if student.registration_digest == attrs[:registration_digest] &&
             student.slotted == attrs[:slotted] && student.shirt_size == attrs[:shirt_size]
 
+          before = student.registration_fields
+          # A different Excel column order alone is not a registration change.
+          next if before == row && student.slotted == attrs[:slotted] && student.shirt_size == attrs[:shirt_size]
+
+          @changes[student.id] = changes_for(student, before, row, attrs)
           student.assign_attributes(attrs)
           if !student.eligible? && student.event_organization_id
             @unassigned << student
@@ -79,5 +85,35 @@ module RegistrationZone
       end
       self
     end
+
+    private
+      # Only display values for roster fields. Other columns may contain sensitive free text.
+      VISIBLE_FIELDS = %w[RegistrationStatus NameFirst NameLast Rank Region Wing Unit ShirtSize
+                          Slotted SlottingPreferenceNumber SlotScore RegistrationID].freeze
+
+      def changes_for(student, before, row, attrs)
+        changes = (before.keys | row.keys).filter_map do |field|
+          next if before.key?(field) == row.key?(field) && before[field] == row[field]
+
+          label = field.underscore.humanize
+          if VISIBLE_FIELDS.include?(field)
+            [ label, before[field].presence || "Blank", row[field].presence || "Blank" ]
+          else
+            [ label ]
+          end
+        end
+        if student.slotted != attrs[:slotted]
+          states = { nil => "No slotting", true => "Slotted", false => "Not slotted" }
+          changes << [ "Assignment eligibility", states.fetch(student.slotted), states.fetch(attrs[:slotted]) ]
+        end
+        if student.shirt_size != attrs[:shirt_size] && before["ShirtSize"] == row["ShirtSize"]
+          changes << [ "Roster shirt size", student.shirt_size || "Blank", attrs[:shirt_size] || "Blank" ]
+        end
+        if attrs[:slotted] == false && student.event_organization_id
+          @paths ||= @event.event_organizations.paths
+          changes << [ "Assignment", @paths.fetch(student.event_organization_id), "Unassigned" ]
+        end
+        changes
+      end
   end
 end

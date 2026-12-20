@@ -21,9 +21,7 @@ class RostersController < ApplicationController
   end
 
   def import
-    refresh = RegistrationZone::Refresh.confirm!(@event, current_user, params.expect(:preview_token))
-    redirect_to event_roster_path(@event), status: :see_other,
-      notice: "Roster refreshed. #{refresh.added.size} added, #{refresh.updated.size} updated, #{refresh.removed.size} removed."
+    @refresh = RegistrationZone::Refresh.confirm!(@event, current_user, params.expect(:preview_token))
   end
 
   def assign

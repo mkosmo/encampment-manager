@@ -1,0 +1,8 @@
+<% content_for :title, "Roster refreshed" %>
+<article class="panel mx-auto max-w-3xl">
+  <%= link_to "← Student roster", event_roster_path(@event), class: "text-sm font-bold" %>
+  <h1 class="page-heading mt-4">Roster refreshed</h1>
+  <p class="font-bold"><%= @event.name %></p>
+  <%= render "changes", refresh: @refresh %>
+  <%= link_to "View student roster", event_roster_path(@event), class: "font-bold underline" %>
+</article>

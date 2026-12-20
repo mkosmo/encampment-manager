@@ -31,7 +31,10 @@ class RostersTest < ActionDispatch::IntegrationTest
     end
     token = css_select("input[name=preview_token]").first["value"]
     post import_event_roster_path(@event), params: { preview_token: token }
-    assert_redirected_to event_roster_path(@event)
+    assert_response :success
+    assert_select "h1", text: "Roster refreshed"
+    assert_includes response.body, "CAPID 001"
+    assert_not_includes response.body, "private detail"
     assert_equal 2, @event.students.count
     student = @event.students.find_by!(registration_id: "1001")
     assert_equal "001", student.person.capid
@@ -196,6 +199,35 @@ class RostersTest < ActionDispatch::IntegrationTest
     post import_event_roster_path(@event), params: { preview_token: token }
     assert_match(/changed/, flash[:alert])
     assert_equal "11", @event.students.sole.registration_id
+  end
+
+  test "preview and confirmation show roster changes without exposing private values" do
+    import(@event, [ row("1"), row("2") ])
+    kept = @event.students.find_by!(registration_id: "11")
+    kept.update!(event_organization: @flight, shirt_size_override: "XL")
+    rows = [ row("1", status: "Alternate").merge("ShirtSize" => "S", "Comments" => "confidential"), row("3") ]
+    post preview_event_roster_path(@event), params: { report: upload(rows) }
+    assert_report = lambda do
+      assert_response :success
+      assert_includes response.headers["Cache-Control"], "no-store"
+      assert_select "details", text: /Removed registrations.*CAPID 2/m
+      assert_select "details", text: /New registrations.*CAPID 3/m
+      assert_select "li", text: /CAPID 1.*Shirt size.*M\s*→ S.*Registration status.*Slotted → Alternate/m
+      assert_includes response.body, "Unassigned"
+      assert_includes response.body, "T-shirt override retained · XL"
+      assert_includes response.body, "Comments"
+      assert_not_includes response.body, "private detail"
+      assert_not_includes response.body, "confidential"
+    end
+    assert_report.call
+    token = css_select("input[name=preview_token]").first["value"]
+    post import_event_roster_path(@event), params: { preview_token: token }
+    assert_report.call
+  end
+
+  test "column reordering does not count as a roster update" do
+    import(@event, [ row("1") ])
+    assert_empty preview(@event, [ row("1").to_a.reverse.to_h ]).updated
   end
 
   private
