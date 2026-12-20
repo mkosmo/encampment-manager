@@ -9,7 +9,7 @@
   <p class="font-bold"><%= @event.name %></p>
   <p class="mt-4"><%= book.rows.size %> registrations · <%= book.slotting? ? "Only slotted students can be assigned" : "All students can be assigned" %></p>
   <%= render "changes", refresh: @refresh %>
-  <p class="text-sm">Confirm only if this is the complete student report for this event. Existing T-shirt overrides are preserved on retained registrations.</p>
+  <p class="text-sm">Confirm only if this is the complete student report for this event. <%= @event.shirt_sizes_locked? ? "Ordered T-shirt sizes are locked. New students keep their first imported size." : "Existing T-shirt overrides are preserved on retained registrations." %></p>
   <%= form_with url: import_event_roster_path(@event), multipart: true, data: { turbo: false }, class: "mt-5 flex flex-wrap items-center gap-4" do |form| %>
     <%= form.hidden_field :preview_token, value: @token %>
     <%= form.submit "Confirm import" %>

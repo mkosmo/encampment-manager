@@ -5,6 +5,16 @@
   <%= link_to "Event organizations", new_event_organization_path(@event) if @manage %>
 </nav>
 <h1 class="page-heading mt-5">Student roster</h1>
+<% if @event.shirt_sizes_locked? || policy(@event).lock_shirt_sizes? %>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+    <% if @event.shirt_sizes_locked? %>
+      <strong>T-shirt sizes locked</strong>
+      <%= link_to "Correct a size", event_shirt_sizes_path(@event), class: "font-bold underline" if policy(@event).lock_shirt_sizes? %>
+    <% elsif @students.any? %>
+      <%= render "shirt_sizes/lock", event: @event %>
+    <% end %>
+  </div>
+<% end %>
 <% if @manage %>
   <details class="panel mb-5" <%= "open" if @students.empty? %>>
     <summary class="font-bold text-cap">Import Registration Zone report</summary>
@@ -67,7 +77,7 @@
                 <%= student.registration_status %>
               </div>
               <p>T-shirt <strong><%= student.effective_shirt_size || "Unknown" %></strong>
-                <%= "(override)" if student.shirt_size_override? %></p>
+                <%= "(override)" if !@event.shirt_sizes_locked? && student.shirt_size_override? %></p>
             </div>
             <%= link_to "Edit", edit_event_student_path(@event, student), class: "text-sm font-bold" if @manage %>
           </li>

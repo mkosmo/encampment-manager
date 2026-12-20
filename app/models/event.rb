@@ -31,6 +31,23 @@ class Event < ApplicationRecord
   }.freeze
   validates :accountability_phase, inclusion: { in: ACCOUNTABILITY_PHASES.keys }
 
+  def shirt_sizes_locked?
+    shirt_sizes_locked_at.present?
+  end
+
+  def lock_shirt_sizes!
+    with_lock do
+      yield if block_given?
+      next if shirt_sizes_locked? || !students.exists?
+
+      students.where(shirt_size_override: nil).includes(:event_organization).find_each do |student|
+        size = Student.standard_shirt_size(student.shirt_size)
+        student.update!(shirt_size_override: size) if size
+      end
+      update!(shirt_sizes_locked_at: Time.current)
+    end
+  end
+
   def arrival_revision(people = nil)
     window = current_arrival_window
     scope = window ? window.attendees : attendees

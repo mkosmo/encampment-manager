@@ -1,0 +1,38 @@
+class ShirtSizesController < ApplicationController
+  before_action :load_event
+
+  def show
+    @students = @event.students.includes(person: :capwatch_member).order(:last_name, :first_name).to_a
+    @unknown = @students.count { |student| student.effective_shirt_size.nil? }
+  end
+
+  def lock
+    @event.lock_shirt_sizes! { authorize @event, :lock_shirt_sizes? }
+    if @event.shirt_sizes_locked?
+      redirect_to event_shirt_sizes_path(@event), notice: "T-shirt sizes locked.", status: :see_other
+    else
+      redirect_to event_shirt_sizes_path(@event), alert: "Import students before locking sizes.", status: :see_other
+    end
+  end
+
+  def update
+    @event.with_lock do
+      authorize @event, :lock_shirt_sizes?
+      return head :conflict unless @event.shirt_sizes_locked?
+
+      student = @event.students.find(params.expect(:student_id))
+      size = params.expect(:shirt_size_override)
+      return head :unprocessable_content unless Student::SHIRT_SIZES.include?(size)
+
+      student.update!(shirt_size_override: size)
+    end
+    redirect_to event_shirt_sizes_path(@event), notice: "Ordered T-shirt size corrected.", status: :see_other
+  end
+
+  private
+    def load_event
+      @event = Event.find(params[:event_id])
+      authorize @event, :lock_shirt_sizes? if action_name == "show"
+      response.headers["Cache-Control"] = "no-store"
+    end
+end

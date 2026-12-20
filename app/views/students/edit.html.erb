@@ -9,9 +9,14 @@
     <% end %>
     <p><%= @student.person.capid %> · <%= @student.registration_status %></p>
     <div class="grid gap-2">
-      <%= form.label :shirt_size_override, "T-shirt size override" %>
-      <%= form.select :shirt_size_override, Student::SHIRT_SIZES,
-        { include_blank: "Use Registration Zone size", selected: Student.standard_shirt_size(@student.shirt_size_override) } %>
+      <% if @event.shirt_sizes_locked? %>
+        <p class="font-bold">Ordered T-shirt size · <%= @student.effective_shirt_size || "Unknown" %></p>
+        <%= link_to "Correct ordered size", event_shirt_sizes_path(@event, student_id: @student.id), class: "underline" if policy(@event).lock_shirt_sizes? %>
+      <% else %>
+        <%= form.label :shirt_size_override, "T-shirt size override" %>
+        <%= form.select :shirt_size_override, Student::SHIRT_SIZES,
+          { include_blank: "Use Registration Zone size", selected: Student.standard_shirt_size(@student.shirt_size_override) } %>
+      <% end %>
       <p class="text-sm">Registration Zone size: <%= Student.standard_shirt_size(@student.shirt_size) || "Unknown" %></p>
     </div>
     <% if @student.eligible? %>
@@ -23,7 +28,7 @@
       <p>Organization assignment is available once the student is slotted.</p>
     <% end %>
     <div class="flex items-center gap-4">
-      <%= form.submit "Save changes" %>
+      <%= form.submit "Save changes" if @student.eligible? || !@event.shirt_sizes_locked? %>
       <%= link_to "Cancel", event_roster_path(@event) %>
     </div>
   <% end %>

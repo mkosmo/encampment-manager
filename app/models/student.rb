@@ -29,7 +29,9 @@ class Student < ApplicationRecord
   end
 
   def effective_shirt_size
-    Student.standard_shirt_size(shirt_size_override || shirt_size)
+    return Student.standard_shirt_size(shirt_size_override) if shirt_size_override.present?
+
+    Student.standard_shirt_size(shirt_size) unless event.shirt_sizes_locked?
   end
 
   def display_name

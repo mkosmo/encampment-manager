@@ -230,6 +230,83 @@ class RostersTest < ActionDispatch::IntegrationTest
     assert_empty preview(@event, [ row("1").to_a.reverse.to_h ]).updated
   end
 
+  test "director locks current sizes, preserving overrides through refresh and auditing corrections" do
+    import(@event, [ row("1"), row("2", status: "Alternate"), row("3").merge("ShirtSize" => nil) ])
+    one, two, three = @event.students.order(:registration_id)
+    one.update!(shirt_size_override: "XL")
+    get event_roster_path(@event)
+    assert_select "form[action=?]", lock_event_shirt_sizes_path(@event)
+    assert_difference -> { two.versions.count }, 1 do
+      patch lock_event_shirt_sizes_path(@event)
+      assert_redirected_to event_shirt_sizes_path(@event)
+    end
+    follow_redirect!
+    assert_response :success
+    assert_select "select[name=student_id]"
+    assert @event.reload.shirt_sizes_locked?
+    assert_not @other.reload.shirt_sizes_locked?
+    assert_equal "XL", one.reload.shirt_size_override
+    assert_equal "M", two.reload.shirt_size_override
+    assert_equal @user.id, two.versions.last.whodunnit
+    get event_roster_path(@event)
+    assert_no_match(/\(override\)/, response.body)
+    assert_select "form[action=?]", lock_event_shirt_sizes_path(@event), count: 0
+    import(@event, [ row("1"), row("2").merge("ShirtSize" => "S"), row("3"), row("4") ])
+    assert_equal "S", two.reload.shirt_size
+    assert_equal "M", two.effective_shirt_size
+    assert_nil three.reload.effective_shirt_size
+    assert_equal "M", @event.students.find_by!(registration_id: "14").shirt_size_override
+    patch lock_event_shirt_sizes_path(@event)
+    assert_nil three.reload.effective_shirt_size
+    patch event_shirt_sizes_path(@event), params: { student_id: three.id, shirt_size_override: "XS" }
+    assert_equal "XS", three.reload.effective_shirt_size
+    assert_equal @user.id, three.versions.last.whodunnit
+  end
+
+  test "administrators need an explicit grant to lock or correct ordered sizes" do
+    import(@event, [ row("1") ])
+    student = @event.students.sole
+    @event.update!(activity_director: Person.create!(local_name: "Director"))
+    @actor.role_assignments.create!(scope_type: "global", role: "admin")
+    get event_roster_path(@event)
+    assert_select "form[action=?]", lock_event_shirt_sizes_path(@event), count: 0
+    patch lock_event_shirt_sizes_path(@event)
+    assert_response :forbidden
+    @event.lock_shirt_sizes!
+    get edit_event_student_path(@event, student)
+    assert_select "select[name='student[shirt_size_override]']", count: 0
+    patch event_student_path(@event, student), params: { student: { shirt_size_override: "XL" } }
+    assert_response :forbidden
+    patch event_shirt_sizes_path(@event), params: { student_id: student.id, shirt_size_override: "XS" }
+    assert_response :forbidden
+    patch event_student_path(@event, student), params: { student: { event_organization_id: @flight.id } }
+    assert_equal @flight, student.reload.event_organization
+    assert_equal "M", student.effective_shirt_size
+  end
+
+  test "delegated staff can lock and correct sizes without private roster access" do
+    import(@event, [ row("1") ])
+    student = @event.students.sole
+    @event.update!(activity_director: Person.create!(local_name: "Director"))
+    @event.staff_assignments.create!(person: @actor, access_approved: true)
+    grant = @event.event_permission_grants.new(recipient: "person:#{@actor.id}", capability: "lock_shirt_sizes", coverage: "unit")
+    assert_not grant.valid?
+    grant.update!(coverage: "event")
+    get event_roster_path(@event)
+    assert_response :forbidden
+    patch lock_event_shirt_sizes_path(@event)
+    assert_redirected_to event_shirt_sizes_path(@event)
+    follow_redirect!
+    assert_not_includes response.body, "private detail"
+    patch event_shirt_sizes_path(@event), params: { student_id: student.id, shirt_size_override: "XXL" }
+    assert_response :unprocessable_content
+    patch event_shirt_sizes_path(@event), params: { student_id: student.id, shirt_size_override: "2XL" }
+    assert_equal "2XL", student.reload.effective_shirt_size
+    grant.destroy!
+    patch event_shirt_sizes_path(@event), params: { student_id: student.id, shirt_size_override: "L" }
+    assert_response :forbidden
+  end
+
   private
     def row(id, status: "Slotted")
       { "RegistrantsCAPID" => id, "RegistrationID" => "1#{id}", "ExperienceID" => "52", "EventName" => "Summer",

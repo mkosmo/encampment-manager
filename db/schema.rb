@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_20_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_20_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1286,6 +1286,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_000000) do
     t.string "checklist_barcode_type", default: "code128", null: false
     t.string "luggage_barcode_type", default: "datamatrix", null: false
     t.string "accountability_phase", default: "preparation", null: false
+    t.datetime "shirt_sizes_locked_at"
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"

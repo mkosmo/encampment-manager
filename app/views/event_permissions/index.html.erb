@@ -7,7 +7,7 @@
       <%= link_to label, event_permissions_path(@event, tab: key), class: "nav-link", aria: { current: ("page" if @tab == key) } %>
     <% end %>
   </nav>
-  <p class="text-sm">Admins and the activity director have full operational access. Staff permissions add together across approved positions. Only admins and the director can change permissions.</p>
+  <p class="text-sm">Admins and the activity director have full operational access. Only the activity director can lock or correct ordered T-shirt sizes by default. Staff permissions add together across approved positions. Only admins and the director can change permissions.</p>
   <%= render "assignments" if @tab == "assignments" %>
   <%= render "sets" if @tab == "sets" %>
   <%= render "effective" if @tab == "effective" %>

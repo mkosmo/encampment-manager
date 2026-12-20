@@ -10,7 +10,12 @@ class StudentsController < ApplicationController
     @event.with_lock do
       authorize @event, :manage_roster?
       @student = @event.students.find(params[:id])
-      @student.update!(params.expect(student: %i[shirt_size_override event_organization_id]))
+      attrs = params.expect(student: %i[shirt_size_override event_organization_id])
+      if @event.shirt_sizes_locked? && attrs.key?(:shirt_size_override)
+        authorize @event, :lock_shirt_sizes?
+        attrs.require(:shirt_size_override)
+      end
+      @student.update!(attrs)
     end
     redirect_to event_roster_path(@event, anchor: "student_#{@student.id}"), notice: "Student updated.", status: :see_other
   rescue ActiveRecord::RecordInvalid

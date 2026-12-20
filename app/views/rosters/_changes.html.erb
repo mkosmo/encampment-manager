@@ -40,7 +40,7 @@
               <% end %>
             </div>
           <% end %>
-          <% if student.shirt_size_override.present? %>
+          <% if !@event.shirt_sizes_locked? && student.shirt_size_override.present? %>
             <p class="mt-1">T-shirt override retained · <%= student.shirt_size_override %></p>
           <% end %>
         </li>

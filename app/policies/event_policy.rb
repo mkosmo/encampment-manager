@@ -38,6 +38,7 @@ class EventPolicy < ApplicationPolicy
   end
 
   def accountability? = operations.allows?("dashboard")
+  def lock_shirt_sizes? = operations.allows?("lock_shirt_sizes")
   def logistics? = operations.allows?("equipment")
   def windows? = operations.allows?("windows")
   def checks? = operations.allows?("checks")

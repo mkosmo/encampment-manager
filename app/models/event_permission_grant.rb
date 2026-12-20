@@ -4,6 +4,7 @@ class EventPermissionGrant < ApplicationRecord
   belongs_to :event_permission_set, optional: true
 
   CAPABILITIES = {
+    "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",
     "relocate" => "Update locations", "confirm" => "Confirm attendance",
     "checks" => "Start and close checks", "delete_checks" => "Delete checks",
@@ -14,7 +15,7 @@ class EventPermissionGrant < ApplicationRecord
     "equipment" => "View equipment", "issue" => "Issue equipment", "receive" => "Receive equipment"
   }.freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = %w[windows checks delete_checks].freeze
+  EVENT_ONLY = %w[windows checks delete_checks lock_shirt_sizes].freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze
@@ -40,7 +41,7 @@ class EventPermissionGrant < ApplicationRecord
         return
       end
       if coverage != "event" && (capabilities & EVENT_ONLY).any?
-        errors.add(:coverage, "must be Entire event for checks and windows management.")
+        errors.add(:coverage, "must be Entire event for this permission.")
       end
       return if GROUPS.key?(recipient)
 

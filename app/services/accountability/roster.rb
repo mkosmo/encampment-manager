@@ -27,7 +27,7 @@ module Accountability
       positions = @event.staff_assignments.order(:created_at, :id).index_by(&:id)
       by_person = positions.values.group_by(&:person_id)
       students = @event.students.where(person_id: attendees.map(&:person_id))
-        .select(:id, :person_id, :first_name, :last_name, :grade, :unit, :shirt_size, :shirt_size_override,
+        .select(:id, :event_id, :person_id, :first_name, :last_name, :grade, :unit, :shirt_size, :shirt_size_override,
           :slotted, :event_organization_id).index_by(&:person_id)
 
       attendees.to_h do |attendee|

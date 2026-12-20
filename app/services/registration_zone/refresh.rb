@@ -40,6 +40,7 @@ module RegistrationZone
           end
           @updated << student
         else
+          attrs[:shirt_size_override] = attrs[:shirt_size] if event.shirt_sizes_locked?
           @added << [ capid, attrs ]
         end
       end

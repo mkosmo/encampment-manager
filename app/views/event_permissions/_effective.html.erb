@@ -19,7 +19,7 @@
         <div class="grid gap-1 py-3 text-sm sm:grid-cols-3">
           <dt class="font-bold"><%= name %></dt>
           <dd class="sm:col-span-2">
-            <% if @authority %>
+            <% if @authority && (key != "lock_shirt_sizes" || @person.id == @event.activity_director_id) %>
               Entire event · <%= @authority %>
             <% elsif @access.allows?(key) %>
               <% @access.sources[key].each do |source| %>

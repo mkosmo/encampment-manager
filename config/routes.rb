@@ -73,6 +73,9 @@ Rails.application.routes.draw do
       end
     end
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
+    resource :shirt_sizes, only: %i[show update] do
+      patch :lock
+    end
     resource :roster, only: :show do
       post :preview
       post :import

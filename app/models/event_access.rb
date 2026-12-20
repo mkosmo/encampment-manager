@@ -8,7 +8,8 @@ class EventAccess
     @event = event
     @full = full
     @sources = Hash.new { |hash, key| hash[key] = [] }
-    return if full || !person
+    @director = person.present? && person.id == event.activity_director_id
+    return if (@director && full) || !person
 
     positions = event.staff_assignments.where(person_id: person.id, access_approved: true).to_a
     return if positions.empty?
@@ -30,7 +31,7 @@ class EventAccess
       source = Source.new(grant, units)
       keys = grant.capabilities.to_set
       keys.add("equipment") if keys.intersect?(Grant::EQUIPMENT.to_set)
-      operational = keys.to_a - Grant::EQUIPMENT
+      operational = keys.to_a - Grant::EQUIPMENT - %w[lock_shirt_sizes]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }
@@ -43,6 +44,8 @@ class EventAccess
 
   def allows?(key, person_id = nil)
     return false unless Grant::CAPABILITIES.key?(key)
+    # Ordering is reserved to the director unless explicitly delegated.
+    return @director || sources[key].any? if key == "lock_shirt_sizes"
     return true if full?
 
     sources[key].any? { |source| !person_id || !source.units || source.units.intersect?(memberships[person_id]) }
@@ -50,6 +53,7 @@ class EventAccess
 
   # nil means event-wide. Empty means deny, including unassigned attendees.
   def person_ids(key)
+    return allows?(key) ? nil : [] if key == "lock_shirt_sizes"
     return if full? || sources[key].any? { |source| !source.units }
 
     units = sources[key].each_with_object(Set.new) { |source, result| result.merge(source.units) }
