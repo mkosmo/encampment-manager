@@ -14,7 +14,10 @@
       <h2>Scan CAPID</h2>
       <button type="button" class="min-h-11 px-2 font-bold text-cap" data-action="barcode-camera#stop">Cancel</button>
     </div>
-    <video muted playsinline autoplay hidden class="max-h-[50dvh] w-full rounded-md bg-black object-contain" data-barcode-camera-target="video"></video>
+    <div hidden class="relative overflow-hidden rounded-md bg-black" data-barcode-camera-target="preview">
+      <video muted playsinline autoplay aria-hidden="true" class="absolute size-px" data-barcode-camera-target="video"></video>
+      <canvas class="relative mx-auto max-h-[50dvh] w-full object-contain" data-barcode-camera-target="canvas"></canvas>
+    </div>
     <p class="my-3 font-bold" role="status" data-barcode-camera-target="message"></p>
     <div class="flex flex-wrap gap-2">
       <button type="button" class="accountability-button" data-action="barcode-camera#photo">Scan a photo</button>

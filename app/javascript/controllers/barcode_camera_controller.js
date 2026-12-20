@@ -20,13 +20,15 @@ async function decoder() {
 }
 
 export default class extends Controller {
-  static targets = ["dialog", "video", "file", "message"]
+  static targets = ["dialog", "video", "preview", "canvas", "file", "message"]
 
   connect() {
     this.form = this.element.closest("form")
     this.video = this.videoTarget
     this.dialog = this.dialogTarget
-    this.canvas = document.createElement("canvas")
+    this.preview = this.previewTarget
+    this.canvas = this.canvasTarget
+    this.canvas.width = 0
     this.canvasContext = this.canvas.getContext("2d", { willReadFrequently: true })
   }
 
@@ -50,9 +52,10 @@ export default class extends Controller {
         stream.getTracks().forEach(track => track.stop())
         return
       }
-      this.video.srcObject = stream
-      this.video.hidden = false
+      this.preview.hidden = false
       this.video.muted = true
+      this.video.playsInline = true
+      this.video.srcObject = stream
       await this.video.play()
     } catch (error) {
       if (this.session !== session) return
@@ -65,12 +68,24 @@ export default class extends Controller {
 
     if (this.session !== session) return
     this.messageTarget.textContent = "Fit one barcode in view and hold steady."
+    this.paintPreview(session)
     this.scan(session)
+  }
+
+  // Safari can decode camera frames while leaving the inline video blank.
+  // Display the same pixels we scan, independently of the slower decoder.
+  paintPreview(session, now = performance.now()) {
+    if (this.session !== session) return
+    if (now >= (session.nextFrame || 0) && this.video.readyState >= 2 && this.video.videoWidth && this.video.videoHeight) {
+      session.nextFrame = now + 1000 / 30
+      this.drawFrame(this.video)
+    }
+    this.frame = requestAnimationFrame(time => this.paintPreview(session, time))
   }
 
   async scan(session) {
     try {
-      if (this.video.readyState >= 2) await this.read(this.video, session)
+      if (this.canvas.width && this.canvas.height) await this.read(session)
       if (this.session === session) this.timer = setTimeout(() => this.scan(session), 200)
     } catch {
       if (this.session !== session) return
@@ -79,19 +94,24 @@ export default class extends Controller {
     }
   }
 
-  async read(source, session) {
-    const zxing = await decoder()
-    if (session !== this.session) return
+  drawFrame(source) {
     const width = source.videoWidth || source.naturalWidth
     const height = source.videoHeight || source.naturalHeight
     const scale = Math.min(1, 1600 / Math.max(width, height))
-    this.canvas.width = Math.round(width * scale)
-    this.canvas.height = Math.round(height * scale)
+    const targetWidth = Math.round(width * scale)
+    const targetHeight = Math.round(height * scale)
+    if (this.canvas.width !== targetWidth) this.canvas.width = targetWidth
+    if (this.canvas.height !== targetHeight) this.canvas.height = targetHeight
     this.canvasContext.drawImage(source, 0, 0, this.canvas.width, this.canvas.height)
+  }
+
+  async read(session) {
+    const zxing = await decoder()
+    if (session !== this.session) return
     const pixels = this.canvasContext.getImageData(0, 0, this.canvas.width, this.canvas.height)
     const results = await zxing.readBarcodes(pixels, { formats, maxNumberOfSymbols: 2 })
     if (session !== this.session) return
-    if (results.length === 0 && source === this.video) return
+    if (results.length === 0 && !this.preview.hidden) return
     const code = results[0]?.text.trim()
     if (results.length !== 1 || !/^[0-9]+$/.test(code)) {
       this.messageTarget.textContent = "Show one clear barcode containing only a numeric CAPID."
@@ -130,7 +150,9 @@ export default class extends Controller {
     this.messageTarget.textContent = "Reading photo…"
     try {
       await image.decode()
-      await this.read(image, session)
+      if (this.session !== session) return
+      this.drawFrame(image)
+      await this.read(session)
     } catch {
       if (session === this.session) this.messageTarget.textContent = "Could not read this photo. Try another photo or type the CAPID."
     } finally {
@@ -152,7 +174,8 @@ export default class extends Controller {
     clearTimeout(this.timer)
     this.video.srcObject?.getTracks().forEach(track => track.stop())
     this.video.srcObject = null
-    this.video.hidden = true
+    cancelAnimationFrame(this.frame)
+    this.preview.hidden = true
     this.canvas.width = 0
   }
 
