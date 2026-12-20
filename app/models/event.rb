@@ -31,6 +31,8 @@ class Event < ApplicationRecord
   }.freeze
   validates :accountability_phase, inclusion: { in: ACCOUNTABILITY_PHASES.keys }
 
+  class ShirtSizeLockError < StandardError; end
+
   def shirt_sizes_locked?
     shirt_sizes_locked_at.present?
   end
@@ -45,6 +47,8 @@ class Event < ApplicationRecord
         student.update!(shirt_size_override: size) if size
       end
       update!(shirt_sizes_locked_at: Time.current)
+      # A worker with stale column metadata may omit the timestamp from its UPDATE.
+      raise ShirtSizeLockError unless reload.shirt_sizes_locked?
     end
   end
 

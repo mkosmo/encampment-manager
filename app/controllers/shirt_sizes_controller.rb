@@ -13,6 +13,9 @@ class ShirtSizesController < ApplicationController
     else
       redirect_to event_shirt_sizes_path(@event), alert: "Import students before locking sizes.", status: :see_other
     end
+  rescue Event::ShirtSizeLockError
+    redirect_to event_shirt_sizes_path(@event), status: :see_other,
+      alert: "The lock could not be saved. No sizes were changed. Ask an administrator to restart Rails and try again."
   end
 
   def update

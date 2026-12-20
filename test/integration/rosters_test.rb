@@ -249,6 +249,8 @@ class RostersTest < ActionDispatch::IntegrationTest
     assert_equal "M", two.reload.shirt_size_override
     assert_equal @user.id, two.versions.last.whodunnit
     get event_roster_path(@event)
+    assert_includes response.body, "T-shirt sizes locked"
+    assert_select "li#student_#{two.id} strong", text: "M"
     assert_no_match(/\(override\)/, response.body)
     assert_select "form[action=?]", lock_event_shirt_sizes_path(@event), count: 0
     import(@event, [ row("1"), row("2").merge("ShirtSize" => "S"), row("3"), row("4") ])
@@ -261,6 +263,17 @@ class RostersTest < ActionDispatch::IntegrationTest
     patch event_shirt_sizes_path(@event), params: { student_id: three.id, shirt_size_override: "XS" }
     assert_equal "XS", three.reload.effective_shirt_size
     assert_equal @user.id, three.versions.last.whodunnit
+  end
+
+  test "locking rolls back every override if the event timestamp does not persist" do
+    import(@event, [ row("1") ])
+    def @event.update!(attributes)
+      super(attributes.except(:shirt_sizes_locked_at))
+    end
+
+    assert_raises(Event::ShirtSizeLockError) { @event.lock_shirt_sizes! }
+    assert_nil @event.students.sole.shirt_size_override
+    assert_not @event.reload.shirt_sizes_locked?
   end
 
   test "administrators need an explicit grant to lock or correct ordered sizes" do
