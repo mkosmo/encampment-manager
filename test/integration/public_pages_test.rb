@@ -14,11 +14,7 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
       assert_select "input[name='user[email]'][type=text][autocomplete=username][required]"
       assert_select "input[name='user[password]'][required]"
       assert_select "label[for=user_remember_me]", text: "Remember me"
-      assert_select "label[for=totp]", text: "Verification code (if enrolled)" do
-        assert_select "small", text: "(if enrolled)"
-      end
-      assert_select "#code-help", count: 0
-      assert_select "input#totp[name='user[otp_attempt]'][type=text][autocomplete=one-time-code][maxlength='32']:not([required])"
+      assert_select "label[for=totp], #code-help, input[autocomplete=one-time-code]", count: 0
     end
     assert_select "a[href=?]", new_user_password_path
     assert_select "a[href=?]", role_assignments_path, count: 0

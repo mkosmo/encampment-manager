@@ -143,7 +143,8 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     post user_session_path, params: { user: credentials }
     assert_nil cookies["remember_user_token"]
 
-    post user_session_path, params: { user: credentials.merge(otp_attempt: @user.current_otp) }
+    assert_redirected_to user_verification_path
+    post user_verification_path, params: { otp_attempt: @user.current_otp }
     token = cookies["remember_user_token"]
     assert_predicate token, :present?
     open_session do |browser|
@@ -171,6 +172,56 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     assert_nil session["warden.user.user.key"]
   end
 
+  test "the password step cannot sign in an enrolled user even with an inline code" do
+    enroll
+    post user_session_path, params: { user: { email: @user.email, password: @password, otp_attempt: @user.current_otp } }
+    assert_redirected_to user_verification_path
+    assert_nil session["warden.user.user.key"]
+    assert_equal 0, @user.reload.failed_attempts
+    follow_redirect!
+    assert_select "form[action=?] input#totp[autocomplete=one-time-code][required]", user_verification_path
+    assert_select "input[type=password]", count: 0
+    assert_includes response.headers["Cache-Control"], "no-store"
+    get events_path
+    assert_redirected_to new_user_session_path
+  end
+
+  test "verification requires a recent password step and an active account" do
+    enroll
+    verify = lambda do
+      post user_verification_path, params: { otp_attempt: @codes.first }
+      assert_redirected_to new_user_session_path
+      assert_nil session["warden.user.user.key"]
+    end
+    verify.call
+    login(@user.email)
+    travel(6.minutes) { verify.call }
+    login(@user.email)
+    delete user_verification_path
+    assert_redirected_to new_user_session_path
+    verify.call
+    login(@user.email)
+    @user.update!(password: "changed-password")
+    verify.call
+    @user.update!(password: @password)
+    login(@user.email)
+    @user.update!(account_state: "disabled")
+    verify.call
+    assert_equal 5, @user.reload.otp_backup_codes.size
+  end
+
+  test "an incorrect code counts against lockout and can be retried" do
+    enroll
+    login(@user.email, "wrong")
+    assert_response :unprocessable_content
+    assert_equal 1, @user.reload.failed_attempts
+    assert_nil session["warden.user.user.key"]
+    post user_verification_path, params: { otp_attempt: @codes.first }
+    assert session["warden.user.user.key"]
+    assert_nil session[:pending_login]
+    assert_equal 0, @user.reload.failed_attempts
+  end
+
   private
     def enroll
       @codes = @user.generate_otp_backup_codes!
@@ -178,6 +229,8 @@ class TwoFactorTest < ActionDispatch::IntegrationTest
     end
 
     def login(identifier, code = nil)
-      post user_session_path, params: { user: { email: identifier, password: @password, otp_attempt: code } }
+      post user_session_path, params: { user: { email: identifier, password: @password } }
+      assert_redirected_to user_verification_path
+      post user_verification_path, params: { otp_attempt: code } if code
     end
 end

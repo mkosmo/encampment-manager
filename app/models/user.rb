@@ -9,6 +9,11 @@ class User < ApplicationRecord
 
   include TwoFactorSecurity
 
+  # The password step expires on credential changes or a completed sign-in.
+  generates_token_for :login_challenge, expires_in: 5.minutes do
+    [ Digest::SHA256.hexdigest(authenticatable_salt), sign_in_count, person_id ]
+  end
+
   validates :account_state, inclusion: { in: %w[enabled disabled archived] }
   # Record the change without putting password hashes in PaperTrail.
   before_update :record_password_change, if: :will_save_change_to_encrypted_password?

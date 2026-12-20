@@ -1,5 +1,5 @@
 Rails.application.routes.draw do
-  devise_for :users
+  devise_for :users, controllers: { sessions: "users/sessions" }
   resources :accounts, only: %i[index create] do
     post :invite, on: :collection
   end
@@ -22,7 +22,10 @@ Rails.application.routes.draw do
     root "events#index", as: :dashboard
   end
   devise_scope :user do
-    root "devise/sessions#new"
+    root "users/sessions#new"
+    get "users/verification", to: "users/sessions#verification", as: :user_verification
+    post "users/verification", to: "users/sessions#verify"
+    delete "users/verification", to: "users/sessions#cancel_verification"
   end
   resource :user_security, controller: "user_security", only: %i[show edit update]
   resource :two_factor, only: %i[show new create destroy]
