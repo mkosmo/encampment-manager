@@ -9,6 +9,11 @@ class User < ApplicationRecord
 
   include TwoFactorSecurity
 
+  # Don't send delayed account-help mail after a password or address change.
+  generates_token_for :account_help, expires_in: 15.minutes do
+    Digest::SHA256.hexdigest([ email, unconfirmed_email, authenticatable_salt ].to_json)
+  end
+
   # The password step expires on credential changes or a completed sign-in.
   generates_token_for :login_challenge, expires_in: 5.minutes do
     [ Digest::SHA256.hexdigest(authenticatable_salt), sign_in_count, person_id ]

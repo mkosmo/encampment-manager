@@ -30,6 +30,18 @@ Sign in with an account email address or the linked Person’s full CAPID
 (including leading zeros) and the same application password. Account recovery,
 confirmation and unlock requests use the account email address.
 
+Public account-help forms allow one eligible request per minute per form
+and three across all three forms per account in a fixed one-hour window.
+The counters use the user ID in shared Solid Cache in production. They do
+not use client IP, forwarding headers or cookies. Unknown, ineligible and
+throttled requests receive the same notice and do not rotate tokens.
+Existing links can still be used during the cooldown. These limits protect
+individual accounts and do not cap traffic across different accounts.
+
+Solid Queue processes accepted requests. Jobs expire after 15 minutes or
+when the password or account email changes. The expiry applies to queued
+requests, not to links already delivered.
+
 A Person is a persistent local identity. Create one when needed, after verifying
 the CAPID. CAPWATCH refreshes never create or delete people. Link a Devise
 user explicitly. The database allows one user per person and one person per
