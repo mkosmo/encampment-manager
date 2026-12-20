@@ -97,7 +97,13 @@
         target: "_blank", rel: "noopener", class: "accountability-button grow text-center" %>
     </div>
     <% end %>
-    <%= link_to "Member notes", event_member_notes_path(@event, @attendee.person_id), class: "panel block font-bold text-cap underline" %>
+    <section class="panel">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2>Member notes</h2>
+        <%= link_to "Add or manage notes", event_member_notes_path(@event, @attendee.person_id), class: "text-sm font-bold underline" %>
+      </div>
+      <%= render "member_notes/history", person_id: @attendee.person_id, inline: true %>
+    </section>
     <section class="panel">
       <h2>Location history</h2>
       <ol class="divide-y divide-mist">

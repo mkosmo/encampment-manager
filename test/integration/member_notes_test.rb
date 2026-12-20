@@ -40,6 +40,8 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     attendee = @event.attendees.find_by!(person: @student)
     get event_attendee_path(@event, attendee)
     assert_select "a[href=?]", @path
+    assert_includes response.body, "Private details &lt;script&gt;"
+    assert_not_includes response.body, "Show privileged notes"
     get @path
     assert_response :success
     assert_includes response.headers["Cache-Control"], "no-store"
@@ -95,6 +97,9 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     permission = grant("privileged_notes", "person:#{@staff.id}")
     get @path
+    assert_includes response.body, "Privileged note redacted"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "1" }
+    follow_redirect!
     assert_includes response.body, "Restricted content"
     assert_includes response.body, "Health entry"
     permission.destroy!
@@ -142,7 +147,48 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Director handoff"
     sign_in @operator
     get @path
+    assert_includes response.body, "Privileged note redacted"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "1" }
+    follow_redirect!
     assert_includes response.body, "Director handoff"
+  end
+
+  test "privileged redaction is shared across members and pages until sign-out" do
+    Accountability::Roster.new(@event).freeze!
+    attendee = @event.attendees.find_by!(person: @student)
+    staff = @event.attendees.find_by!(person: @staff)
+    first = event_attendee_path(@event, attendee)
+    second = event_attendee_path(@event, staff)
+    post @path, params: { classification: "privileged", note_text: "First protected text" }
+    post event_member_notes_path(@event, @staff), params: { classification: "privileged", note_text: "Second protected text" }
+    get first
+    assert_includes response.body, "Privileged note redacted"
+    assert_not_includes response.body, "First protected text"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "1", source: "attendee" }
+    assert_redirected_to first
+    follow_redirect!
+    assert_includes response.body, "First protected text"
+    get second
+    assert_includes response.body, "Second protected text"
+    get @path
+    assert_includes response.body, "First protected text"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "0" }
+    get second
+    assert_not_includes response.body, "Second protected text"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "1" }
+    delete destroy_user_session_path
+    sign_in @admin
+    get first
+    assert_includes response.body, "Privileged note redacted"
+    assert_not_includes response.body, "First protected text"
+    sign_in @operator
+    get first
+    assert_response :success
+    assert_not_includes response.body, "Privileged"
+    assert_not_includes response.body, "First protected text"
+    assert_not_includes response.body, "Show privileged notes"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "1" }
+    assert_response :forbidden
   end
 
   private

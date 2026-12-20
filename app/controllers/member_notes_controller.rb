@@ -1,12 +1,28 @@
 class MemberNotesController < ApplicationController
+  include MemberNoteDisplay
+
   before_action :load_event
 
   def index
-    skip_policy_scope # visible_notes restricts the event, person and classifications.
+    skip_policy_scope # load_note_history restricts the event, person and classifications.
     load_member
-    @notes = visible_notes.includes(author: { person: :capwatch_member }).order(created_at: :desc, id: :desc)
+    load_note_history(@person.id)
     @attendee = @event.attendees.find_by(person_id: @person.id) if policy(@event).operations.allows?("details", @person.id)
     @name = @person.display_name || @event.students.find_by(person: @person)&.display_name || @attendee&.name
+  end
+
+  def redaction
+    load_member
+    raise Pundit::NotAuthorizedError unless visible_notes.exists?(classification: "privileged")
+
+    destination = event_member_notes_path(@event, @person)
+    if params[:source] == "attendee"
+      raise Pundit::NotAuthorizedError unless policy(@event).operations.allows?("details", @person.id)
+
+      destination = event_attendee_path(@event, @event.attendees.find_by!(person: @person))
+    end
+    warden.session(:user)["show_privileged_notes"] = params[:show] == "1"
+    redirect_to destination, status: :see_other
   end
 
   def create

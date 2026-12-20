@@ -1,4 +1,6 @@
 class AttendeesController < AccountabilityBaseController
+  include MemberNoteDisplay
+
   def show
     @attendee = @event.attendees.find(params[:id])
     require_permission!("details", @attendee)
@@ -6,6 +8,7 @@ class AttendeesController < AccountabilityBaseController
     @window = @event.current_arrival_window
     return render partial: "profile" if params[:details] == "1"
 
+    load_note_history(@attendee.person_id)
     @check = @event.attendance_checks.find_by(closed_at: nil)
     @entry = @check&.entries&.find_by(attendee: @attendee)
     @history = @attendee.movements.includes(user: { person: :capwatch_member }).order(created_at: :desc)

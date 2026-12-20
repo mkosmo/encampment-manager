@@ -66,7 +66,9 @@ Rails.application.routes.draw do
       post :receive
     end
     resources :members, only: [] do
-      resources :notes, controller: "member_notes", only: %i[index create update]
+      resources :notes, controller: "member_notes", only: %i[index create update] do
+        patch :redaction, on: :collection
+      end
     end
     resources :attendees, only: :show do
       member do

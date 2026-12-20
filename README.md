@@ -211,6 +211,11 @@ to that member through the student roster, staff management or attendee details.
 | Health Services Restricted | Health Services permission covering this member |
 | Privileged | Activity director or an individual Privileged notes grant for this event |
 
+New notes default to General. Authorized readers see privileged notes redacted
+on both the attendee record and the member notes page. **Show privileged notes**
+and **Redact privileged notes** apply to all records in the current sign-in
+session. People without access see no indication that a privileged note exists.
+
 Anyone who can read a classification can add a note in it. Changing classification
 requires access to both classes and changes who can read the existing text.
 PaperTrail records the author and classification changes without copying note text.
