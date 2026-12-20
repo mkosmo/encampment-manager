@@ -17,7 +17,7 @@ class ActivationsController < ApplicationController
     def load_invitation
       skip_authorization
       response.headers["Cache-Control"] = "no-store"
-      response.headers["Referrer-Policy"] = "no-referrer"
+      response.headers["Referrer-Policy"] = "strict-origin"
       @token = params.expect(:token)
       @invitation = AccountInvitation.find_by_token_for(:activation, @token)
       if user_signed_in? || !@invitation&.available?
