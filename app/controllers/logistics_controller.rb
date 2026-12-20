@@ -7,11 +7,9 @@ class LogisticsController < ApplicationController
     @people = search_people if @search.present?
     @outstanding = @event.equipment_issues.where(returnable: true, returned_at: nil)
       .includes(person: :capwatch_member).order(:created_at)
-    ids = policy(@event).operations.person_ids("equipment")
-    @outstanding = @outstanding.where(person_id: ids) if ids
+    @outstanding = @outstanding.where(person_id: equipment_people.select(:id))
     if params[:person_id].present? || params[:attendee_id].present?
-      load_person
-      raise Pundit::NotAuthorizedError unless policy(@event).operations.allows?("equipment", @person.id)
+      load_person(equipment_people)
       @issues = @event.equipment_issues.where(person: @person).order(:created_at, :id)
     end
     ids = [ @person&.id, *@people.to_a.map(&:id), *@outstanding.map(&:person_id) ].compact
@@ -40,18 +38,26 @@ class LogisticsController < ApplicationController
       @event = authorize Event.find(params[:event_id]), :logistics?
     end
 
-    def load_person
+    def equipment_people(operations = policy(@event).operations, key = "equipment")
+      return Person.none unless EventPermissionGrant::EQUIPMENT.include?(key)
+
+      ids = operations.person_ids(key)
+      return Person.where(id: ids) if ids
+
+      operations.allows?("equipment_directory") ? Person.all : Person.none
+    end
+
+    def load_person(scope)
       if params[:attendee_id].present?
-        @attendee = @event.attendees.find(params[:attendee_id])
-        @person = @attendee.person
-      else
-        @person = Person.find(params.require(:person_id))
+        @attendee = @event.attendees.find_by(id: params.expect(:attendee_id))
+        raise Pundit::NotAuthorizedError unless @attendee
       end
+      @person = scope.find_by(id: @attendee&.person_id || params.expect(:person_id))
+      raise Pundit::NotAuthorizedError unless @person
     end
 
     def search_people
-      ids = policy(@event).operations.person_ids("equipment")
-      scope = ids ? Person.where(id: ids) : Person.all
+      scope = equipment_people
       @search.first(150).split.first(10).each do |term|
         pattern = "%#{Person.sanitize_sql_like(term)}%"
         members = CAPWATCH::Member.where("name_first ILIKE ? OR name_last ILIKE ?", pattern, pattern)
@@ -72,8 +78,8 @@ class LogisticsController < ApplicationController
 
     def update_equipment
       @event.with_lock do
-        load_person
-        raise Pundit::NotAuthorizedError unless EventPolicy.new(current_user, @event).operations.allows?(action_name, @person.id)
+        operations = EventPolicy.new(current_user, @event).operations
+        load_person(equipment_people(operations, action_name))
         yield
       end
       redirect_to logistics_path, notice: "Equipment record saved.", status: :see_other

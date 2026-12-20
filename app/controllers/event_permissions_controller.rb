@@ -127,7 +127,9 @@ class EventPermissionsController < ApplicationController
       @people.each do |person|
         @targets["person:#{person.id}"] = "Person · #{person.staff_name} · #{person.capid || person.id.first(8)}"
       end
-      @targets.delete("person:#{@event.activity_director_id}") unless @rows.any? { |r| r.position.person_id == @event.activity_director_id }
+      unless @rows.any? { |r| r.position.person_id == @event.activity_director_id }
+        @targets["person:#{@event.activity_director_id}"] += " (directory grant only)" if @event.activity_director
+      end
     end
 
     def inspect_access

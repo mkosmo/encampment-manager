@@ -12,10 +12,12 @@ class EventPermissionGrant < ApplicationRecord
     "sign_in" => "Sign in attendees", "late" => "Manage expected late", "no_show" => "Mark no-shows",
     "print" => "Print checklists and tags", "windows" => "Manage arrival windows and in-processing",
     "leave" => "Temporary sign-out", "return" => "Return from trip", "sign_out" => "Final sign-out",
+    "equipment_directory" => "Logistics · Full person directory (individuals only)",
     "equipment" => "View equipment", "issue" => "Issue equipment", "receive" => "Receive equipment"
   }.freeze
+  SET_CAPABILITIES = CAPABILITIES.except("equipment_directory").freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = %w[windows checks delete_checks lock_shirt_sizes].freeze
+  EVENT_ONLY = %w[windows checks delete_checks lock_shirt_sizes equipment_directory].freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze
@@ -42,6 +44,13 @@ class EventPermissionGrant < ApplicationRecord
       end
       if coverage != "event" && (capabilities & EVENT_ONLY).any?
         errors.add(:coverage, "must be Entire event for this permission.")
+      end
+      if capability == "equipment_directory"
+        unless recipient.to_s.start_with?("person:")
+          errors.add(:recipient, "must be an individual for full directory access.")
+          return
+        end
+        return if recipient == "person:#{event.activity_director_id}"
       end
       return if GROUPS.key?(recipient)
 

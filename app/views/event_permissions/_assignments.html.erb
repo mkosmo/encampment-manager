@@ -28,6 +28,7 @@
     <span class="text-sm" aria-live="polite" data-permission-picker-target="count">0 selected</span>
     <p class="text-sm">Departments include inherited positions. A branch includes its leader and reports at every level. Organization recipients match directly assigned staff. Coverage limits the people each recipient can act on, based on their matching positions.</p>
     <%= render "grant_fields", grant: nil %>
+    <p class="text-sm">Logistics normally covers event participants only. Full person directory requires an individual recipient and Entire event coverage. It allows searching outside the event. Issue and return permissions are separate.</p>
     <p class="text-sm">Narrow grants cannot override broader ones. Revoke or limit the all-staff grant to restrict visibility. Operational actions include the views needed to use them. Managing checks and arrival windows requires entire-event coverage. Assign up to 100 recipients at once.</p>
     <%= f.submit "Assign", class: "justify-self-start" %>
   <% end %>

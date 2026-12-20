@@ -192,6 +192,72 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "event-wide logistics excludes unrelated people from search, details, issues and returns" do
+    outsider = Person.create!(local_name: "Outside Driver", capid: "08912")
+    @other.staff_assignments.create!(person: outsider)
+    old_issue = @event.equipment_issues.create!(person: outsider, user: @admin, item: "Other van", quantity: 1, returnable: true)
+    %w[issue receive].each { |key| grant(key, @recipient) }
+    sign_in @staff
+
+    %w[equipment issue receive].each do |key|
+      assert_not access.allows?(key, outsider.id)
+      assert access.allows?(key, @cadet.id)
+    end
+    [ "Outside", outsider.capid, outsider.id ].each do |term|
+      get event_logistics_path(@event), params: { person_search: term }
+      assert_response :success
+      assert_includes response.body, "No matching people."
+      assert_not_includes response.body, "Outside Driver"
+      assert_not_includes response.body, "Other van"
+    end
+    get event_logistics_path(@event), params: { person_id: outsider.id }
+    assert_response :forbidden
+    assert_no_difference "EquipmentIssue.count" do
+      post issue_event_logistics_path(@event), params: {
+        person_id: outsider.id, equipment_issue: { item: "Radio", quantity: 1 }
+      }
+      assert_response :forbidden
+    end
+    post receive_event_logistics_path(@event), params: { person_id: outsider.id, issue_id: old_issue.id }
+    assert_response :forbidden
+    assert old_issue.reload.outstanding?
+  end
+
+  test "full logistics directory is an individual event grant and preserves separate write scopes" do
+    outsider = Person.create!(local_name: "External Driver")
+    %w[staff cadre].each do |recipient|
+      assert_not @event.event_permission_grants.new(recipient: recipient, capability: "equipment_directory", coverage: "event").valid?
+    end
+    assert_raises(ActiveRecord::RecordInvalid) { grant("equipment_directory", @recipient, "tree") }
+    assert_raises(ActiveRecord::RecordInvalid) do
+      @event.event_permission_sets.new.configure!("Invalid", %w[equipment_directory])
+    end
+    post event_permissions_path(@event), params: {
+      recipients: [ @recipient ], permission: "equipment_directory", coverage: "event"
+    }
+    assert_redirected_to event_permissions_path(@event)
+    sign_in @staff
+    get event_logistics_path(@event), params: { person_search: "External Driver" }
+    assert_includes response.body, "External Driver"
+    grant("issue", @recipient, "unit")
+    params = { person_id: outsider.id, equipment_issue: { item: "Van", quantity: 1, returnable: "1" } }
+    post issue_event_logistics_path(@event), params: params
+    assert_response :forbidden
+    grant("issue", @recipient)
+    assert_difference "EquipmentIssue.count" do
+      post issue_event_logistics_path(@event), params: params
+    end
+    post receive_event_logistics_path(@event), params: { person_id: outsider.id, issue_id: @event.equipment_issues.sole.id }
+    assert_response :forbidden
+    @other.staff_assignments.create!(person: @operator)
+    @other.event_permission_grants.create!(recipient: @recipient, capability: "equipment", coverage: "event")
+    get event_logistics_path(@other), params: { person_id: outsider.id }
+    assert_response :forbidden
+    @event.event_permission_grants.find_by!(capability: "equipment_directory").destroy!
+    get event_logistics_path(@event), params: { person_id: outsider.id }
+    assert_response :forbidden
+  end
+
   private
     def access
       EventPolicy.new(@staff, @event).operations

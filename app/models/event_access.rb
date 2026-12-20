@@ -9,12 +9,13 @@ class EventAccess
     @full = full
     @sources = Hash.new { |hash, key| hash[key] = [] }
     @director = person.present? && person.id == event.activity_director_id
-    return if (@director && full) || !person
+    return unless person
 
     positions = event.staff_assignments.where(person_id: person.id, access_approved: true).to_a
-    return if positions.empty?
+    return if positions.empty? && !@director
 
     targets = Hash.new { |hash, key| hash[key] = [] }
+    targets["person:#{person.id}"] << nil if @director
     group = case person.capwatch_member&.record_type.to_s.strip.upcase
     when "CADET" then "cadre"
     when "SENIOR" then "senior"
@@ -30,8 +31,12 @@ class EventAccess
 
       source = Source.new(grant, units)
       keys = grant.capabilities.to_set
-      keys.add("equipment") if keys.intersect?(Grant::EQUIPMENT.to_set)
-      operational = keys.to_a - Grant::EQUIPMENT - %w[lock_shirt_sizes]
+      # Only a direct event-wide assignment can expand logistics beyond participants.
+      unless grant.recipient == "person:#{person.id}" && grant.capability == "equipment_directory" && !units
+        keys.delete("equipment_directory")
+      end
+      keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
+      operational = keys.to_a - Grant::EQUIPMENT - %w[lock_shirt_sizes equipment_directory]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }
@@ -46,21 +51,41 @@ class EventAccess
     return false unless Grant::CAPABILITIES.key?(key)
     # Ordering is reserved to the director unless explicitly delegated.
     return @director || sources[key].any? if key == "lock_shirt_sizes"
+    return sources[key].any? if key == "equipment_directory"
+    if person_id && Grant::EQUIPMENT.include?(key)
+      ids = person_ids(key)
+      return ids.nil? || ids.include?(person_id)
+    end
     return true if full?
 
     sources[key].any? { |source| !person_id || !source.units || source.units.intersect?(memberships[person_id]) }
   end
 
-  # nil means event-wide. Empty means deny, including unassigned attendees.
+  # nil means unrestricted within the caller's base scope. Logistics starts
+  # from the directory, so even event-wide access needs a participant boundary.
   def person_ids(key)
     return allows?(key) ? nil : [] if key == "lock_shirt_sizes"
-    return if full? || sources[key].any? { |source| !source.units }
+    return allows?(key) ? nil : [] if key == "equipment_directory"
+    if full? || sources[key].any? { |source| !source.units }
+      return logistics_ids if Grant::EQUIPMENT.include?(key) && !allows?("equipment_directory")
+      return
+    end
 
     units = sources[key].each_with_object(Set.new) { |source, result| result.merge(source.units) }
-    memberships.filter_map { |id, ids| id if units.intersect?(ids) }
+    ids = memberships.filter_map { |id, ids| id if units.intersect?(ids) }
+    Grant::EQUIPMENT.include?(key) ? ids & logistics_ids : ids
   end
 
   private
+    def logistics_ids
+      @logistics_ids ||= [
+        @event.activity_director_id,
+        *@event.staff_assignments.distinct.pluck(:person_id),
+        *@event.students.where(slotted: [ true, nil ]).pluck(:person_id),
+        *@event.attendees.pluck(:person_id)
+      ].compact.uniq
+    end
+
     def memberships
       @memberships ||= begin
         result = Hash.new { |hash, key| hash[key] = Set.new }

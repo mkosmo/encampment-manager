@@ -4,6 +4,7 @@
 
 <div class="mt-5 max-w-3xl space-y-5">
   <section class="panel">
+    <p class="mb-3 text-sm font-bold"><%= policy(@event).operations.allows?("equipment_directory") ? "Full person directory" : "Event participants only" %></p>
     <%= form_with url: event_logistics_path(@event), method: :get, class: "flex flex-wrap items-end gap-3" do |form| %>
       <div class="grid min-w-0 flex-1 basis-52 gap-1">
         <%= form.label :person_search, "Find a person by name, CAPID or person ID" %>

@@ -512,9 +512,27 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "present", lead.reload.status
   end
 
+  test "logistics includes eligible students before snapshot but excludes alternates and unrelated attendees" do
+    event = Event.create!(name: "Early issue", organization: @event.organization, activity_director: @operator)
+    student = @student.dup
+    student.update!(event: event)
+    @alternate.dup.update!(event: event)
+    assert_empty event.attendees
+    get event_logistics_path(event), params: { person_search: "Alex" }
+    assert_select "a[href=?]", event_logistics_path(event, person_id: student.person_id)
+    assert_select "a[href=?]", event_logistics_path(event, person_id: @alternate.person_id), count: 0
+    get event_logistics_path(event), params: { attendee_id: @person.id }
+    assert_response :forbidden
+    get event_logistics_path(event), params: { person_id: @alternate.person_id }
+    assert_response :forbidden
+  end
+
   test "logistics supports non-attendees before roster creation and after accountability closes" do
     event = Event.create!(name: "Other camp", organization: @event.organization, activity_director: @operator)
     driver = Person.create!(local_name: "Casey Driver", capid: "09001")
+    get event_logistics_path(event), params: { person_search: "Casey Driver" }
+    assert_includes response.body, "No matching people."
+    event.event_permission_grants.create!(recipient: "person:#{@operator.id}", capability: "equipment_directory", coverage: "event")
     get event_logistics_path(event), params: { person_search: "Casey Driver" }
     assert_select "a", text: "Casey Driver · CAPID 09001"
     params = { person_id: driver.id, equipment_issue: { item: "Van 17", quantity: 1, returnable: "1" } }

@@ -197,6 +197,16 @@ The migration installs the same editable starting sets on existing and new event
 | Administration | In-Processing Operator | Drop-off, sign-in, late flags and printing |
 | Logistics | Logistics Operator | View, issue and receive equipment |
 
+Logistics covers the activity director, staff, eligible students and people on
+the event attendance roster. This applies to administrators and directors too.
+For an outside driver, use **Permissions → Assignments** to grant **Logistics ·
+Full person directory (individuals only)** to a named staff member or director
+with **Entire event** coverage. This grants directory lookup for logistics at
+that event only. Issuing and receiving equipment still require the corresponding
+permissions and organization limits still apply. Directory access cannot be
+assigned through a group or permission set. Revoking it hides outstanding
+equipment for outside people until an authorized operator handles the return.
+
 Department names match exactly after trimming and ignoring case. Use **Assignments**
 to give another department such as Admin and Personnel the In-Processing Operator
 set. A blank department inherits the nearest manager's department. A branch
