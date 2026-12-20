@@ -95,6 +95,7 @@ class AccountManagementTest < ActionDispatch::IntegrationTest
     sign_out @actor
     get activation_path(token: token)
     assert_response :success
+    assert_equal "strict-origin", response.headers["Referrer-Policy"]
     post activation_path, params: { token: token, password: "unique-password", password_confirmation: "unique-password" }
     assert_redirected_to new_user_session_path
     assert @person.reload.user.confirmed?
