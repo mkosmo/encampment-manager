@@ -1,0 +1,21 @@
+<% links = {} %>
+<% links["Edit event"] = edit_event_path(event) if permissions.update? %>
+<% links["Event organizations"] = new_event_organization_path(event) if permissions.manage_roster? %>
+<% links["Staff accounts"] = accounts_path(event_id: event.id) if permissions.update? %>
+<% links["Permissions"] = event_permissions_path(event) if permissions.manage_permissions? %>
+<% if links.any? %>
+  <details class="group relative" data-controller="dropdown"
+           data-action="click@window->dropdown#outside focusin@window->dropdown#outside keydown.esc->dropdown#escape">
+    <summary class="flex min-h-11 list-none items-center gap-2 rounded-md border border-mist bg-white px-3 hover:border-cap group-open:border-cap [&::-webkit-details-marker]:hidden">
+      Manage event
+      <svg aria-hidden="true" class="size-4 group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="m5 7 5 5 5-5" />
+      </svg>
+    </summary>
+    <div class="absolute right-0 z-40 mt-2 w-56 rounded-lg border border-mist bg-white p-1 shadow-lg">
+      <% links.each do |label, path| %>
+        <%= link_to label, path, class: "block rounded-md px-3 py-3 hover:bg-surface focus:bg-surface" %>
+      <% end %>
+    </div>
+  </details>
+<% end %>

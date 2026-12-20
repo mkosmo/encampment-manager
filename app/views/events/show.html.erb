@@ -1,33 +1,23 @@
 <% content_for :title, @event.name %>
 <article class="mx-auto max-w-4xl">
-  <nav class="mb-6 flex justify-between gap-4 text-sm font-bold" aria-label="Event actions">
-    <%= link_to "← All events", events_path %>
-    <%= link_to "Edit event", edit_event_path(@event) if policy(@event).update? %>
+  <% permissions = policy(@event) %>
+  <nav class="mb-4 flex items-center justify-between gap-3 text-sm font-bold" aria-label="Event actions">
+    <%= link_to "← All events", events_path, class: "py-3" %>
+    <%= render "management_menu", event: @event, permissions: permissions %>
   </nav>
   <header class="panel border-t-4 border-t-cap">
-    <h1 class="page-heading break-words"><%= @event.name %></h1>
-    <dl class="grid gap-5 sm:grid-cols-2">
+    <h1 class="page-heading mb-4 text-balance break-words max-sm:text-2xl"><%= @event.name %></h1>
+    <dl class="grid gap-3 sm:grid-cols-2 sm:gap-5">
       <div>
         <dt class="text-sm font-bold text-cap">Owning unit</dt>
-        <dd class="mt-1"><%= @event.host_name %></dd>
+        <dd class="mt-1 max-sm:text-sm"><%= @event.host_name %></dd>
       </div>
       <div>
         <dt class="text-sm font-bold text-cap">Dates</dt>
-        <dd class="mt-1"><%= render "dates", event: @event %></dd>
+        <dd class="mt-1 max-sm:text-sm"><%= render "dates", event: @event %></dd>
       </div>
     </dl>
-    <nav class="mt-5 flex flex-wrap gap-5 font-bold" aria-label="Event management">
-      <%= link_to "Permissions", event_permissions_path(@event) if policy(@event).manage_permissions? %>
-      <%= link_to "Staff accounts", accounts_path(event_id: @event.id) if policy(@event).update? %>
-      <%= link_to "Accountability", event_accountability_path(@event) if policy(@event).accountability? %>
-      <%= link_to "Logistics", event_logistics_path(@event) if policy(@event).logistics? %>
-      <%= link_to "Student roster", event_roster_path(@event) if policy(@event).view_roster? %>
-      <%= link_to "Event organizations", new_event_organization_path(@event) if policy(@event).manage_roster? %>
-    </nav>
-    <% if @event.registration_zone_url.present? %>
-      <%= link_to "Registration Zone", @event.registration_zone_url, target: "_blank", rel: "noopener noreferrer",
-        class: "mt-6 inline-block rounded-md bg-cap px-5 py-3 font-bold text-white" %>
-    <% end %>
+    <%= render "shortcuts", event: @event, permissions: permissions %>
   </header>
   <% if @event.description? %>
     <section class="panel mt-6">
@@ -35,5 +25,5 @@
       <div class="event-details"><%= @event.description %></div>
     </section>
   <% end %>
-  <%= render "staff", event: @event, permissions: policy(@event) %>
+  <%= render "staff", event: @event, permissions: permissions %>
 </article>

@@ -3,6 +3,37 @@ require "application_system_test_case"
 class EventPermissionsBrowserTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "event tools and management menu fit desktop and mobile screens" do
+    user = users(:one)
+    user.update!(person: Person.create!(local_name: "Director"), otp_required_for_login: true, otp_secret: User.generate_otp_secret)
+    user.person.role_assignments.create!(scope_type: "global", role: "admin")
+    sign_in user
+    wing = CAPWATCH::Organization.create!(orgid: "10", name: "Texas Wing HQ", region: "SWR", wing: "TX", unit: "001")
+    event = Event.create!(name: "Texas Wing Winter Encampment 2026", organization: wing, activity_director: user.person,
+      start_date: "2026-12-27", end_date: "2027-01-02", registration_zone_url: "https://example.org/register")
+    original = page.current_window.size
+    visit event_path(event)
+    [ 360, 1280 ].each do |width|
+      page.current_window.resize_to(width, 900)
+      assert_link "Accountability"
+      assert_link "Student roster"
+      assert_link "Logistics"
+      assert_no_link "Edit event"
+      page.save_screenshot(Rails.root.join("tmp/event-tools-#{width}.png")) if ENV["EVENT_SCREENSHOTS"]
+      toggle = find("summary", text: "Manage event")
+      toggle.click
+      assert_link "Permissions"
+      assert_link "Edit event"
+      assert_link "Staff accounts"
+      assert_link "Event organizations"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")
+      toggle.send_keys(:escape)
+      assert_no_selector "article nav details[open]"
+    end
+  ensure
+    page.current_window.resize_to(*original) if original
+  end
+
   test "assign an individual permission, confirm its source and revoke it" do
     user = users(:one)
     user.update!(person: Person.create!(local_name: "Director"))
@@ -12,6 +43,7 @@ class EventPermissionsBrowserTest < ApplicationSystemTestCase
     staff = Person.create!(local_name: "Jordan Example")
     event.staff_assignments.create!(person: staff)
     visit event_path(event)
+    find("summary", text: "Manage event").click
     click_link "Permissions"
     find("summary", text: "Assign permissions").click
     fill_in "Find recipients", with: "person jordan"

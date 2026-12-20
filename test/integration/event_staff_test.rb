@@ -133,6 +133,7 @@ class EventStaffTest < ActionDispatch::IntegrationTest
     sign_in_as @staff
     get event_path(@event)
     assert_response :success
+    assert_select "nav[aria-label='Event actions'] details", count: 0
     assert_select "a", text: "Accountability"
     assert_select "a", text: "Student roster", count: 0
     @staff.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
