@@ -137,6 +137,14 @@ class CapwatchTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordNotFound) { CAPWATCH::SyncJob.new.perform }
   end
 
+  test "the secret flag only accepts booleans and does not control encryption" do
+    setting = Setting.put("custom.setting", "synthetic-value").reload
+    refute setting.secret?
+    refute_includes setting.value_before_type_cast, "synthetic-value"
+    assert_raises(ArgumentError) { Setting.put(setting.key, "replacement", secret: "false") }
+    assert_equal "synthetic-value", setting.reload.value
+  end
+
   test "secrets are encrypted and filtered" do
     setting = Setting.put("capwatch.password", "synthetic-password", secret: true).reload
     assert_equal "synthetic-password", setting.value

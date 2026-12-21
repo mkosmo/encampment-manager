@@ -16,7 +16,8 @@ class Users::SessionsController < Devise::SessionsController
     user = User.find_for_database_authentication(email: credentials[:email])
     password = credentials[:password]
     if user.nil?
-      User.new.password = password if password.is_a?(String)
+      # Match Devise's password hashing cost for unknown accounts and discard the digest.
+      Devise::Encryptor.digest(User, password) if password.is_a?(String)
       return reject_password
     end
 

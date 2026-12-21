@@ -5,8 +5,11 @@ class Setting < ApplicationRecord
   validates :secret, inclusion: { in: [ true ] }, if: -> { %w[capwatch.username capwatch.password].include?(key) }
 
   def self.put(key, value, secret: false)
+    # All values are encrypted. Only the boolean visibility flag is stored in plaintext.
+    raise ArgumentError, "secret must be a boolean" unless [ true, false ].include?(secret)
+
     setting = find_or_initialize_by(key: key)
-    setting.update!(value: value.to_s, secret: secret)
+    setting.update!(value: value.to_s, secret: secret.equal?(true))
     setting
   end
 
