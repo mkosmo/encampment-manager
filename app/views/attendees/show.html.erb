@@ -17,6 +17,17 @@
           <p class="font-bold text-scarlet">Return due <%= @attendee.return_due_at.strftime("%d %b %H:%M UTC") %></p>
         <% end %>
       </div>
+      <% if @attendee.actions.include?("drop_off") && permitted?("drop_off", @attendee) %>
+        <%= form_with url: move_event_attendee_path(@event, @attendee), class: "mt-4 grid gap-2", id: "drop-off" do |f| %>
+          <%= f.hidden_field :movement, value: "drop_off", id: nil %>
+          <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
+          <%= f.submit AttendeeMovement::LABELS.fetch("drop_off"), class: "accountability-button" %>
+          <details>
+            <summary class="text-sm font-bold text-cap">Drop-off location (optional)</summary>
+            <%= f.text_field :location, id: "drop-off-location", maxlength: 150, class: "mt-2", aria: { label: "Drop-off location" } %>
+          </details>
+        <% end %>
+      <% end %>
       <%= render "sign_in" %>
       <% if permitted?("late", @attendee) && @attendee.status == "expected" && !@event.accountability_closed? %>
         <details class="mt-4">
@@ -40,7 +51,7 @@
           params: { check_id: @check.id, attendee_id: @attendee.id, location: @check.name }, class: "accountability-button mt-4" %>
       <% end %>
     </section>
-    <% actions = @attendee.actions.excluding("sign_in").select { |action| permitted?(action, @attendee) } %>
+    <% actions = @attendee.actions.excluding("sign_in", "drop_off").select { |action| permitted?(action, @attendee) } %>
     <% actions.delete("no_show") if @window && @attendee.arrival_window_id != @window.id %>
     <% if actions.any? || @attendee.status == "departed" %>
     <section class="panel">
@@ -53,7 +64,7 @@
             <%= f.hidden_field :movement, value: action, id: nil %>
             <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
             <% unless action == "no_show" %>
-              <% optional_location = %w[drop_off sign_out].include?(action) %>
+              <% optional_location = action == "sign_out" %>
               <label><%= %w[leave sign_out].include?(action) ? "Destination or route" : "Current location" %><%= " (optional)" if optional_location %>
                 <%= f.text_field :location, id: nil, required: !optional_location, maxlength: 150 %>
               </label>

@@ -254,14 +254,33 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "present", @person.reload.status
   end
 
+  test "signing in directly prevents both stale and newly submitted drop-offs" do
+    post start_event_accountability_path(@event)
+    revision = @person.reload.lock_version
+    move("sign_in", verified: "1")
+    get event_attendee_path(@event, @person)
+    assert_select "input[value=drop_off]", count: 0
+    assert_no_difference "AttendeeMovement.count" do
+      move("drop_off", revision: revision)
+      move("drop_off")
+    end
+    assert_equal "present", @person.reload.status
+  end
+
   test "drop-off accepts a blank location and still records the arrival" do
     post start_event_accountability_path(@event)
     get event_attendee_path(@event, @person)
-    assert_select "form:has(input[value=drop_off]) input[name=location]:not([required])"
+    assert_select "[data-controller=attendee-profile] form#drop-off input.accountability-button[value=?]", "Record drop-off"
+    assert_select "input[value=drop_off]", count: 1
+    assert_select "form#drop-off input[name=location]:not([required])"
     move("drop_off", location: "  ")
     assert_equal "arrived", @person.reload.status
     assert_equal "Drop-off", @person.location
     assert_equal "Drop-off", @person.movements.sole.location
+    get event_attendee_path(@event, @person)
+    assert_select "form#drop-off", count: 0
+    assert_select "form#sign-in"
+    assert_no_difference("AttendeeMovement.count") { move("drop_off") }
     move("relocate", location: "")
     assert_equal "Drop-off", @person.reload.location
   end
@@ -731,6 +750,9 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     get review_event_accountability_path(@event)
     assert_response :forbidden
     @event.update!(processing_started_at: Time.current, accountability_phase: "in_processing")
+    get event_attendee_path(@event, @person)
+    assert_response :success
+    assert_select "form#drop-off", count: 0
     move("drop_off")
     assert_response :forbidden
     post check_event_accountability_path(@event), params: { name: "Arrival" }
@@ -738,6 +760,9 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     %w[drop_off checks].each do |key|
       @event.event_permission_grants.create!(recipient: "person:#{@operator.id}", capability: key, coverage: "event")
     end
+    get event_attendee_path(@event, @person)
+    assert_select "form#drop-off"
+    assert_select "form#sign-in", count: 0
     move("drop_off")
     assert_equal "arrived", @person.reload.status
     post check_event_accountability_path(@event), params: { name: "Arrival" }
