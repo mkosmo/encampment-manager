@@ -46,13 +46,21 @@ class EventPermissionsBrowserTest < ApplicationSystemTestCase
     event.staff_assignments.create!(person: staff)
     visit event_path(event)
     find("summary", text: "Manage event").click
-    click_link "Permissions"
+    within("article nav details") { click_link "Permissions" }
     find("summary", text: "Assign permissions").click
     fill_in "Find recipients", with: "person jordan"
     assert_no_selector "input[name='recipients[]'][value=staff]"
     find("label", text: /Person · Jordan Example/).click
     assert_text "1 selected"
-    select "Sign in attendees", from: "Permission or set"
+    within("form[data-controller='permission-picker']") do
+      picker = find("input[role=combobox]")
+      picker.fill_in with: "Logistics"
+      assert_selector "li[role=presentation]", text: "Logistics"
+      assert_selector "li[role=option]", text: "Issue equipment"
+      assert_no_selector "li[role=option]", text: "Sign in attendees"
+      picker.fill_in with: "Sign in attendees"
+      picker.send_keys(:enter)
+    end
     select "Entire event", from: "Coverage"
     click_button "Assign"
     assert_text "Permissions assigned."
@@ -64,9 +72,31 @@ class EventPermissionsBrowserTest < ApplicationSystemTestCase
     click_link "Assignments"
     fill_in "Search assignments", with: "Jordan"
     assert_text "1–1 of 1 assignments"
+    find("summary", text: /Jordan Example/).click
+    within("turbo-frame#assignments details[open]") do
+      picker = find("input[role=combobox]")
+      assert_equal "Sign in attendees", picker.value
+      picker.fill_in with: "Housing"
+      find("li[role=option]", text: "Manage housing and bed assignments").click
+      click_button "Update assignment"
+    end
+    assert_text "Assignment updated."
+    fill_in "Search assignments", with: "Jordan"
+    assert_text "1–1 of 1 assignments"
+    assert_text "Manage housing and bed assignments"
     find("input[name='grant_ids[]']").click
     accept_confirm { click_button "Revoke selected" }
     assert_text "Assignments revoked."
     assert_not event.event_permission_grants.exists?(recipient: "person:#{staff.id}")
+    click_link "By person"
+    fill_in "Staff member", with: "Jordan"
+    find("[role=option]", text: /Jordan/).click
+    click_button "Edit permissions"
+    find("input[value='event:housing']").click
+    find("input[value='tree:issue']").click
+    click_button "Save permissions"
+    assert_text "Direct permissions saved."
+    assert_selector "input[value='event:housing']:checked"
+    assert_selector "input[value='tree:issue']:checked"
   end
 end

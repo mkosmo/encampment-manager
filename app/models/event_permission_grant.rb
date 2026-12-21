@@ -18,6 +18,15 @@ class EventPermissionGrant < ApplicationRecord
     "equipment_directory" => "Logistics · Full person directory (individuals only)",
     "equipment" => "View equipment", "issue" => "Issue equipment", "receive" => "Receive equipment"
   }.freeze
+  SECTIONS = {
+    "Accountability" => %w[dashboard details relocate confirm checks delete_checks export],
+    "In-processing" => %w[windows drop_off sign_in late no_show print],
+    "Trips and sign-out" => %w[leave return sign_out],
+    "Housing" => %w[housing],
+    "Logistics" => %w[equipment issue receive equipment_directory],
+    "T-shirts" => %w[lock_shirt_sizes],
+    "Restricted notes" => %w[health_services privileged_notes]
+  }.freeze
   INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes].freeze
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze

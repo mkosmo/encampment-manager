@@ -26,10 +26,51 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "person editor changes direct permissions and sets without copying inherited access" do
+    set = @event.event_permission_sets.find_by!(name: "Logistics Operator")
+    path = event_permissions_path(@event, tab: "person", person_id: @operator.id)
+    get path
+    assert_response :success
+    assert_select "input[value='event:housing']"
+    assert_select "input[value='unit:housing']", count: 0
+    assert_select "input[value='event:confirm'][checked]", count: 0
+    assert_select "details", text: /Accountability Scanner/
+    data = { person_id: @operator.id, revision: css_select("input[name=revision]").first["value"],
+      choices: [ "none", "tree:sign_in", "event:housing", "unit:set:#{set.id}" ] }
+    patch save_person_event_permissions_path(@event), params: data
+    assert_redirected_to path
+    direct = @event.event_permission_grants.where(recipient: @recipient)
+    assert_equal 3, direct.count
+    assert_equal @admin.id, direct.find_by!(capability: "housing").versions.sole.whodunnit
+    assert access.allows?("sign_in", @cadet.id)
+    assert access.allows?("issue", @operator.id)
+    patch save_person_event_permissions_path(@event), params: data.merge(choices: [ "none" ])
+    assert_equal 3, direct.count
+    get path
+    data[:revision] = css_select("input[name=revision]").first["value"]
+    patch save_person_event_permissions_path(@event), params: data.merge(choices: [ "none", "unit:housing" ])
+    assert_equal 3, direct.count
+    patch save_person_event_permissions_path(@event), params: data.merge(choices: [ "none" ])
+    assert_empty direct.reload
+    assert access.allows?("confirm", @cadet.id)
+  end
+
+  test "person editor rejects other events and unauthorized operators" do
+    data = { person_id: @operator.id, revision: "invalid", choices: [ "none", "event:issue" ] }
+    patch save_person_event_permissions_path(@other), params: data
+    assert_response :not_found
+    sign_in @staff
+    patch save_person_event_permissions_path(@event), params: data
+    assert_response :forbidden
+  end
+
   test "director assigns, inspects, edits and revokes grants with attribution" do
     get event_permissions_path(@event)
     assert_response :success
     assert_select "summary", text: "Assign permissions"
+    picker_ids = css_select("input[role=combobox]").map { |input| input["id"] }
+    assert_equal picker_ids.uniq, picker_ids
+    assert_equal EventPermissionGrant::CAPABILITIES.keys.sort, EventPermissionGrant::SECTIONS.values.flatten.sort
     assert_select "input[value=?]", @recipient
     assert_difference "EventPermissionGrant.count", 2 do
       post event_permissions_path(@event), params: { recipients: [ @recipient, "cadre" ], permission: "sign_in", coverage: "tree" }

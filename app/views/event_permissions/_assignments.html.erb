@@ -27,7 +27,7 @@
     </fieldset>
     <span class="text-sm" aria-live="polite" data-permission-picker-target="count">0 selected</span>
     <p class="text-sm">Departments include inherited positions. A branch includes its leader and reports at every level. Organization recipients match directly assigned staff. Coverage limits the people each recipient can act on, based on their matching positions.</p>
-    <%= render "grant_fields", grant: nil %>
+    <%= render "grant_fields", form: f, grant: nil %>
     <p class="text-sm">Restricted note permissions require existing member access. Health Services can be scoped to organizations. The activity director can access Privileged notes automatically. Everyone else needs an individual grant with Entire event coverage. Health Services always requires a grant.</p>
     <p class="text-sm">Logistics normally covers event participants only. Full person directory requires an individual recipient and Entire event coverage. It allows searching outside the event. Issue and return permissions are separate.</p>
     <p class="text-sm">Narrow grants cannot override broader ones. Revoke or limit the all-staff grant to restrict visibility. Operational actions include the views needed to use them. Managing checks and arrival windows requires entire-event coverage. Assign up to 100 recipients at once.</p>
@@ -57,8 +57,8 @@
             <%= target %>
             <span class="mt-1 block text-sm font-normal text-ink"><%= grant.label %> · <%= EventPermissionGrant::SCOPES[grant.coverage] %></span>
           </summary>
-          <%= form_with url: event_permission_path(@event, grant), method: :patch, class: "mt-4 grid gap-3", data: { turbo_frame: "_top" } do |f| %>
-            <%= render "grant_fields", grant: grant %>
+          <%= form_with url: event_permission_path(@event, grant), method: :patch, namespace: dom_id(grant), class: "mt-4 grid gap-3", data: { turbo_frame: "_top" } do |f| %>
+            <%= render "grant_fields", form: f, grant: grant %>
             <%= f.submit "Update assignment", class: "justify-self-start" %>
           <% end %>
         </details>

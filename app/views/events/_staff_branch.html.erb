@@ -11,7 +11,10 @@
             <%= [ position.title, row.department, row.organization ].compact.join(" · ").presence || "Staff" %>
           </p>
         </div>
-        <div class="flex gap-4 text-sm font-bold">
+        <div class="flex flex-wrap gap-4 text-sm font-bold">
+          <% if permissions.manage_permissions? %>
+            <%= link_to "Permissions", event_permissions_path(event, tab: "person", person_id: position.person_id) %>
+          <% end %>
           <% if permissions.staff_notes?(position.person_id, position.manager_id) %>
             <%= link_to "Notes", event_member_notes_path(event, position.person_id) %>
           <% end %>

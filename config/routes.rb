@@ -38,6 +38,7 @@ Rails.application.routes.draw do
   resources :events, only: %i[index show new create edit update] do
     resources :permissions, controller: "event_permissions", only: %i[index create update] do
       collection do
+        patch :save_person
         post :save_set
         post :copy_set
         delete :remove_set

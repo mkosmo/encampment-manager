@@ -4,7 +4,7 @@ class EventPermissionsController < ApplicationController
 
   def index
     skip_policy_scope # All recipients and assignments are from the authorized event.
-    @tab = params[:tab].presence_in(%w[sets effective]) || "assignments"
+    @tab = params[:tab].presence_in(%w[sets effective person]) || "assignments"
     @sets = @event.event_permission_sets.includes(:entries).order(:name)
     if @tab == "sets"
       @copyable = EventPermissionSet.where(event_id: managed_events.select(:id)).where.not(event_id: @event.id)
@@ -13,12 +13,18 @@ class EventPermissionsController < ApplicationController
     end
 
     load_targets
-    if @tab == "effective"
-      inspect_access if params[:person_id].present?
+    if @tab.in?(%w[effective person])
+      if params[:person_id].present?
+        inspect_access
+        @editor = PersonPermissions.new(@event, @person.id) if @tab == "person"
+      end
       return
     end
 
-    @options = @sets.map { |set| [ "Set · #{set.name}", "set:#{set.id}" ] } + EventPermissionGrant::CAPABILITIES.invert.to_a
+    @options = { "Permission sets" => @sets.map { |set| [ set.name, "set:#{set.id}" ] } }
+    EventPermissionGrant::SECTIONS.each do |section, keys|
+      @options[section] = keys.map { |key| [ EventPermissionGrant::CAPABILITIES.fetch(key), key ] }
+    end
     grants = @event.event_permission_grants.includes(event_permission_set: :entries).to_a
     terms = params[:permission_search].to_s.downcase.split.first(10)
     grants.select! do |grant|
@@ -58,6 +64,14 @@ class EventPermissionsController < ApplicationController
     end
   end
 
+  def save_person
+    @person_id = params.expect(:person_id)
+    change("Direct permissions saved.", tab: "person") do
+      editor = PersonPermissions.new(@event, @person_id)
+      editor.save!(params.expect(choices: []), params.expect(:revision))
+    end
+  end
+
   def save_set
     change("Permission set saved.", tab: "sets") do
       set = params[:set_id].present? ? @event.event_permission_sets.find(params[:set_id]) : @event.event_permission_sets.new
@@ -90,12 +104,13 @@ class EventPermissionsController < ApplicationController
 
         yield
       end
-      redirect_to event_permissions_path(@event, tab: tab), notice: message, status: :see_other
+      redirect_to event_permissions_path(@event, tab: tab, person_id: @person_id), notice: message, status: :see_other
     end
 
     def invalid_change(error)
       message = error.is_a?(ArgumentError) ? error.message : error.record.errors.full_messages.to_sentence
-      redirect_to event_permissions_path(@event, tab: ("sets" if action_name.end_with?("_set"))), alert: message, status: :see_other
+      tab = @person_id ? "person" : ("sets" if action_name.end_with?("_set"))
+      redirect_to event_permissions_path(@event, tab: tab, person_id: @person_id), alert: message, status: :see_other
     end
 
     def selected(key)

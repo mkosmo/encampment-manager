@@ -63,17 +63,32 @@ export default class extends Controller {
 
   showResults(query) {
     const matchesQuery = searchMatcher(query)
-    const matches = this.options.filter(option => !option.hidden && matchesQuery(option.text))
+    const matches = this.options.filter(option => !option.hidden &&
+      matchesQuery([option.closest("optgroup")?.label, option.text].join(" ")))
     const list = this.listTarget
-    list.replaceChildren(...matches.map(option => {
+    const items = []
+    let previousGroup
+    this.rows = matches.map(option => {
+      const group = option.closest("optgroup")
+      if (group && group !== previousGroup) {
+        const heading = document.createElement("li")
+        heading.role = "presentation"
+        heading.className = "bg-surface px-3 py-2 text-sm font-bold text-cap"
+        heading.textContent = group.label
+        items.push(heading)
+      }
+      previousGroup = group
       const row = document.createElement("li")
       row.id = list.id + "_" + option.index
       row.role = "option"
       row.dataset.value = option.value
       row.textContent = option.text
       row.className = "cursor-pointer px-3 py-2 hover:bg-surface aria-selected:bg-cap aria-selected:text-white"
+      if (group) row.setAttribute("aria-label", group.label + " · " + option.text)
+      items.push(row)
       return row
-    }))
+    })
+    list.replaceChildren(...items)
     this.dispatch("results", { detail: { count: matches.length } })
     this.emptyTarget.hidden = matches.length > 0
     this.popupTarget.hidden = false
@@ -84,7 +99,7 @@ export default class extends Controller {
   highlight(index) {
     this.active?.setAttribute("aria-selected", "false")
     this.index = index
-    this.active = this.listTarget.children[index]
+    this.active = this.rows[index]
     if (this.active) {
       this.active.setAttribute("aria-selected", "true")
       this.inputTarget.setAttribute("aria-activedescendant", this.active.id)
@@ -105,7 +120,7 @@ export default class extends Controller {
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return
     event.preventDefault()
     this.open()
-    const count = this.listTarget.childElementCount
+    const count = this.rows.length
     if (!count) return
     const down = event.key === "ArrowDown"
     this.highlight(down ? (this.index + 1) % count : (this.index <= 0 ? count - 1 : this.index - 1))
