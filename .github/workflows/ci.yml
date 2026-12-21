@@ -177,10 +177,11 @@ jobs:
           if-no-files-found: ignore
 
   docker-check:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
+      security-events: write
     uses: ./.github/workflows/docker-publish.yml
 
   docker-publish:
@@ -189,6 +190,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      security-events: write
       id-token: write
     uses: ./.github/workflows/docker-publish.yml
 
@@ -199,6 +201,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      security-events: write
     uses: ./.github/workflows/deploy.yml
     # Work around empty environment secrets on workflow_call (actions/runner#4453).
     secrets: inherit

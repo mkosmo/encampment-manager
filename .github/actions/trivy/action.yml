@@ -1,0 +1,64 @@
+name: Trivy image scan
+description: Report all image vulnerabilities and block fixable high and critical findings
+inputs:
+  digest:
+    description: Published GHCR digest, or empty for a local build
+    required: false
+  image-id:
+    description: Local Docker image ID for an unpublished build
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Scan image and generate SARIF
+      id: scan
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        DIGEST: ${{ inputs.digest }}
+        IMAGE_ID: ${{ inputs.image-id }}
+      run: |
+        set -euo pipefail
+        if [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          source=remote
+          image="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST"
+        elif [[ -z "$DIGEST" && "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          source=docker
+          image="$IMAGE_ID"
+        else
+          echo "::error::Missing or invalid image digest or local image ID"
+          exit 1
+        fi
+
+        # Verify the Linux x86-64 release before executing it on the runner.
+        curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+        echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
+        tar -xzf trivy.tar.gz trivy
+        ./trivy image --image-src "$source" --scanners vuln --no-progress --timeout 10m \
+          --format json --output trivy.json "$image"
+        ./trivy convert --format sarif --output trivy.sarif trivy.json
+
+    - name: Upload all vulnerabilities to GitHub Security
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ runner.temp }}/trivy.sarif
+        category: trivy-container
+
+    - name: Block fixable High and Critical vulnerabilities
+      if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        # Evaluate the same scan used for SARIF, without discarding unfixed alerts.
+        jq -e '.SchemaVersion == 2 and (.Results | length > 0)' trivy.json >/dev/null
+        jq '[.Results[].Vulnerabilities[]? |
+          select((.Severity == "HIGH" or .Severity == "CRITICAL") and ((.FixedVersion // "") != ""))]' \
+          trivy.json > blockers.json
+        count=$(jq length blockers.json)
+        echo "Trivy found $count fixable High or Critical package vulnerabilities." >> "$GITHUB_STEP_SUMMARY"
+        if (( count > 0 )); then
+          jq -r '.[] | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, .FixedVersion] | @tsv' blockers.json
+          echo "::error::Deployment blocked by $count fixable High or Critical findings. See Security → Code scanning."
+          exit 1
+        fi

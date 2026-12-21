@@ -17,7 +17,11 @@ jobs:
   release:
     name: Resolve signed release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
@@ -76,6 +80,18 @@ jobs:
               "$image@$digest"
           fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout scan action for manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rescan signed image before manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        uses: ./.github/actions/trivy
+        with:
+          digest: ${{ steps.image.outputs.digest }}
 
   production:
     name: Deploy to production

@@ -378,20 +378,38 @@ For example, pull the latest build of PR #42 with
 docker pull ghcr.io/mkosmo/encampment-manager:pr-42
 ```
 
-Fork and Dependabot PRs build only. PRs never update `latest` or deploy.
-After both scans, lint, tests and system tests pass,
-pushes to main and version tags publish to `ghcr.io/mkosmo/encampment-manager`.
-Manual CI runs only perform checks.
-Cosign signs the image digest once.
+Fork and Dependabot PRs and manual CI runs build and scan locally on the runner.
+PRs never update `latest` or deploy. After the Ruby and JavaScript scans,
+lint, tests and system tests pass, pushes to main and version tags publish
+to `ghcr.io/mkosmo/encampment-manager`. Cosign signs the published digest
+only after it passes the container scan.
 
 Main updates `main` and `latest`. A stable release such as `v1.2.3` updates
 `1.2.3` and `1.2`. Both publish a short `sha-...` tag and the full Git commit
 SHA for manual deployments.
 
+### Container vulnerability checks
+
+Trivy scans OS and library packages in the final image. For published images
+it reads the exact GHCR digest. For unpublished builds it reads the local
+Docker image ID. Each scan uploads all severities to **Security → Code scanning**
+under `trivy-container`. No additional repository secret is needed.
+
+A High or Critical finding with a nonempty fixed version fails the job.
+The gate prints the package, installed version and fixed version in the
+Actions log. Lower severities and findings without a fix remain visible
+in the report. Scan and SARIF upload errors also fail the job.
+
+A failed scan can leave an unsigned image in GHCR, including under `latest`.
+Automatic deployment depends on a successful signed build. Manual Deploy
+also rescans the verified digest before accessing the production environment.
+When updating Trivy, update both the release URL and its SHA-256 checksum
+in `.github/actions/trivy/action.yml`.
+
 ## GitHub production deployments
 
 Every push to `main` automatically deploys its full commit SHA to production after
-all five checks, publishing and signing succeed. CI queues pushes to main
+all checks, publishing, container scanning and signing succeed. CI queues pushes to main
 through the entire deployment so they cannot overwrite each other's image
 mid-deploy. Production jobs also share a lock with manual deployments.
 Version tags publish images for manual deployment only.
