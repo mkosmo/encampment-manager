@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_21_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_21_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -141,6 +141,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_000000) do
     t.uuid "arrived_window_id"
     t.boolean "expected_late", default: false, null: false
     t.string "late_note"
+    t.uuid "sign_in_approved_by_id"
+    t.string "sign_in_approval_reason", limit: 150
     t.index ["arrival_window_id"], name: "index_attendees_on_arrival_window_id"
     t.index ["arrived_window_id"], name: "index_attendees_on_arrived_window_id"
     t.index ["event_id", "capid"], name: "index_attendees_on_event_id_and_capid", unique: true
@@ -148,6 +150,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_000000) do
     t.index ["event_id", "status"], name: "index_attendees_on_event_id_and_status"
     t.index ["event_id"], name: "index_attendees_on_event_id"
     t.index ["person_id"], name: "index_attendees_on_person_id"
+    t.index ["sign_in_approved_by_id"], name: "index_attendees_on_sign_in_approved_by_id"
   end
 
   create_table "capwatch_achievement_step_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1516,6 +1519,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_000000) do
   add_foreign_key "attendees", "arrival_windows", column: "arrived_window_id"
   add_foreign_key "attendees", "events"
   add_foreign_key "attendees", "people"
+  add_foreign_key "attendees", "users", column: "sign_in_approved_by_id"
   add_foreign_key "dorm_beds", "dorm_rooms"
   add_foreign_key "dorm_beds", "events"
   add_foreign_key "dorm_beds", "people"

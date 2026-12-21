@@ -13,9 +13,15 @@ module Accountability
     # The controller holds the event lock for the entire operation, including check membership.
     def move!(person, fields)
       action = fields[:movement]
-      raise ArgumentError, "That transition is no longer available." unless person.actions.include?(action)
-      if action == "sign_in" && fields[:verified] != "1"
-        raise ArgumentError, "Verify the attendee’s information before sign-in."
+      exception_note = sign_in_exception_note(person, fields) if action == "sign_in" && person.sign_in_exception
+      unless exception_note || (fields[:exception].nil? && person.actions.include?(action))
+        raise ArgumentError, "That transition is no longer available."
+      end
+      if action == "sign_in"
+        raise ArgumentError, "Verify the attendee’s information before sign-in." unless fields[:verified] == "1"
+
+        # An unused approval must never carry over to a later visit.
+        person.assign_attributes(sign_in_approved_by: nil, sign_in_approval_reason: nil, signed_out_at: nil)
       end
 
       now = Time.current
@@ -43,14 +49,16 @@ module Accountability
       elsif action == "no_show" && (window = @event.current_arrival_window) && person.arrival_window_id != window.id
         raise ArgumentError, "Not expected in this window."
       end
+      arrival_note = [ exception_note, arrival_note ].compact.join(" · ").presence
       movement = person.movements.create!(user: @user, action: action, location: location, arrival_note: arrival_note,
         responsible_party: fields[:responsible_party], return_due_at: due)
+      reentry = person.status == "departed" && action == "sign_in"
       person.status = DESTINATIONS.fetch(action) { person.status == "present" ? "present" : "arrived" }
       person.signed_in_at = now if action == "sign_in"
       person.signed_out_at = now if action == "sign_out"
       person.last_seen_at = now unless action == "no_show"
       person.update!(location: movement.location, return_due_at: due)
-      reconcile!(person, action)
+      reconcile!(person, reentry || action == "return")
     end
 
     def finish_processing!(ids, revision)
@@ -119,6 +127,21 @@ module Accountability
     end
 
     private
+      def sign_in_exception_note(person, fields)
+        case fields[:exception]
+        when "approved"
+          approver = person.sign_in_approved_by
+          raise ArgumentError, "A one-time approval is required." unless approver
+
+          "#{person.sign_in_exception} · Approved by #{approver.person&.staff_name || approver.id} · #{person.sign_in_approval_reason}"
+        when "override"
+          reason = fields[:reason].to_s.strip
+          raise ArgumentError, "Enter an override reason of up to 150 characters." unless reason.length.between?(1, 150)
+
+          "#{person.sign_in_exception} · Override · #{reason}"
+        end
+      end
+
       def current_check
         @event.attendance_checks.find_by(closed_at: nil)
       end
@@ -130,14 +153,14 @@ module Accountability
         check
       end
 
-      def reconcile!(person, action)
+      def reconcile!(person, returning)
         check = current_check
         return unless check
 
         entry = check.entries.find_or_initialize_by(attendee: person)
         if %w[away departed].include?(person.status)
           entry.update!(status: person.status) unless entry.confirmed_at
-        elsif Attendee::ACTIVE.include?(person.status) && (entry.new_record? || action == "return")
+        elsif Attendee::ACTIVE.include?(person.status) && (entry.new_record? || returning)
           entry.update!(status: "pending", confirmed_at: nil, user: nil)
         end
       end

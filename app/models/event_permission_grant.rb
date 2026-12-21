@@ -11,6 +11,7 @@ class EventPermissionGrant < ApplicationRecord
     "checks" => "Start and close checks", "delete_checks" => "Delete checks",
     "export" => "Export accountability reports", "drop_off" => "Record drop-offs",
     "sign_in" => "Sign in attendees", "late" => "Manage expected late", "no_show" => "Mark no-shows",
+    "override_sign_in" => "Override sign-in or approve one exception (individuals only)",
     "print" => "Print checklists and tags", "windows" => "Manage arrival windows and in-processing",
     "leave" => "Temporary sign-out", "return" => "Return from trip", "sign_out" => "Final sign-out",
     "health_services" => "Health Services Restricted notes",
@@ -20,18 +21,18 @@ class EventPermissionGrant < ApplicationRecord
   }.freeze
   SECTIONS = {
     "Accountability" => %w[dashboard details relocate confirm checks delete_checks export],
-    "In-processing" => %w[windows drop_off sign_in late no_show print],
+    "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
     "Housing" => %w[housing],
     "Logistics" => %w[equipment issue receive equipment_directory],
     "T-shirts" => %w[lock_shirt_sizes],
     "Restricted notes" => %w[health_services privileged_notes]
   }.freeze
-  INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes].freeze
+  INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes override_sign_in].freeze
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = %w[housing windows checks delete_checks lock_shirt_sizes equipment_directory privileged_notes].freeze
+  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[housing windows checks delete_checks lock_shirt_sizes]).freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze

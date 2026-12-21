@@ -83,6 +83,7 @@ Rails.application.routes.draw do
     end
     resources :attendees, only: :show do
       member do
+        patch :sign_in_approval
         patch :late
         post :move
         get :label

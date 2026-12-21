@@ -2,6 +2,8 @@ class Attendee < ApplicationRecord
   has_paper_trail
   self.filter_attributes += %i[name capid location]
   belongs_to :event
+  belongs_to :sign_in_approved_by, class_name: "User", optional: true
+  validates :sign_in_approval_reason, presence: true, length: { maximum: 150 }, if: :sign_in_approved_by_id?
   belongs_to :person
   belongs_to :arrival_window, optional: true
   belongs_to :arrived_window, class_name: "ArrivalWindow", optional: true
@@ -51,6 +53,16 @@ class Attendee < ApplicationRecord
 
   def awaiting_sign_in?
     not_signed_in_yet? || status == "absent"
+  end
+
+  def can_preapprove_sign_in?
+    !event.accountability_closed? && %w[expected absent departed].include?(status)
+  end
+
+  def sign_in_exception
+    return if event.accountability_closed? || event.accountability_phase == "preparation"
+    return "Return after final sign-out" if status == "departed"
+    "Sign-in outside in-processing" if %w[expected absent].include?(status) && !event.in_processing?
   end
 
   def actions

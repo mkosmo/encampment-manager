@@ -57,7 +57,9 @@
             <% end %>
           </div>
           <div class="sm:text-right">
-            <% if !@checking && permitted?("sign_in", person) && person.actions.include?("sign_in") %>
+            <% if !@checking && person.sign_in_approved_by_id? && person.sign_in_exception && (permitted?("sign_in", person) || permitted?("override_sign_in", person)) %>
+              <%= link_to "Approved sign-in", event_attendee_path(@event, person), class: "accountability-button inline-block" %>
+            <% elsif !@checking && permitted?("sign_in", person) && person.actions.include?("sign_in") %>
               <%= link_to "Sign in", event_attendee_path(@event, person), class: "accountability-button inline-block" %>
             <% end %>
             <% if entry %>

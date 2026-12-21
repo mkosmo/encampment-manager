@@ -17,20 +17,7 @@
           <p class="font-bold text-scarlet">Return due <%= @attendee.return_due_at.strftime("%d %b %H:%M UTC") %></p>
         <% end %>
       </div>
-      <% if permitted?("sign_in", @attendee) && @attendee.actions.include?("sign_in") %>
-        <%= form_with url: move_event_attendee_path(@event, @attendee), class: "mt-4 grid gap-3", id: "sign-in" do |f| %>
-          <%= f.hidden_field :movement, value: "sign_in" %>
-          <%= f.hidden_field :profile_revision, value: @profile.revision %>
-          <%= f.hidden_field :revision, value: @attendee.lock_version %>
-          <label>Current location
-            <%= f.text_field :location, required: true, maxlength: 150, value: "In-processing" %>
-          </label>
-          <label><%= f.check_box :verified, required: true %> I verified identity, assignment and registration details.</label>
-          <%= f.submit "Sign in", class: "accountability-button" %>
-        <% end %>
-      <% elsif permitted?("sign_in", @attendee) && @attendee.awaiting_sign_in? %>
-        <p class="mt-4 font-bold">Sign-in is unavailable outside in-processing.</p>
-      <% end %>
+      <%= render "sign_in" %>
       <% if permitted?("late", @attendee) && @attendee.status == "expected" && !@event.accountability_closed? %>
         <details class="mt-4">
           <summary class="font-bold text-cap"><%= @attendee.expected_late? ? "Update late arrival" : "Mark expected late" %></summary>

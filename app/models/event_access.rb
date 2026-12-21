@@ -35,6 +35,7 @@ class EventAccess
         keys.delete(key) unless grant.recipient == "person:#{person.id}" && grant.capability == key && !units
       end
       keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
+      keys.add("details") if keys.include?("override_sign_in")
       operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - %w[lock_shirt_sizes housing]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
@@ -50,7 +51,7 @@ class EventAccess
     return false unless Grant::CAPABILITIES.key?(key)
     # Ordering is reserved to the director unless explicitly delegated.
     return @director || sources[key].any? if key == "lock_shirt_sizes"
-    return true if key == "privileged_notes" && @director
+    return true if @director && %w[privileged_notes override_sign_in].include?(key)
     return sources[key].any? if Grant::INDIVIDUAL_ONLY.include?(key)
     if person_id && Grant::EQUIPMENT.include?(key)
       ids = person_ids(key)

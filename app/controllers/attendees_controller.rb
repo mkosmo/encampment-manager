@@ -15,14 +15,35 @@ class AttendeesController < AccountabilityBaseController
   end
 
   def move
-    update_attendee(params[:movement]) do
+    permission = params.expect(:movement)
+    if permission == "sign_in"
+      permission = "override_sign_in" if params[:exception] == "override"
+      permission = %w[sign_in override_sign_in] if params[:exception] == "approved"
+    end
+    update_attendee(*permission) do
       raise ActiveRecord::StaleObjectError.new(@attendee, "move") unless params[:revision].to_s == @attendee.lock_version.to_s
 
       if params[:movement] == "sign_in" && params[:profile_revision] != @profile.revision
         raise ArgumentError, "Attendee details changed. Verify the current information before signing in."
       end
 
-      operations.move!(@attendee, params.permit(:movement, :location, :responsible_party, :minutes, :verified))
+      operations.move!(@attendee, params.permit(:movement, :location, :responsible_party, :minutes, :verified, :exception, :reason))
+    end
+  end
+
+  def sign_in_approval
+    update_attendee("override_sign_in") do
+      unless params[:revision].to_s == @attendee.lock_version.to_s
+        raise ActiveRecord::StaleObjectError.new(@attendee, "sign_in_approval")
+      end
+
+      if params[:decision] == "approve" && @attendee.can_preapprove_sign_in? && !@attendee.sign_in_approved_by_id?
+        @attendee.update!(sign_in_approved_by: current_user, sign_in_approval_reason: params.permit(:reason)[:reason].to_s.strip)
+      elsif params[:decision] == "revoke" && @attendee.sign_in_approved_by_id?
+        @attendee.update!(sign_in_approved_by: nil, sign_in_approval_reason: nil)
+      else
+        raise ArgumentError, "Sign-in approval is no longer available."
+      end
     end
   end
 
@@ -51,10 +72,12 @@ class AttendeesController < AccountabilityBaseController
   end
 
   private
-    def update_attendee(permission)
+    def update_attendee(*permissions)
       change do
         @attendee = @event.attendees.find(params[:id])
-        require_permission!(permission, @attendee)
+        unless permissions.any? { |key| permitted?(key, @attendee) }
+          raise Pundit::NotAuthorizedError
+        end
         @profile = roster.profile(@attendee)
         yield
       end

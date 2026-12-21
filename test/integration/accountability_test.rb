@@ -625,6 +625,93 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_equal "departed", @person.reload.status
   end
 
+  test "director can override an arrival and a final departure with verification and a reason" do
+    @event.update!(accountability_phase: "active")
+    @person.update!(expected_late: true, late_note: "After work")
+    get event_attendee_path(@event, @person)
+    assert_select "form#sign-in input[name=reason][required]"
+    assert_select "button", text: "Approve one sign-in"
+    assert_no_difference "AttendeeMovement.count" do
+      move("sign_in", verified: "1")
+      move("sign_in", exception: "override", reason: "Extra shift")
+      move("sign_in", exception: "override", verified: "1", reason: " ")
+      move("sign_in", exception: "override", verified: "1", reason: "Extra shift", profile_revision: "old")
+    end
+    move("sign_in", exception: "override", verified: "1", reason: "Extra shift")
+    assert_equal "present", @person.reload.status
+    refute @person.expected_late?
+    assert_includes @person.movements.sole.arrival_note, "Extra shift"
+    assert_includes @person.movements.sole.arrival_note, "After work"
+    first_sign_in = @person.signed_in_at
+    post check_event_accountability_path(@event), params: { name: "Dinner" }
+    entry = @person.attendance_entries.sole
+    move("sign_out", responsible_party: "Self")
+    assert_equal "departed", entry.reload.status
+    travel 1.minute do
+      move("sign_in", exception: "override", verified: "1", reason: "Called back")
+    end
+    assert_equal "present", @person.reload.status
+    assert_nil @person.signed_out_at
+    assert_operator @person.signed_in_at, :>, first_sign_in
+    assert_equal "pending", entry.reload.status
+    assert_equal %w[sign_in sign_out sign_in], @person.movements.order(:created_at).pluck(:action)
+    get event_attendee_path(@event, @person)
+    assert_includes response.body, "Return after final sign-out · Override · Called back"
+  end
+
+  test "one approval delegates only this attendee to a sign-in operator and can be revoked" do
+    @event.update!(accountability_phase: "active")
+    path = sign_in_approval_event_attendee_path(@event, @person)
+    approve = -> { patch path, params: { revision: @person.reload.lock_version, decision: "approve", reason: "Part time" } }
+    approve.call
+    assert_equal @user, @person.reload.sign_in_approved_by
+    patch path, params: { revision: @person.lock_version, decision: "revoke" }
+    assert_nil @person.reload.sign_in_approved_by
+    approve.call
+    @event.update!(activity_director: Person.create!(local_name: "Other"))
+    @event.staff_assignments.create!(person: @operator)
+    @event.event_permission_grants.create!(recipient: "person:#{@operator.id}", capability: "sign_in", coverage: "event")
+    get event_accountability_path(@event)
+    assert_select "a[href=?]", event_attendee_path(@event, @person), text: "Approved sign-in"
+    get event_attendee_path(@event, @person)
+    assert_select "form#sign-in input[name=exception][value=approved]"
+    assert_select "button", text: "Revoke approval", count: 0
+    move("sign_in", exception: "override", verified: "1", reason: "Test")
+    assert_response :forbidden
+    move("sign_in", exception: "approved")
+    assert_equal @user, @person.reload.sign_in_approved_by
+    move("sign_in", exception: "approved", verified: "1")
+    assert_equal "present", @person.reload.status
+    assert_nil @person.sign_in_approved_by
+    assert_nil @person.sign_in_approval_reason
+    assert_includes @person.movements.sole.arrival_note, "Part time"
+    @person.update!(status: "departed")
+    move("sign_in", exception: "approved", verified: "1")
+    assert_equal "departed", @person.reload.status
+    approve.call
+    assert_response :forbidden
+  end
+
+  test "override requires a director or an individual grant and never reopens closed accountability" do
+    @event.update!(activity_director: Person.create!(local_name: "Other"), accountability_phase: "out_processing")
+    @operator.role_assignments.create!(role: "admin", scope_type: "event", event: @event)
+    @event.staff_assignments.create!(person: @operator)
+    move("sign_in", exception: "override", verified: "1", reason: "Pickup")
+    assert_response :forbidden
+    grant = @event.event_permission_grants.build(recipient: "staff", capability: "override_sign_in", coverage: "event")
+    refute grant.valid?
+    grant.update!(recipient: "person:#{@operator.id}")
+    @operator.role_assignments.destroy_all
+    %w[preparation closed].each do |phase|
+      @event.update!(accountability_phase: phase)
+      move("sign_in", exception: "override", verified: "1", reason: "Pickup")
+      assert_equal "expected", @person.reload.status
+    end
+    @event.update!(accountability_phase: "out_processing")
+    move("sign_in", exception: "override", verified: "1", reason: "Pickup")
+    assert_equal "present", @person.reload.status
+  end
+
   test "desk and check management require grants and setup is restricted" do
     @event.update!(activity_director: Person.create!(local_name: "Other"))
     @operator.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
