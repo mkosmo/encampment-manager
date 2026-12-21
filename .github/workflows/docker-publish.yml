@@ -54,11 +54,20 @@ jobs:
             type=sha,prefix=sha-,enable=${{ github.event_name == 'push' }}
             type=sha,format=long,prefix=,enable=${{ github.event_name == 'push' }}
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+      - name: Record build metadata
+        id: build-info
+        run: |
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "built_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
       - name: Build and push Docker image
         id: build-and-push
         uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: |
+            BUILD_REVISION=${{ steps.build-info.outputs.revision }}
+            BUILD_TIME=${{ steps.build-info.outputs.built_at }}
+            BUILD_NUMBER=${{ github.run_number }}.${{ github.run_attempt }}
           push: ${{ steps.login.outcome == 'success' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

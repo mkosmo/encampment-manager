@@ -70,6 +70,12 @@ USER 1000:1000
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
 
+# Stamp the image after asset compilation so each run can reuse the build cache.
+ARG BUILD_REVISION
+ARG BUILD_TIME
+ARG BUILD_NUMBER
+RUN ruby script/build_info.rb > public/build.json
+
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 

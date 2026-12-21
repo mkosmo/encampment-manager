@@ -3,6 +3,34 @@ require "test_helper"
 class PublicPagesTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
+  test "footer works without a build timestamp in development" do
+    config = Rails.application.config.x
+    original = config.build_info
+    [ nil, ActiveSupport::OrderedOptions.new, { "revision" => "abc123" } ].each do |metadata|
+      config.build_info = metadata
+      get root_path
+      assert_response :success
+      assert_select "footer nav[aria-label=Legal]"
+      assert_select "footer small", count: 0
+    end
+  ensure
+    config.build_info = original
+  end
+
+  test "footer shows the image revision, build attempt and UTC timestamp" do
+    config = Rails.application.config.x
+    original = config.build_info
+    revision = "abc12345" * 5
+    config.build_info = { "revision" => revision, "built_at" => "2026-12-20T13:07:01Z", "number" => "92.2" }
+
+    get root_path
+    assert_select "footer small", text: /Build #92\.2/
+    assert_select "footer code[title=?]", revision, text: revision.first(12)
+    assert_select "footer time[datetime=?]", "2026-12-20T13:07:01Z", text: "2026-12-20 13:07:01 UTC"
+  ensure
+    config.build_info = original
+  end
+
   test "visitors can log in from the landing page and reach both policies" do
     get root_path
     assert_response :success
