@@ -26,6 +26,88 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "group grants cross departments, preserve coverage and remain distinct from direct grants" do
+    post save_group_event_permissions_path(@event), params: { name: " Senior Executive ", description: "Leadership" }
+    group = @event.event_permission_groups.sole
+    path = event_permissions_path(@event, tab: "groups", group_id: group.id)
+    assert_redirected_to path
+    assert_equal "Senior Executive", group.name
+    assert_equal @admin.id, group.versions.sole.whodunnit
+    get path
+    assert_response :success
+    assert_select "input[value=?]", @operator.id
+    assert_select "option[value=override_sign_in]", count: 0
+    patch change_members_event_permissions_path(@event), params: { group_id: group.id, people: [ @operator.id, @cadet.id ], operation: "add" }
+    assert_redirected_to path
+    assert_equal 2, group.memberships.count
+    assert_equal @admin.id, group.memberships.first.versions.sole.whodunnit
+    post event_permissions_path(@event), params: { group_id: group.id, permission: "sign_in", coverage: "tree" }
+    assert_redirected_to path
+    assert access.allows?("sign_in", @cadet.id)
+    refute access.allows?("sign_in", @director.id)
+    set = @event.event_permission_sets.find_by!(name: "Logistics Operator")
+    post event_permissions_path(@event), params: { recipients: [ group.recipient ], permission: "set:#{set.id}", coverage: "event" }
+    assert access.allows?("issue", @director.id)
+    assert EventAccess.new(@event, @cadet).allows?("issue", @director.id)
+    get event_permissions_path(@event, tab: "effective", person_id: @operator.id)
+    assert_includes response.body, "Group · Senior Executive"
+    get event_permissions_path(@event, tab: "groups")
+    assert_select "a[href=?]", path, text: /2 members · 2 grants/
+    post save_group_event_permissions_path(@event), params: { group_id: group.id, name: "Command" }
+    assert_equal "Command", group.reload.name
+    @event.event_permission_grants.create!(recipient: @recipient, coverage: "event", capability: "issue")
+    patch change_members_event_permissions_path(@event), params: { group_id: group.id, people: [ @operator.id ], operation: "remove" }
+    refute access.allows?("sign_in", @cadet.id)
+    assert access.allows?("issue", @director.id)
+    refute access.allows?("receive", @director.id)
+    delete revoke_event_permissions_path(@event), params: { group_id: group.id, grant_ids: [ group.grants.find_by!(capability: "sign_in").id ] }
+    assert_redirected_to path
+    assert_equal 1, group.grants.count
+    delete remove_group_event_permissions_path(@event), params: { group_id: group.id }
+    assert_empty @event.event_permission_groups
+    assert_empty group.grants
+    refute EventAccess.new(@event, @cadet).allows?("issue", @director.id)
+    assert access.allows?("issue", @director.id)
+  end
+
+  test "group membership and grants enforce event and individual boundaries" do
+    group = @event.event_permission_groups.create!(name: "Executive")
+    outsider = Person.create!(local_name: "Other staff")
+    @other.staff_assignments.create!(person: outsider)
+    @event.staff_assignments.create!(person: outsider, access_approved: false)
+    data = { group_id: group.id, people: [ @operator.id, outsider.id ], operation: "add" }
+    patch change_members_event_permissions_path(@event), params: data
+    assert_empty group.memberships
+    patch change_members_event_permissions_path(@other), params: data
+    assert_response :not_found
+    refute @other.event_permission_grants.new(recipient: group.recipient, capability: "sign_in", coverage: "event").valid?
+    EventPermissionGrant::INDIVIDUAL_ONLY.each do |key|
+      refute @event.event_permission_grants.new(recipient: group.recipient, capability: key, coverage: "event").valid?
+    end
+    sign_in @staff
+    patch change_members_event_permissions_path(@event), params: data.merge(people: [ @operator.id ])
+    assert_response :forbidden
+    assert_empty group.memberships
+    delete remove_group_event_permissions_path(@event), params: { group_id: group.id }
+    assert_response :forbidden
+    assert group.reload
+  end
+
+  test "group access follows approved staff positions and ends with the last position" do
+    group = @event.event_permission_groups.create!(name: "Executive")
+    group.memberships.create!(person: @operator)
+    @event.event_permission_grants.create!(recipient: group.recipient, capability: "housing", coverage: "event")
+    assert access.allows?("housing")
+    @position.update!(access_approved: false)
+    refute access.allows?("housing")
+    second = @event.staff_assignments.create!(person: @operator)
+    @position.destroy!
+    assert access.allows?("housing")
+    second.destroy!
+    assert_empty group.memberships.reload
+    refute access.allows?("housing")
+  end
+
   test "person editor changes direct permissions and sets without copying inherited access" do
     set = @event.event_permission_sets.find_by!(name: "Logistics Operator")
     path = event_permissions_path(@event, tab: "person", person_id: @operator.id)

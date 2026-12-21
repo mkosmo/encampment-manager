@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_21_010000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_21_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1290,6 +1290,25 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_010000) do
     t.index ["event_permission_set_id"], name: "index_event_permission_grants_on_event_permission_set_id"
   end
 
+  create_table "event_permission_group_memberships", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_permission_group_id", null: false
+    t.uuid "person_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_permission_group_id", "person_id"], name: "idx_on_event_permission_group_id_person_id_f8567bfb62", unique: true
+    t.index ["person_id"], name: "index_event_permission_group_memberships_on_person_id"
+  end
+
+  create_table "event_permission_groups", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.string "name", limit: 100, null: false
+    t.text "description"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "event_id, lower((name)::text)", name: "index_event_permission_groups_on_event_id_lower_name", unique: true
+    t.index ["event_id"], name: "index_event_permission_groups_on_event_id"
+  end
+
   create_table "event_permission_set_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "event_permission_set_id", null: false
     t.string "capability", null: false
@@ -1531,6 +1550,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_010000) do
   add_foreign_key "equipment_issues", "users", column: "returned_by_id"
   add_foreign_key "event_organizations", "event_organizations", column: "parent_id"
   add_foreign_key "event_organizations", "events"
+  add_foreign_key "event_permission_group_memberships", "event_permission_groups"
+  add_foreign_key "event_permission_group_memberships", "people"
+  add_foreign_key "event_permission_groups", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
   add_foreign_key "member_notes", "events"
   add_foreign_key "member_notes", "people"

@@ -25,6 +25,8 @@ class EventAccess
         targets[key] << position.event_organization_id
       end
     end
+    group_ids = event.event_permission_group_memberships.where(person_id: person.id).pluck(:event_permission_group_id)
+    group_ids.each { |id| targets["group:#{id}"] = positions.map(&:event_organization_id) }
     event.event_permission_grants.where(recipient: targets.keys).includes(event_permission_set: :entries).each do |grant|
       units = units_for(grant.coverage, targets.fetch(grant.recipient))
       next if units&.empty?

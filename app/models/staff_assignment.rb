@@ -27,7 +27,10 @@ class StaffAssignment < ApplicationRecord
 
     def remove_position_grants
       recipients = [ "branch:#{id}" ]
-      recipients << "person:#{person_id}" unless event.staff_assignments.exists?(person_id: person_id)
+      unless event.staff_assignments.exists?(person_id: person_id)
+        recipients << "person:#{person_id}"
+        event.event_permission_group_memberships.where(person_id: person_id).each(&:destroy!) unless event.activity_director_id == person_id
+      end
       event.event_permission_grants.where(recipient: recipients).destroy_all
     end
 

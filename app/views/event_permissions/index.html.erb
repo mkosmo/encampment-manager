@@ -3,12 +3,13 @@
   <%= link_to "← #{@event.name}", @event, class: "text-sm font-bold" %>
   <h1 class="page-heading mb-0">Event permissions</h1>
   <nav class="flex flex-wrap gap-x-6 border-b border-mist" aria-label="Event permissions">
-    <% { "assignments" => "Assignments", "person" => "By person", "sets" => "Permission sets", "effective" => "Effective access" }.each do |key, label| %>
+    <% { "assignments" => "Assignments", "person" => "By person", "groups" => "Groups", "sets" => "Permission sets", "effective" => "Effective access" }.each do |key, label| %>
       <%= link_to label, event_permissions_path(@event, tab: key), class: "nav-link", aria: { current: ("page" if @tab == key) } %>
     <% end %>
   </nav>
   <p class="text-sm">Admins and the activity director have full operational access. Only the activity director can lock or correct ordered T-shirt sizes by default. Staff permissions add together across approved positions. Only admins and the director can change permissions.</p>
   <%= render "assignments" if @tab == "assignments" %>
+  <%= render "groups" if @tab == "groups" %>
   <%= render "sets" if @tab == "sets" %>
   <%= render "person_picker" if @tab.in?(%w[person effective]) %>
   <%= render "person" if @editor %>

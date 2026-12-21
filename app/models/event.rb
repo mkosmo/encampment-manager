@@ -11,6 +11,8 @@ class Event < ApplicationRecord
   belongs_to :activity_director, class_name: "Person", optional: true
   validates :activity_director, presence: { message: "must be a CAPWATCH member or a local person" }
   has_many :event_departments, dependent: :destroy
+  has_many :event_permission_groups, dependent: :destroy
+  has_many :event_permission_group_memberships, through: :event_permission_groups, source: :memberships
   has_many :event_permission_grants, dependent: :destroy
   has_many :event_permission_sets, dependent: :destroy
   after_create { EventPermissionSet.install_defaults!(self) }

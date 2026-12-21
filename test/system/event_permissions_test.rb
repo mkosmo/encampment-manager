@@ -36,6 +36,34 @@ class EventPermissionsBrowserTest < ApplicationSystemTestCase
     page.current_window.resize_to(*original) if original
   end
 
+  test "select matching staff across positions and grant access to the group" do
+    user = users(:one)
+    user.update!(person: Person.create!(local_name: "Director"))
+    sign_in user
+    wing = CAPWATCH::Organization.create!(orgid: "10", name: "Test Wing")
+    event = Event.create!(name: "Winter", organization: wing, activity_director: user.person)
+    staff = Person.create!(local_name: "Jordan Example")
+    event.staff_assignments.create!(person: staff, department: "Support")
+    event.staff_assignments.create!(person: staff, title: "Deputy")
+    visit event_permissions_path(event)
+    click_link "Groups"
+    fill_in "Group name", with: "Executive"
+    click_button "Save group"
+    fill_in "Find staff", with: "support deputy"
+    assert_no_selector "label", text: "Activity director"
+    click_button "Select matches"
+    assert_text "1 selected"
+    click_button "Add selected"
+    assert_text "Members (1)"
+    find("input[role=combobox]").fill_in with: "Sign in attendees"
+    find("[role=option]", text: "Sign in attendees").click
+    select "Entire event", from: "Coverage"
+    click_button "Assign to group"
+    assert_text "Group permissions (1)"
+    assert EventAccess.new(event, staff).allows?("sign_in")
+    refute EventAccess.new(event, staff).allows?("override_sign_in")
+  end
+
   test "assign an individual permission, confirm its source and revoke it" do
     user = users(:one)
     user.update!(person: Person.create!(local_name: "Director"))

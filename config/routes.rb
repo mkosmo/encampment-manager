@@ -44,6 +44,9 @@ Rails.application.routes.draw do
     resources :permissions, controller: "event_permissions", only: %i[index create update] do
       collection do
         patch :save_person
+        post :save_group
+        patch :change_members
+        delete :remove_group
         post :save_set
         post :copy_set
         delete :remove_set

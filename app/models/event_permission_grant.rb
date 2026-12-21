@@ -70,6 +70,7 @@ class EventPermissionGrant < ApplicationRecord
 
       kind, id = recipient.to_s.split(":", 2)
       valid = case kind
+      when "group" then event.event_permission_groups.exists?(id: id)
       when "person" then event.staff_assignments.exists?(person_id: id)
       when "department" then event.event_departments.exists?(id: id)
       when "organization" then event.event_organizations.exists?(id: id)
