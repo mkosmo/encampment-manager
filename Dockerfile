@@ -71,6 +71,7 @@ COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
 
 # Stamp the image after asset compilation so each run can reuse the build cache.
+ARG BUILD_TAG
 ARG BUILD_REVISION
 ARG BUILD_TIME
 ARG BUILD_NUMBER

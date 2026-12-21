@@ -4,6 +4,7 @@
     <% build = Rails.application.config.x.build_info %>
     <% if (built_at = build&.[]("built_at")).present? %>
       <small class="flex flex-wrap items-center justify-center gap-x-2 text-xs">
+        <% if build["tag"].present? %><strong class="break-all"><%= build["tag"] %></strong><% end %>
         <% if build["number"] %>Build #<%= build["number"] %><% end %>
         <% if build["revision"] %>
           <code title="<%= build["revision"] %>"><%= build["revision"].first(12) %></code>

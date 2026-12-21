@@ -27,6 +27,12 @@ class PublicPagesTest < ActionDispatch::IntegrationTest
     assert_select "footer small", text: /Build #92\.2/
     assert_select "footer code[title=?]", revision, text: revision.first(12)
     assert_select "footer time[datetime=?]", "2026-12-20T13:07:01Z", text: "2026-12-20 13:07:01 UTC"
+    assert_select "footer small strong", count: 0
+
+    config.build_info = config.build_info.merge("tag" => "v0.1.0-alpha.1")
+    get root_path
+    assert_select "footer small strong", text: "v0.1.0-alpha.1"
+    assert_select "footer code", text: revision.first(12)
   ensure
     config.build_info = original
   end
