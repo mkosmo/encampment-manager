@@ -109,6 +109,9 @@ class HousingTest < ActionDispatch::IntegrationTest
   test "housing requires event wide permission" do
     @event.update!(activity_director: @staff)
     @event.staff_assignments.create!(person: @director, access_approved: true)
+    get event_path(@event)
+    assert_response :success
+    assert_select "a[href=?]", event_housing_path(@event), count: 0
     get event_housing_path(@event)
     assert_response :forbidden
     patch assign_event_housing_path(@event), params: { bed_id: @first.id, person_id: @staff.id }

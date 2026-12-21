@@ -17,11 +17,13 @@ class EventPermissionsBrowserTest < ApplicationSystemTestCase
       page.current_window.resize_to(width, 900)
       assert_link "Accountability"
       assert_link "Student roster"
+      assert_link "Housing", href: event_housing_path(event)
       assert_link "Logistics"
       assert_no_link "Edit event"
       page.save_screenshot(Rails.root.join("tmp/event-tools-#{width}.png")) if ENV["EVENT_SCREENSHOTS"]
       toggle = find("summary", text: "Manage event")
       toggle.click
+      within("article nav details") { assert_no_link "Housing" }
       assert_link "Permissions"
       assert_link "Edit event"
       assert_link "Staff accounts"

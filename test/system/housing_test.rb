@@ -12,8 +12,7 @@ class HousingSystemTest < ApplicationSystemTestCase
     event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
     page.current_window.resize_to(390, 844)
     visit event_path(event)
-    find("summary", text: "Manage event").click
-    click_link "Housing"
+    within("nav[aria-label='Event tools']") { click_link "Housing" }
     fill_in "Building name", with: "North"
     click_button "Add building"
     fill_in "Room number or name", with: "103"

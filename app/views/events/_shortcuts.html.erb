@@ -1,4 +1,4 @@
-<% if permissions.accountability? || permissions.view_roster? || permissions.logistics? || event.registration_zone_url.present? %>
+<% if permissions.accountability? || permissions.view_roster? || permissions.housing? || permissions.logistics? || event.registration_zone_url.present? %>
   <nav class="mt-4 flex flex-wrap items-center gap-2 border-t border-mist pt-4 sm:mt-6 sm:pt-5 text-sm font-bold" aria-label="Event tools">
     <% if permissions.accountability? %>
       <%= link_to event_accountability_path(event), class: "flex min-h-12 basis-full items-center justify-center gap-2 rounded-md bg-cap px-4 text-white hover:bg-cap/90 sm:basis-auto" do %>
@@ -17,6 +17,14 @@
           <path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1" />
         </svg>
         Student roster
+      <% end %>
+    <% end %>
+    <% if permissions.housing? %>
+      <%= link_to event_housing_path(event), class: secondary do %>
+        <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 18v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M3 16h18M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M12 8v3" />
+        </svg>
+        Housing
       <% end %>
     <% end %>
     <% if permissions.logistics? %>
