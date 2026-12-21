@@ -35,7 +35,7 @@ class EventAccess
         keys.delete(key) unless grant.recipient == "person:#{person.id}" && grant.capability == key && !units
       end
       keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
-      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - %w[lock_shirt_sizes]
+      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - %w[lock_shirt_sizes housing]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }

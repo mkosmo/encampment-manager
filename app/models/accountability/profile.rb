@@ -50,6 +50,24 @@ module Accountability
       @staff_size if roles.any?
     end
 
+    def bed
+      return @bed if defined?(@bed)
+
+      @bed = attendee.event.dorm_beds.includes(dorm_room: :dorm_building).find_by(person_id: attendee.person_id)
+    end
+
+    def building_name = bed&.dorm_room&.dorm_building&.name
+    def room_name = bed&.dorm_room&.name
+
+    def roommates
+      return [] unless bed
+
+      @roommates ||= begin
+        ids = bed.dorm_room.dorm_beds.where.not(person_id: attendee.person_id).pluck(:person_id)
+        DormBed.occupant_names(attendee.event, ids, include_capid: false).values.sort
+      end
+    end
+
     def assignment
       titles = roles.map { |title, department| [ title, department ].compact.join(" · ") }
       titles << (student.eligible? ? "Student" : "Student (not slotted)") if student?
@@ -73,7 +91,8 @@ module Accountability
     end
 
     def revision
-      Digest::SHA256.hexdigest([ attendee.event.name, attendee.person_id, details, warning, attendee.arrival_window_id,
+      Digest::SHA256.hexdigest([ attendee.event.name, attendee.person_id, details, warning,
+        building_name, room_name, bed&.number, roommates, attendee.arrival_window_id,
         attendee.expected_late?, attendee.late_note, attendee.event.current_arrival_window&.id ].to_json)
     end
 

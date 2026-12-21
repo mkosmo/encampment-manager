@@ -4,6 +4,7 @@ class EventPermissionGrant < ApplicationRecord
   belongs_to :event_permission_set, optional: true
 
   CAPABILITIES = {
+    "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",
     "relocate" => "Update locations", "confirm" => "Confirm attendance",
@@ -21,7 +22,7 @@ class EventPermissionGrant < ApplicationRecord
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = %w[windows checks delete_checks lock_shirt_sizes equipment_directory privileged_notes].freeze
+  EVENT_ONLY = %w[housing windows checks delete_checks lock_shirt_sizes equipment_directory privileged_notes].freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze

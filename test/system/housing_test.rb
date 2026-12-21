@@ -1,0 +1,39 @@
+require "application_system_test_case"
+
+class HousingSystemTest < ApplicationSystemTestCase
+  include Devise::Test::IntegrationHelpers
+
+  test "set up a dorm and find an occupant on a phone" do
+    director = Person.create!(local_name: "Camp Director")
+    user = users(:one)
+    user.update!(person: director)
+    sign_in user
+    unit = CAPWATCH::Organization.create!(orgid: "115", name: "Example Wing")
+    event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
+    page.current_window.resize_to(390, 844)
+    visit event_path(event)
+    find("summary", text: "Manage event").click
+    click_link "Housing"
+    fill_in "Building name", with: "North"
+    click_button "Add building"
+    fill_in "Room number or name", with: "103"
+    fill_in "Suite (optional)", with: "A"
+    select "Spare", from: "Room status"
+    click_button "Add room"
+    assert_text "Suite A · Room 103"
+    fill_in "Unassigned staff or student", with: "Director"
+    find("li[role=option]", text: "Camp Director").click
+    fill_in "Open bed", with: "103"
+    find("li[role=option]", text: "Bed 2").click
+    click_button "Assign bed"
+    assert_text "1 occupied"
+    fill_in "Find a room or occupant", with: "Director"
+    assert_text "1 shown"
+    assert_text "Camp Director"
+    assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+    accept_confirm { click_button "Release" }
+    assert_text "0 occupied"
+  ensure
+    page.current_window.resize_to(1400, 1400)
+  end
+end

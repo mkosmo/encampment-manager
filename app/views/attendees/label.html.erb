@@ -59,8 +59,8 @@
     <% end %>
     <% if @checklist %>
       <div class="details">
-        <div>Dorm: TBD</div><div>Room: TBD</div>
-        <div class="roommate">Roommate: TBD</div>
+        <div>Dorm: <%= @profile.building_name || "TBD" %></div><div>Room: <%= @profile.room_name || "TBD" %></div>
+        <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
       </div>
       <div class="shirt">T-SHIRT: <b><%= @profile.shirt_size.presence || "____" %></b></div>
       <ul>
@@ -73,7 +73,8 @@
         <% end %>
       </ul>
     <% else %>
-      <div class="housing">Dorm: TBD / Room: TBD</div>
+      <div class="housing">Dorm: <%= @profile.building_name || "TBD" %> / Room: <%= @profile.room_name || "TBD" %></div>
+      <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
       <div>Return to encampment staff if found</div>
     <% end %>
     <% if @profile.capid.present? %>

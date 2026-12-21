@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_20_030000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_20_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1201,6 +1201,40 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_030000) do
     t.index ["vin_id"], name: "index_capwatch_vehicles_on_vin_id"
   end
 
+  create_table "dorm_beds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "dorm_room_id", null: false
+    t.uuid "event_id", null: false
+    t.uuid "person_id"
+    t.integer "number", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["dorm_room_id", "number"], name: "index_dorm_beds_on_dorm_room_id_and_number", unique: true
+    t.index ["dorm_room_id"], name: "index_dorm_beds_on_dorm_room_id"
+    t.index ["event_id", "person_id"], name: "index_dorm_beds_on_event_id_and_person_id", unique: true
+    t.index ["event_id"], name: "index_dorm_beds_on_event_id"
+    t.index ["person_id"], name: "index_dorm_beds_on_person_id"
+  end
+
+  create_table "dorm_buildings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "event_id, lower((name)::text)", name: "index_dorm_buildings_on_event_id_lower_name", unique: true
+    t.index ["event_id"], name: "index_dorm_buildings_on_event_id"
+  end
+
+  create_table "dorm_rooms", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "dorm_building_id", null: false
+    t.string "name", null: false
+    t.string "suite"
+    t.string "status", default: "available", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "dorm_building_id, lower((name)::text)", name: "index_dorm_rooms_on_dorm_building_id_lower_name", unique: true
+    t.index ["dorm_building_id"], name: "index_dorm_rooms_on_dorm_building_id"
+  end
+
   create_table "equipment_issues", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.uuid "returned_by_id"
@@ -1481,6 +1515,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_030000) do
   add_foreign_key "attendees", "arrival_windows", column: "arrived_window_id"
   add_foreign_key "attendees", "events"
   add_foreign_key "attendees", "people"
+  add_foreign_key "dorm_beds", "dorm_rooms"
+  add_foreign_key "dorm_beds", "events"
+  add_foreign_key "dorm_beds", "people"
+  add_foreign_key "dorm_buildings", "events"
+  add_foreign_key "dorm_rooms", "dorm_buildings"
   add_foreign_key "equipment_issues", "events"
   add_foreign_key "equipment_issues", "people"
   add_foreign_key "equipment_issues", "users"

@@ -1,0 +1,88 @@
+class HousingController < ApplicationController
+  before_action :load_event
+
+  def show
+    authorize @event, :housing?
+    @buildings = @event.dorm_buildings.order(:name).includes(dorm_rooms: :dorm_beds).to_a
+    @beds = @buildings.flat_map { |building| building.dorm_rooms.flat_map(&:dorm_beds) }
+    assigned = @beds.filter_map(&:person_id)
+    eligible = DormBed.eligible_ids(@event)
+    @off_roster = (assigned - eligible).to_set
+    @names = DormBed.occupant_names(@event, eligible | assigned)
+    @people = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
+    @vacancies = @beds.reject(&:person_id).map do |bed|
+      room = bed.dorm_room
+      [ "#{room.dorm_building.name} · Room #{room.name} · Bed #{bed.number} · #{DormRoom::STATUSES.fetch(room.status)}", bed.id ]
+    end
+  end
+
+  def building
+    change("Building added.") { @event.dorm_buildings.create!(name: params.expect(:name)) }
+  end
+
+  def rename
+    change("Building renamed.") { selected_building.update!(name: params.expect(:name)) }
+  end
+
+  def remove_building
+    change("Building removed.") { selected_building.destroy! }
+  end
+
+  def room
+    change("Room added.") { selected_building.dorm_rooms.new.configure!(room_attributes, params.expect(:beds)) }
+  end
+
+  def edit_room
+    change("Room updated.") { selected_room.configure!(room_attributes, params.expect(:beds)) }
+  end
+
+  def remove_room
+    change("Room removed.") { selected_room.destroy! }
+  end
+
+  def assign
+    change("Bed assigned.") do
+      bed = @event.dorm_beds.find(params.expect(:bed_id))
+      raise ArgumentError, "That bed is already occupied." if bed.person_id
+
+      bed.update!(person_id: params.expect(:person_id))
+    end
+  end
+
+  def release
+    change("Bed released.") do
+      bed = @event.dorm_beds.find(params.expect(:bed_id))
+      raise ArgumentError, "The occupant changed. Review the assignment." unless bed.person_id == params.expect(:person_id)
+
+      bed.update!(person: nil)
+    end
+  end
+
+  private
+    def load_event
+      @event = Event.find(params[:event_id])
+      response.headers["Cache-Control"] = "no-store"
+    end
+
+    def selected_building
+      @event.dorm_buildings.find(params.expect(:building_id))
+    end
+
+    def selected_room
+      @event.dorm_rooms.find(params.expect(:room_id))
+    end
+
+    def room_attributes
+      params.expect(room: %i[name suite status])
+    end
+
+    def change(message)
+      @event.with_lock do
+        authorize @event, :housing?
+        yield
+      end
+      redirect_to event_housing_path(@event), notice: message, status: :see_other
+    rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed, ArgumentError => error
+      redirect_to event_housing_path(@event), alert: error.message, status: :see_other
+    end
+end
