@@ -71,7 +71,7 @@ class PeopleController < ApplicationController
     end
 
     def save_person
-      if @person.save
+      if @person.save(context: :local_profile)
         destination = if @event
           new_event_staff_assignment_path(@event, person_id: @person.id, manager_id: @context[:manager_id])
         else

@@ -28,6 +28,34 @@ class CapwatchTest < ActiveSupport::TestCase
     end
   end
 
+  test "a refresh retires local names by exact CAPID without auditing or replacing people" do
+    visitor = Person.create!(capid: "001", local_name: "Old name", local_rank: "Capt",
+      local_unit: "Visiting wing", local_created_by: users(:one))
+    outside = Person.create!(capid: "1", local_name: "Outside")
+    guest = Person.create!(local_name: "Guest")
+
+    assert_raises(ArgumentError) { CAPWATCH::Snapshot.replace!(archive("bad")) }
+    assert_equal "Old name", visitor.reload.local_name
+    PaperTrail.request(enabled: true) do
+      assert_no_difference [ "Person.count", "PaperTrail::Version.count", "PaperTrail::VersionAssociation.count" ] do
+        CAPWATCH::Snapshot.replace!(archive)
+      end
+    end
+    assert_nil visitor.reload.local_name
+    assert_equal "Alex Smith, Jr", visitor.full_name
+    assert_equal users(:one), visitor.local_created_by
+    assert_equal "Capt", visitor.local_rank
+    assert_equal "Visiting wing", visitor.local_unit
+    assert_predicate visitor, :valid?
+    assert_equal "Outside", outside.reload.local_name
+    assert_equal "Guest", guest.reload.local_name
+
+    CAPWATCH::Snapshot.replace!(archive("002,12,Other,Member"))
+    assert_nil visitor.reload.full_name
+    assert_predicate visitor, :valid?
+    refute visitor.valid?(:local_profile)
+  end
+
   test "PostgreSQL generates UUIDs for settings, snapshots and bulk imported records" do
     setting = Setting.put("capwatch.enabled", false)
     snapshot = CAPWATCH::Snapshot.replace!(archive)

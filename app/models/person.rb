@@ -17,7 +17,8 @@ class Person < ApplicationRecord
 
   normalizes :capid, :local_name, :local_rank, :local_unit, with: ->(value) { value.strip.presence }
   validates :capid, uniqueness: true, format: { with: /\A[0-9]+\z/ }, allow_nil: true
-  validates :local_name, presence: true, if: -> { capid.nil? || local_created_by_id.present? }
+  # A CAPWATCH import can retire the local name while retaining the original creator.
+  validates :local_name, presence: true, if: -> { capid.nil? || validation_context == :local_profile }
   validates :local_name, :local_rank, :local_unit, length: { maximum: 150 }
 
   delegate :name_first, :name_last, :wing, :unit, :organization, :expiration,

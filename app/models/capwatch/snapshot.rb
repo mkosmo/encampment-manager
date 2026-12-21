@@ -10,6 +10,8 @@ class CAPWATCH::Snapshot < ApplicationRecord
           connection.execute("LOCK TABLE capwatch_snapshots IN SHARE ROW EXCLUSIVE MODE")
         end
         counts = CAPWATCH::Archive.new(bytes).load!
+        Person.where.not(local_name: nil).where(capid: CAPWATCH::Member.select(:capid))
+          .update_all(local_name: nil, updated_at: Time.current)
         snapshot = first_or_initialize
         snapshot.update!(archive: bytes, counts: counts, downloaded_at: downloaded_at)
         snapshot
