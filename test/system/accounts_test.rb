@@ -3,6 +3,32 @@ require "application_system_test_case"
 class AccountsTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "admin can provision by CAPID without sending an invitation" do
+    actor = users(:one)
+    actor.update!(person: Person.create!(local_name: "Operator"), password: "admin-passphrase",
+      otp_required_for_login: true, otp_secret: User.generate_otp_secret)
+    actor.person.role_assignments.create!(scope_type: "global", role: "admin")
+    sign_in actor
+    CAPWATCH::Organization.create!(orgid: "100", name: "Example Wing")
+    CAPWATCH::Member.create!(capid: "00456", orgid: "100", name_first: "Casey", name_last: "Example")
+    CAPWATCH::MemberContact.create!(capid: "00456", record_type: "EMAIL", priority: "PRIMARY", contact: "casey@example.org")
+    visit accounts_path
+    find("summary", text: "Invite or provision by CAPID").click
+    fill_in "CAPID", with: "00456"
+    click_button "Provision account"
+    assert_text "Casey Example"
+    fill_in "Current password", with: "admin-passphrase"
+    fill_in "Current verification code", with: actor.current_otp
+    click_button "Create account"
+    assert_text "Account created"
+    assert_equal 20, find("#temporary-password").text.length
+    click_link "Done"
+    assert_text "Temporary password"
+    assert_no_selector "#temporary-password"
+    assert_no_link "Provision account"
+    assert_empty AccountInvitation.all
+  end
+
   test "admin dropdown fits a narrow screen and dismisses with Escape or an outside click" do
     actor = users(:one)
     actor.update!(person: Person.create!(local_name: "Operator"), otp_required_for_login: true,

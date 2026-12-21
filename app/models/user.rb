@@ -21,6 +21,7 @@ class User < ApplicationRecord
 
   validates :account_state, inclusion: { in: %w[enabled disabled archived] }
   # Record the change without putting password hashes in PaperTrail.
+  validate :replace_temporary_password, on: :update, if: :will_save_change_to_encrypted_password?
   before_update :record_password_change, if: :will_save_change_to_encrypted_password?
 
   has_paper_trail skip: %i[
@@ -40,7 +41,12 @@ class User < ApplicationRecord
 
   # Devise runs this for new sign-ins and when restoring a session.
   def active_for_authentication?
-    account_state == "enabled" && super && capwatch_access?
+    temporary_password_expires_at.nil? && account_state == "enabled" && super && capwatch_access?
+  end
+
+  def temporary_password_usable?
+    temporary_password_expires_at&.future? && account_state == "enabled" && confirmed? &&
+      !access_locked? && !otp_required_for_login? && capwatch_access?
   end
 
   def inactive_message
@@ -78,7 +84,14 @@ class User < ApplicationRecord
   end
 
   private
+    def replace_temporary_password
+      if temporary_password_expires_at_in_database && Devise::Encryptor.compare(self.class, encrypted_password_in_database, password)
+        errors.add(:password, "must differ from the temporary password")
+      end
+    end
+
     def record_password_change
+      self.temporary_password_expires_at = nil
       self.password_changed_at = Time.current
     end
 

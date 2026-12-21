@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_20_040000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_21_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1470,6 +1470,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_20_040000) do
     t.integer "otp_session_version", default: 0, null: false
     t.string "account_state", default: "enabled", null: false
     t.datetime "password_changed_at"
+    t.datetime "temporary_password_expires_at"
     t.index ["account_state"], name: "index_users_on_account_state"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true

@@ -8,6 +8,9 @@ Rails.application.routes.draw do
   resources :accounts, only: %i[index create] do
     post :invite, on: :collection
   end
+  resources :account_provisions, only: %i[new create] do
+    post :review, on: :collection
+  end
   resource :activation, only: %i[show create]
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
@@ -28,6 +31,8 @@ Rails.application.routes.draw do
   end
   devise_scope :user do
     root "users/sessions#new"
+    get "users/initial_password", to: "users/sessions#initial_password", as: :initial_password
+    patch "users/initial_password", to: "users/sessions#set_initial_password"
     get "users/verification", to: "users/sessions#verification", as: :user_verification
     post "users/verification", to: "users/sessions#verify"
     delete "users/verification", to: "users/sessions#cancel_verification"

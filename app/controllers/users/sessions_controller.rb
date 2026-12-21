@@ -1,7 +1,7 @@
 class Users::SessionsController < Devise::SessionsController
   # Keep Warden from consuming a code or setting a session during the password step.
   skip_before_action :allow_params_authentication!, only: :create
-  prepend_before_action :require_no_authentication, only: %i[verification verify cancel_verification]
+  prepend_before_action :require_no_authentication, only: %i[verification verify cancel_verification initial_password set_initial_password]
   before_action :no_store
 
   def cancel_verification
@@ -11,6 +11,7 @@ class Users::SessionsController < Devise::SessionsController
 
   def create
     session.delete(:pending_login)
+    session.delete(:initial_password)
     credentials = sign_in_params
     user = User.find_for_database_authentication(email: credentials[:email])
     password = credentials[:password]
@@ -21,6 +22,10 @@ class Users::SessionsController < Devise::SessionsController
 
     valid = user.valid_for_authentication? { password.is_a?(String) && password.present? && user.valid_password?(password) }
     return reject_password unless valid
+    if user.temporary_password_usable?
+      session[:initial_password] = user.generate_token_for(:login_challenge)
+      return redirect_to initial_password_path, status: :see_other
+    end
     return reject_password(user.inactive_message) unless user.active_for_authentication?
 
     remember = Devise::TRUE_VALUES.include?(credentials[:remember_me])
@@ -28,6 +33,31 @@ class Users::SessionsController < Devise::SessionsController
 
     session[:pending_login] = { "token" => user.generate_token_for(:login_challenge), "remember" => remember }
     redirect_to user_verification_path, status: :see_other
+  end
+
+  def initial_password
+    expire_initial_password unless initial_user(User)
+  end
+
+  def set_initial_password
+    User.transaction do
+      user = initial_user(User.lock)
+      unless user
+        expire_initial_password
+        next
+      end
+
+      changed = PaperTrail.request(whodunnit: user.id.to_s) do
+        user.reset_password(params.expect(:password), params.expect(:password_confirmation))
+      end
+      if changed
+        session.delete(:initial_password)
+        finish_login(user, false)
+      else
+        flash.now[:alert] = user.errors.full_messages.to_sentence
+        render :initial_password, status: :unprocessable_content
+      end
+    end
   end
 
   def verification
@@ -51,6 +81,17 @@ class Users::SessionsController < Devise::SessionsController
   end
 
   private
+    def initial_user(scope)
+      token = session[:initial_password]
+      user = scope.find_by_token_for(:login_challenge, token) if token
+      user if user&.temporary_password_usable?
+    end
+
+    def expire_initial_password
+      session.delete(:initial_password)
+      redirect_to new_user_session_path, alert: "Password setup expired. Sign in again or request a password reset.", status: :see_other
+    end
+
     def pending_user(scope)
       token = session.dig(:pending_login, "token")
       return unless token

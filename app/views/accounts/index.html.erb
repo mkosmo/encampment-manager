@@ -6,10 +6,11 @@
   <% end %>
   <% if @can_invite_by_capid %>
     <details class="panel">
-      <summary class="font-bold text-cap">Invite by CAPID</summary>
+      <summary class="font-bold text-cap">Invite or provision by CAPID</summary>
       <p class="my-3 text-sm">Uses the member’s unique primary CAPWATCH email. No roles are added.</p>
       <%= form_with url: invite_accounts_path, class: "flex flex-wrap items-end gap-3" do |f| %>
         <label>CAPID <%= f.text_field :capid, required: true, inputmode: "numeric", pattern: "[0-9]+" %></label>
+        <%= f.submit "Provision account", formaction: review_account_provisions_path, data: { turbo: false }, class: "font-bold underline" %>
         <%= f.submit "Send invitation", data: { turbo_confirm: "Send an invitation to this CAPID’s primary email?" } %>
       <% end %>
     </details>
@@ -79,23 +80,32 @@
           <% account = person.user %>
           <% invite = person.account_invitation %>
           <% email = account&.email || @emails[person.capid] %>
-          <label class="flex cursor-pointer items-center gap-3 border-t border-mist py-3">
-            <%= check_box_tag "person_ids[]", person.id, false, id: dom_id(person), disabled: !email && !invite&.pending?,
-                  data: { accounts_target: "row", action: "change->accounts#update" } %>
-            <span class="grid min-w-0 grow gap-1 sm:grid-cols-3">
-              <span><b><%= person.staff_name %></b><br><%= person.capid %></span>
-              <span class="break-all"><%= email || @issues[person.capid] || (person.capwatch_member ? "Missing primary email" : "Outside CAPWATCH") %></span>
-              <span class="font-bold text-cap">
-                <% if account %>
-                  <%= account.account_state.capitalize %>
-                <% elsif invite %>
-                  <%= invite.expires_at.past? && invite.status == "sent" ? "Expired" : invite.status.capitalize %>
-                <% else %>
-                  No account
-                <% end %>
+          <div class="flex flex-wrap items-center gap-3 border-t border-mist py-3">
+            <label class="flex min-w-0 grow cursor-pointer items-center gap-3">
+              <%= check_box_tag "person_ids[]", person.id, false, id: dom_id(person), disabled: !email && !invite&.pending?,
+                    data: { accounts_target: "row", action: "change->accounts#update" } %>
+              <span class="grid min-w-0 grow gap-1 sm:grid-cols-3">
+                <span><b><%= person.staff_name %></b><br><%= person.capid %></span>
+                <span class="break-all"><%= email || @issues[person.capid] || (person.capwatch_member ? "Missing primary email" : "Outside CAPWATCH") %></span>
+                <span class="font-bold text-cap">
+                  <% if account %>
+                    <%= account.account_state.capitalize %>
+                    <% if account.temporary_password_expires_at %>
+                      <span class="block text-sm"><%= account.temporary_password_expires_at.future? ? "Temporary password" : "Temporary password expired" %></span>
+                    <% end %>
+                  <% elsif invite %>
+                    <%= invite.expires_at.past? && invite.status == "sent" ? "Expired" : invite.status.capitalize %>
+                  <% else %>
+                    No account
+                  <% end %>
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+            <% if !account && email %>
+              <%= link_to "Provision account", new_account_provision_path(person_id: person.id),
+                    class: "text-sm font-bold underline", data: { turbo_frame: "_top" } %>
+            <% end %>
+          </div>
         <% end %>
       <% end %>
     <% end %>

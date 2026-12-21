@@ -20,6 +20,107 @@ class AccountManagementTest < ActionDispatch::IntegrationTest
     sign_in @actor
   end
 
+  test "manual provisioning revokes invitations, audits the actor and requires a private password first" do
+    post invite_accounts_path, params: { capid: @person.capid }
+    invitation = @person.reload.account_invitation
+    token = invitation.generate_token_for(:activation)
+    get accounts_path
+    assert_select "a[href=?]", new_account_provision_path(person_id: @person.id)
+    get new_account_provision_path(person_id: @person.id)
+    assert_response :success
+    assert_select "input[name=current_otp]"
+    @actor.update!(password: "admin-passphrase")
+    sign_in @actor
+    credentials = { capid: @person.capid, email: @contact.contact, current_password: "admin-passphrase" }
+    assert_no_difference "User.count" do
+      post account_provisions_path, params: credentials
+      assert_response :unprocessable_content
+    end
+    assert_no_enqueued_jobs do
+      post account_provisions_path, params: credentials.merge(current_otp: @actor.current_otp)
+    end
+    assert_response :created
+    assert_includes response.headers["Cache-Control"], "no-store"
+    temporary = css_select("#temporary-password").first.text
+    account = @person.reload.user
+    assert account.valid_password?(temporary)
+    assert_not account.active_for_authentication?
+    assert_equal @actor.id, account.versions.first.whodunnit
+    assert_not_includes account.versions.first.object_changes, temporary
+    assert_not_includes account.versions.first.object_changes, "encrypted_password"
+    assert_equal "revoked", invitation.reload.status
+    assert_equal @actor.id, invitation.versions.last.whodunnit
+    assert_nil AccountInvitation.find_by_token_for(:activation, token)
+    assert_no_difference "User.count" do
+      post account_provisions_path, params: credentials
+      assert_redirected_to accounts_path
+    end
+    sign_out @actor
+    login = { user: { email: @person.capid, password: temporary, remember_me: "1" } }
+    post user_session_path, params: login
+    assert_redirected_to initial_password_path
+    follow_redirect!
+    assert_select "input[autocomplete=new-password]", count: 2
+    get events_path
+    assert_redirected_to new_user_session_path
+    patch initial_password_path, params: { password: temporary, password_confirmation: temporary }
+    assert_response :unprocessable_content
+    patch initial_password_path, params: { password: "new-private-pass", password_confirmation: "new-private-pass" }
+    assert_response :redirect
+    assert account.reload.active_for_authentication?
+    assert_nil account.temporary_password_expires_at
+    assert account.valid_password?("new-private-pass")
+    assert_not account.valid_password?(temporary)
+    assert account.versions.any? { |v| v.whodunnit == account.id && v.changeset.key?("password_changed_at") }
+  end
+
+  test "manual provisioning enforces administrator scope and unique primary addresses" do
+    @person.role_assignments.create!(role: "admin", scope_type: "global")
+    post account_provisions_path, params: { capid: @person.capid }
+    assert_response :forbidden
+    @person.role_assignments.destroy_all
+    @contact.update!(do_not_contact: true)
+    post review_account_provisions_path, params: { capid: @person.capid }
+    assert_redirected_to accounts_path
+    @actor.person.role_assignments.destroy_all
+    post account_provisions_path, params: { capid: @person.capid }
+    assert_response :forbidden
+    assert_nil @person.reload.user
+  end
+
+  test "replacing a temporary password leaves required MFA enrollment in force" do
+    @person.role_assignments.create!(role: "admin", scope_type: "event", event: @event)
+    account = User.new(person: @person, email: @contact.contact, password: "temporary-test",
+      temporary_password_expires_at: 1.hour.from_now)
+    account.skip_confirmation!
+    account.save!
+    sign_out @actor
+    post user_session_path, params: { user: { email: @contact.contact, password: "temporary-test" } }
+    assert_redirected_to initial_password_path
+    patch initial_password_path, params: { password: "new-password", password_confirmation: "new-password" }
+    get events_path
+    assert_redirected_to new_two_factor_path
+  end
+
+  test "temporary credentials expire and regular email recovery clears the restriction" do
+    account = User.new(person: @person, email: @contact.contact, password: "temporary-test",
+      temporary_password_expires_at: 1.minute.from_now)
+    account.skip_confirmation!
+    account.save!
+    sign_out @actor
+    login = { user: { email: @person.capid, password: "temporary-test" } }
+    post user_session_path, params: login
+    assert_redirected_to initial_password_path
+    travel 2.minutes do
+      patch initial_password_path, params: { password: "new-password", password_confirmation: "new-password" }
+      assert_redirected_to new_user_session_path
+      post user_session_path, params: login
+      assert_response :unprocessable_content
+      assert account.reload.reset_password("email-password", "email-password")
+      assert account.active_for_authentication?
+    end
+  end
+
   test "even a global admin cannot select themselves through an event filter" do
     @actor.person.role_assignments.create!(role: "admin", scope_type: "global")
     post accounts_path, params: { event_id: @event.id, person_ids: [ @actor.person_id ], operation: "archive" }
