@@ -400,8 +400,10 @@ Reports appear under **Security → Code scanning**.
   all warnings still block deployment. Bundler Audit also checks gems.
 - Trivy checks dependencies, configuration and secrets in the checkout
   (trivy-filesystem) and OS and library packages in the final image
-  (trivy-container). All High and Critical findings block deployment,
-  including packages without a published fix.
+  (trivy-container). High and Critical secrets and misconfigurations block
+  deployment. High and Critical package vulnerabilities block only when
+  Trivy lists a fixed version. GitHub Security receives all findings,
+  including unfixed vulnerabilities and lower severities.
 
 Scans evaluate the full revision, including existing findings. Scan and
 upload errors fail the job. Published images are scanned by GHCR digest

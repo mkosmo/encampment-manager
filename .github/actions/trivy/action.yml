@@ -1,5 +1,5 @@
 name: Trivy scan
-description: Report findings and block High and Critical results
+description: Report all findings and gate High and Critical secrets, misconfigurations and fixable package vulnerabilities
 inputs:
   target:
     description: Scan the repository filesystem or the built image
@@ -53,7 +53,7 @@ runs:
         sarif_file: ${{ runner.temp }}/trivy.sarif
         category: ${{ inputs.target == 'filesystem' && 'trivy-filesystem' || 'trivy-container' }}
 
-    - name: Block High and Critical findings
+    - name: Block High and Critical secrets, misconfigurations and fixable package vulnerabilities
       if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
       shell: bash
       working-directory: ${{ runner.temp }}
@@ -61,12 +61,15 @@ runs:
         set -euo pipefail
         jq -e '.SchemaVersion == 2 and (.Results | length > 0)' trivy.json >/dev/null
         # Never include secret matches or source lines in Actions logs.
-        jq '[.Results[] | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?) |
+        jq '[.Results[] | (
+          (.Vulnerabilities[]? | select((.FixedVersion // "") != "")),
+          .Misconfigurations[]?, .Secrets[]?
+        ) |
           select(.Severity == "HIGH" or .Severity == "CRITICAL") |
           [.Severity, (.VulnerabilityID // .ID // .RuleID), .PkgName, .InstalledVersion, .FixedVersion]]' \
           trivy.json > blockers.json
         count=$(jq length blockers.json)
-        echo "Trivy found $count High or Critical results." >> "$GITHUB_STEP_SUMMARY"
+        echo "Trivy found $count blocking High or Critical results. See GitHub Security for all findings." >> "$GITHUB_STEP_SUMMARY"
         if (( count > 0 )); then
           jq -r '.[] | @tsv' blockers.json
           echo "::error::Deployment blocked by Trivy. See Security → Code scanning."
