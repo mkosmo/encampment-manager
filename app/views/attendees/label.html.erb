@@ -111,7 +111,12 @@
         warnOperator("Label too long. Review the assignment before printing.")
         return
       }
-      window.addEventListener("afterprint", () => window.close(), { once: true })
+      // Let the browser finish dismissing print preview before closing the tab.
+      const closeAfterPrint = () => setTimeout(() => window.close(), 0)
+      window.addEventListener("afterprint", closeAfterPrint, { once: true })
+      window.matchMedia("print").addEventListener("change", event => {
+        if (!event.matches) closeAfterPrint()
+      })
       window.print()
     }
 
