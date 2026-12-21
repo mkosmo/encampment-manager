@@ -8,6 +8,11 @@ on:
         required: true
         type: string
   workflow_dispatch:
+    inputs:
+      reboot_proxy:
+        description: "Upgrade and restart kamal-proxy before deploying (main only, brief outage)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -141,6 +146,7 @@ jobs:
           KAMAL_HOST: ${{ vars.KAMAL_HOST || vars.APP_HOST }}
           KAMAL_SSH_USER: ${{ vars.KAMAL_SSH_USER }}
           KAMAL_SSH_PORT: ${{ vars.KAMAL_SSH_PORT || '22' }}
+          REBOOT_PROXY: ${{ github.event_name == 'workflow_dispatch' && inputs.reboot_proxy }}
           KAMAL_SETUP: ${{ vars.KAMAL_SETUP || 'false' }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}

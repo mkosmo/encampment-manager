@@ -48,6 +48,15 @@ Host *
   ConnectTimeout 15
 EOF
 
+# Only an explicit manual deployment from main may interrupt proxy traffic.
+if [[ ${REBOOT_PROXY:-false} == true ]]; then
+  if [[ "$GITHUB_EVENT_NAME:$GITHUB_REF" != workflow_dispatch:refs/heads/main || "$command" != deploy ]]; then
+    echo "::error::Proxy reboot requires a manual deploy from main with KAMAL_SETUP=false"
+    exit 1
+  fi
+  bin/kamal proxy reboot --confirmed
+fi
+
 # Kamal runs pre-deploy after pulling the image and before routing traffic.
 install -m 700 script/check-release-digest .kamal/hooks/pre-deploy
 # Kamal keys its asset volumes by version. Give each commit its own manifest.

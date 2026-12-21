@@ -417,6 +417,11 @@ in `.github/actions/trivy/action.yml`.
 
 ## GitHub production deployments
 
+When Kamal reports an outdated proxy, wait for the main image to be signed.
+In Actions → Deploy → Run workflow, select main and check the proxy upgrade
+option. Leave KAMAL_SETUP false. This briefly interrupts traffic before
+deploying the verified release. Leave the option off for routine deployments.
+
 Every push to `main` automatically deploys its full commit SHA to production after
 all checks, publishing, container scanning and signing succeed. CI queues pushes to main
 through the entire deployment so they cannot overwrite each other's image
