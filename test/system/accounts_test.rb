@@ -16,13 +16,16 @@ class AccountsTest < ApplicationSystemTestCase
     find("summary", text: "Invite or provision by CAPID").click
     fill_in "CAPID", with: "00456"
     click_button "Provision account"
-    assert_text "Casey Example"
+    assert_current_path review_account_provisions_path
+    assert_selector "h2", text: "Casey Example"
     fill_in "Current password", with: "admin-passphrase"
     fill_in "Current verification code", with: actor.current_otp
     click_button "Create account"
-    assert_text "Account created"
+    assert_current_path account_provisions_path
+    assert_selector "h1", text: "Account created"
     assert_equal 20, find("#temporary-password").text.length
     click_link "Done"
+    assert_current_path accounts_path
     assert_text "Temporary password"
     assert_no_selector "#temporary-password"
     assert_no_link "Provision account"
