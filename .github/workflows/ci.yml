@@ -7,7 +7,7 @@ on:
     tags: [ 'v*.*.*' ]
   workflow_dispatch:
 
-# Keep each main push together through signing and deployment of :latest.
+# Keep each main push together through signing and deployment of its commit.
 concurrency:
   group: ci-${{ github.ref }}
   queue: max

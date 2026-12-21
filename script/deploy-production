@@ -4,8 +4,7 @@ set -euo pipefail
 # Deploy only on an ephemeral Actions runner, never from a developer checkout.
 [[ ${GITHUB_ACTIONS:-} == true ]]
 case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
-  push:refs/heads/main|workflow_dispatch:refs/heads/main) version=latest ;;
-  workflow_dispatch:refs/tags/v*) version="$GITHUB_SHA" ;;
+  push:refs/heads/main|workflow_dispatch:refs/heads/main|workflow_dispatch:refs/tags/v*) : ;;
   *) echo "::error::Unexpected deployment ref" >&2; exit 1 ;;
 esac
 for name in APP_HOST KAMAL_HOST KAMAL_SSH_USER KAMAL_SSH_PORT SSH_PRIVATE_KEY SSH_KNOWN_HOSTS \
@@ -51,7 +50,8 @@ EOF
 
 # Kamal runs pre-deploy after pulling the image and before routing traffic.
 install -m 700 script/check-release-digest .kamal/hooks/pre-deploy
-bin/kamal "$command" --skip-push --version "$version"
+# Kamal keys its asset volumes by version. Give each commit its own manifest.
+bin/kamal "$command" --skip-push --version "$GITHUB_SHA"
 curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 \
   "https://$APP_HOST/up" --output /dev/null
 echo "url=https://$APP_HOST" >> "$GITHUB_OUTPUT"

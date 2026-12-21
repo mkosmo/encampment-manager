@@ -390,7 +390,7 @@ SHA for manual deployments.
 
 ## GitHub production deployments
 
-Every push to `main` automatically deploys `:latest` to production after
+Every push to `main` automatically deploys its full commit SHA to production after
 all five checks, publishing and signing succeed. CI queues pushes to main
 through the entire deployment so they cannot overwrite each other's image
 mid-deploy. Production jobs also share a lock with manual deployments.
@@ -443,7 +443,8 @@ separate secure backup. Never put credentials in Git or issue comments.
 ### Release
 
 Merge or push to `main`. Watch **Actions → CI → Deploy to production** and
-the **production** deployment history. Kamal pulls `:latest` over SSH. Its
+the **production** deployment history. Kamal pulls the image tagged with the full
+commit SHA over SSH so each commit gets its own asset manifest. Its
 pre-deploy hook stops deployment if the server's image does not match
 the signed digest from that run. The job checks HTTPS `/up` after switching traffic.
 After the first successful setup, set `KAMAL_SETUP=false` for normal deploys.
@@ -453,7 +454,7 @@ The check does not automatically roll back a release.
 ### Redeploy a published release from GitHub Actions
 
 The **Deploy** workflow accepts both a CI call and a manual dispatch.
-Choose main to redeploy the signed latest image, or select a stable, alpha
+Choose main to redeploy the signed image for the current main commit, or select a stable, alpha
 or beta tag to deploy its published commit. For example, run one of
 
 ```sh

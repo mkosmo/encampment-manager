@@ -3,11 +3,9 @@ set -euo pipefail
 
 repository="ghcr.io/${GITHUB_REPOSITORY,,}"
 [[ $GITHUB_SHA =~ ^[a-f0-9]{40}$ ]]
-expected="$GITHUB_SHA"
-if [[ "$GITHUB_REF" == refs/heads/main ]]; then expected=latest; fi
-[[ $KAMAL_VERSION == "$expected" ]]
+[[ $KAMAL_VERSION == "$GITHUB_SHA" ]]
 digests=$(ssh -F "$KAMAL_SSH_CONFIG" -p "$KAMAL_SSH_PORT" "$KAMAL_SSH_USER@$KAMAL_HOST" \
-  "docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' '$repository:$expected'")
+  "docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' '$repository:$GITHUB_SHA'")
 if ! grep -Fxq "$repository@$IMAGE_DIGEST" <<< "$digests"; then
   echo "Deployment stopped: the image on the server does not match the digest signed by CI." >&2
   exit 1
