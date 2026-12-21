@@ -83,6 +83,7 @@ Rails.application.routes.draw do
       end
     end
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
+    resources :staff_shirt_sizes, only: %i[index update], param: :person_id
     resource :shirt_sizes, only: %i[show update] do
       patch :lock
     end

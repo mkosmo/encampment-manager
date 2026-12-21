@@ -5,11 +5,12 @@ module Accountability
     delegate :person, to: :attendee
     delegate :capid, to: :person
 
-    def initialize(attendee, student, roles, paths)
+    def initialize(attendee, student, roles, paths, staff_size: nil)
       @attendee = attendee
       @student = student
       @roles = roles
       @paths = paths
+      @staff_size = staff_size
     end
 
     def name
@@ -44,7 +45,9 @@ module Accountability
     end
 
     def shirt_size
-      student&.effective_shirt_size
+      return student.effective_shirt_size if student?
+
+      @staff_size if roles.any?
     end
 
     def assignment

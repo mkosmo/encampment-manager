@@ -26,7 +26,9 @@ module Accountability
       paths = @event.event_organizations.paths
       positions = @event.staff_assignments.order(:created_at, :id).index_by(&:id)
       by_person = positions.values.group_by(&:person_id)
-      students = @event.students.where(person_id: attendees.map(&:person_id))
+      person_ids = attendees.map(&:person_id)
+      staff_sizes = @event.staff_shirt_sizes.where(person_id: person_ids).pluck(:person_id, :size).to_h
+      students = @event.students.where(person_id: person_ids)
         .select(:id, :event_id, :person_id, :first_name, :last_name, :grade, :unit, :shirt_size, :shirt_size_override,
           :slotted, :event_organization_id).index_by(&:person_id)
 
@@ -42,7 +44,7 @@ module Accountability
           manager = positions[manager.manager_id] while manager && !manager.department
           roles << [ position.title.presence || "Staff", manager&.department ]
         end
-        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq) ]
+        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq, staff_size: staff_sizes[id]) ]
       end
     end
 

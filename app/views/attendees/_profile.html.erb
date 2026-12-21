@@ -4,7 +4,7 @@
   <p><%= [ @profile.capid ? "CAPID #{@profile.capid}" : "No CAPID", @profile.home_unit, ("Cadet" if @profile.cadet?) ].compact.join(" · ") %></p>
   <p class="font-bold"><%= @profile.assignment %></p>
   <% if @profile.organization.present? %><p><%= @profile.organization %></p><% end %>
-  <% if @profile.student? %><p>T-shirt <%= @profile.shirt_size || "Unknown" %></p><% end %>
+  <% if @profile.student? || @profile.roles.any? %><p>T-shirt <%= @profile.shirt_size || "Unknown" %></p><% end %>
   <% if @attendee.arrival_window %><p>Expected · <%= @attendee.arrival_window.name %></p><% end %>
   <% if @attendee.expected_late? %><p class="font-bold text-scarlet">Expected late <%= @attendee.late_note %></p><% end %>
   <% if (warning = @attendee.arrival_warning(@window)) %>

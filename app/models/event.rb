@@ -22,6 +22,7 @@ class Event < ApplicationRecord
   has_many :attendance_checks, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :event_organizations, dependent: :restrict_with_error
+  has_many :staff_shirt_sizes, dependent: :destroy
   has_many :staff_assignments, dependent: :restrict_with_error
   belongs_to :organization, class_name: "CAPWATCH::Organization", foreign_key: :orgid, primary_key: :orgid
   has_many :role_assignments, dependent: :restrict_with_error

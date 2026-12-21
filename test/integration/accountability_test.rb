@@ -20,6 +20,43 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @person = @event.attendees.find_by!(person: @student.person)
   end
 
+  test "staff sizes follow the person across positions and refresh on the checklist" do
+    get event_staff_shirt_sizes_path(@event)
+    assert_response :success
+    assert_select "select[name=size]", count: 2
+    path = event_staff_shirt_size_path(@event, @lead)
+    attendee = @event.attendees.find_by!(person: @lead)
+    patch path, params: { size: "2XL" }, headers: { "Turbo-Frame" => "shirt_person_#{@lead.id}" }
+    assert_response :success
+    assert_select "turbo-frame option[selected]", text: "2XL"
+    assert_equal 1, @event.staff_shirt_sizes.sole.versions.count
+    get label_event_attendee_path(@event, attendee, kind: "checklist")
+    assert_select ".shirt b", "2XL"
+    patch path, params: { size: "M" }
+    assert_redirected_to event_staff_shirt_sizes_path(@event)
+    get event_attendee_path(@event, attendee)
+    assert_select "p", "T-shirt M"
+    patch path, params: { size: "" }
+    get label_event_attendee_path(@event, attendee, kind: "checklist")
+    assert_select ".shirt b", "____"
+    assert_empty @event.staff_shirt_sizes
+  end
+
+  test "staff sizes require staff management, a current staff member and a standard size" do
+    patch event_staff_shirt_size_path(@event, @student.person), params: { size: "L" }
+    assert_response :not_found
+    patch event_staff_shirt_size_path(@event, @lead), params: { size: "XXL" }
+    assert_response :unprocessable_content
+    patch event_staff_shirt_size_path(@event, @operator), params: { size: "XS" }
+    assert_equal "XS", @event.staff_shirt_sizes.sole.size
+    @event.update!(activity_director: @lead)
+    @event.staff_assignments.create!(person: @operator)
+    get event_staff_shirt_sizes_path(@event)
+    assert_response :forbidden
+    patch event_staff_shirt_size_path(@event, @lead), params: { size: "S" }
+    assert_response :forbidden
+  end
+
   test "staff filters distinguish cadre and seniors and include guests only in all staff" do
     @event.arrival_windows.create!(name: "Friday")
     senior = Person.create!(local_name: "Taylor Smith", local_rank: "Maj", capid: "23456")

@@ -6,15 +6,15 @@ export default class extends Controller {
   connect() {
     this.filtersTarget.hidden = false
     this.rows = this.rowTargets.map(row => ({
-      row, text: row.innerText.toLowerCase(), checkbox: row.querySelector("input[type=checkbox]")
+      row, text: (row.dataset.search || row.innerText).toLowerCase(), checkbox: row.querySelector("input[type=checkbox]")
     }))
     this.filter()
   }
 
   filter() {
     const terms = this.queryTarget.value.toLowerCase().trim().split(/\s+/)
-    const status = this.statusTarget.value
-    const unit = this.unitTarget.value
+    const status = this.hasStatusTarget && this.statusTarget.value
+    const unit = this.hasUnitTarget && this.unitTarget.value
     for (const { row, text, checkbox } of this.rows) {
       row.hidden = !terms.every(term => text.includes(term)) ||
         (status && row.dataset.status !== status) || (unit && row.dataset.unit !== unit)
