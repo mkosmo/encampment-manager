@@ -1,0 +1,20 @@
+set -euo pipefail
+
+# SARIF stores severity on the rule. Only rules with actual results count.
+count=$(jq -es '
+  [ .[].runs[] ] as $runs |
+  if ($runs | length) == 0 then error("Missing CodeQL analysis") else
+    [ $runs[] |
+      if .tool.driver.name != "CodeQL" then error("Unexpected scanner") else . end |
+      (reduce ((.tool.driver, .tool.extensions[]?) | .rules[]?) as $rule
+        ({}; .[$rule.id] = ($rule.properties["security-severity"] // "0" | tonumber))) as $scores |
+      .results[] |
+      select(($scores[.ruleId] // error("Missing CodeQL rule metadata")) >= 7)
+    ] | length
+  end
+' "$@")
+echo "CodeQL found $count High or Critical results." >> "$GITHUB_STEP_SUMMARY"
+if (( count > 0 )); then
+  echo "::error::Deployment blocked by CodeQL. See Security → Code scanning."
+  exit 1
+fi

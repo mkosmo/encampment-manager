@@ -16,27 +16,14 @@ permissions:
   contents: read
 
 jobs:
-  scan_ruby:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  source-security:
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: ./.github/workflows/source-security.yml
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          bundler-cache: true
-
-      - name: Scan for common Rails security vulnerabilities using static analysis
-        run: bin/brakeman --no-pager
-      
-      - name: Scan for known security vulnerabilities in gems used
-        run: bin/bundler-audit
-      
   scan_js:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -185,7 +172,7 @@ jobs:
     uses: ./.github/workflows/docker-publish.yml
 
   docker-publish:
-    needs: [scan_ruby, scan_js, lint, test, system-test]
+    needs: [source-security, scan_js, lint, test, system-test]
     if: github.event_name == 'push'
     permissions:
       contents: read
@@ -202,6 +189,7 @@ jobs:
       contents: read
       packages: read
       security-events: write
+      actions: read
     uses: ./.github/workflows/deploy.yml
     # Work around empty environment secrets on workflow_call (actions/runner#4453).
     secrets: inherit

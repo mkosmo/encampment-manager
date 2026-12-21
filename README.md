@@ -388,17 +388,24 @@ Main updates `main` and `latest`. A stable release such as `v1.2.3` updates
 `1.2.3` and `1.2`. Both publish a short `sha-...` tag and the full Git commit
 SHA for manual deployments.
 
-### Container vulnerability checks
+### Security checks
 
-Trivy scans OS and library packages in the final image. For published images
-it reads the exact GHCR digest. For unpublished builds it reads the local
-Docker image ID. Each scan uploads all severities to **Security → Code scanning**
-under `trivy-container`. No additional repository secret is needed.
+CI and manual Deploy run the same source checks. This repo uses CodeQL
+advanced setup. Disable GitHub CodeQL default setup if enabled.
+Reports appear under **Security → Code scanning**.
 
-A High or Critical finding with a nonempty fixed version fails the job.
-The gate prints the package, installed version and fixed version in the
-Actions log. Lower severities and findings without a fix remain visible
-in the report. Scan and SARIF upload errors also fail the job.
+- CodeQL scans Ruby, JavaScript/TypeScript and GitHub Actions. Results with
+  a security severity score of 7.0 or higher block deployment.
+- Brakeman reports Rails warnings as SARIF. It measures confidence, so
+  all warnings still block deployment. Bundler Audit also checks gems.
+- Trivy checks dependencies, configuration and secrets in the checkout
+  (trivy-filesystem) and OS and library packages in the final image
+  (trivy-container). All High and Critical findings block deployment,
+  including packages without a published fix.
+
+Scans evaluate the full revision, including existing findings. Scan and
+upload errors fail the job. Published images are scanned by GHCR digest
+and unpublished builds by local Docker image ID.
 
 A failed scan can leave an unsigned image in GHCR, including under `latest`.
 Automatic deployment depends on a successful signed build. Manual Deploy

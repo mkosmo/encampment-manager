@@ -14,6 +14,15 @@ permissions:
   packages: read
 
 jobs:
+  manual-security:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+      security-events: write
+    uses: ./.github/workflows/source-security.yml
+
   release:
     name: Resolve signed release
     runs-on: ubuntu-latest
@@ -95,7 +104,11 @@ jobs:
 
   production:
     name: Deploy to production
-    needs: release
+    needs: [release, manual-security]
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      ((github.event_name == 'push' && needs.manual-security.result == 'skipped') ||
+       (github.event_name == 'workflow_dispatch' && needs.manual-security.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:

@@ -1,6 +1,9 @@
-name: Trivy image scan
-description: Report all image vulnerabilities and block fixable high and critical findings
+name: Trivy scan
+description: Report findings and block High and Critical results
 inputs:
+  target:
+    description: Scan the repository filesystem or the built image
+    default: image
   digest:
     description: Published GHCR digest, or empty for a local build
     required: false
@@ -10,21 +13,27 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Scan image and generate SARIF
+    - name: Scan target and generate SARIF
       id: scan
       shell: bash
       working-directory: ${{ runner.temp }}
       env:
+        TARGET: ${{ inputs.target }}
         DIGEST: ${{ inputs.digest }}
         IMAGE_ID: ${{ inputs.image-id }}
       run: |
         set -euo pipefail
-        if [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-          source=remote
-          image="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST"
+        if [[ "$TARGET" == filesystem ]]; then
+          scan=(fs --scanners vuln,misconfig,secret)
+          subject="$GITHUB_WORKSPACE"
+        elif [[ "$TARGET" != image ]]; then
+          exit 1
+        elif [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+          scan=(image --image-src remote --scanners vuln)
+          subject="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST"
         elif [[ -z "$DIGEST" && "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-          source=docker
-          image="$IMAGE_ID"
+          scan=(image --image-src docker --scanners vuln)
+          subject="$IMAGE_ID"
         else
           echo "::error::Missing or invalid image digest or local image ID"
           exit 1
@@ -34,31 +43,32 @@ runs:
         curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
         echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
         tar -xzf trivy.tar.gz trivy
-        ./trivy image --image-src "$source" --scanners vuln --no-progress --timeout 10m \
-          --format json --output trivy.json "$image"
+        ./trivy "${scan[@]}" --no-progress --timeout 10m \
+          --format json --output trivy.json "$subject"
         ./trivy convert --format sarif --output trivy.sarif trivy.json
 
-    - name: Upload all vulnerabilities to GitHub Security
+    - name: Upload all findings to GitHub Security
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ runner.temp }}/trivy.sarif
-        category: trivy-container
+        category: ${{ inputs.target == 'filesystem' && 'trivy-filesystem' || 'trivy-container' }}
 
-    - name: Block fixable High and Critical vulnerabilities
+    - name: Block High and Critical findings
       if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
       shell: bash
       working-directory: ${{ runner.temp }}
       run: |
         set -euo pipefail
-        # Evaluate the same scan used for SARIF, without discarding unfixed alerts.
         jq -e '.SchemaVersion == 2 and (.Results | length > 0)' trivy.json >/dev/null
-        jq '[.Results[].Vulnerabilities[]? |
-          select((.Severity == "HIGH" or .Severity == "CRITICAL") and ((.FixedVersion // "") != ""))]' \
+        # Never include secret matches or source lines in Actions logs.
+        jq '[.Results[] | (.Vulnerabilities[]?, .Misconfigurations[]?, .Secrets[]?) |
+          select(.Severity == "HIGH" or .Severity == "CRITICAL") |
+          [.Severity, (.VulnerabilityID // .ID // .RuleID), .PkgName, .InstalledVersion, .FixedVersion]]' \
           trivy.json > blockers.json
         count=$(jq length blockers.json)
-        echo "Trivy found $count fixable High or Critical package vulnerabilities." >> "$GITHUB_STEP_SUMMARY"
+        echo "Trivy found $count High or Critical results." >> "$GITHUB_STEP_SUMMARY"
         if (( count > 0 )); then
-          jq -r '.[] | [.Severity, .VulnerabilityID, .PkgName, .InstalledVersion, .FixedVersion] | @tsv' blockers.json
-          echo "::error::Deployment blocked by $count fixable High or Critical findings. See Security → Code scanning."
+          jq -r '.[] | @tsv' blockers.json
+          echo "::error::Deployment blocked by Trivy. See Security → Code scanning."
           exit 1
         fi
