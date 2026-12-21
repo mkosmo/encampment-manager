@@ -1,10 +1,9 @@
 <% content_for :title, "Student roster" %>
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
-<nav class="flex flex-wrap justify-between gap-3 text-sm font-bold">
-  <%= link_to "← #{@event.name}", @event %>
+<%= event_breadcrumbs do %>
   <%= link_to "Event organizations", new_event_organization_path(@event) if @manage %>
-</nav>
-<h1 class="page-heading mt-5">Student roster</h1>
+<% end %>
+<h1 class="page-heading">Student roster</h1>
 <% if @event.shirt_sizes_locked? || policy(@event).lock_shirt_sizes? %>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
     <% if @event.shirt_sizes_locked? %>

@@ -1,7 +1,7 @@
 <% content_for :title, "Housing" %>
 <article class="mx-auto max-w-4xl">
-  <%= link_to "← #{@event.name}", @event, class: "text-sm font-bold" %>
-  <header class="my-5 flex flex-wrap items-center justify-between gap-3">
+  <%= event_breadcrumbs %>
+  <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <h1 class="page-heading">Housing</h1>
     <p class="font-bold"><%= @beds.size - @vacancies.size %> occupied · <%= @vacancies.size %> open · <%= @people.size %> unassigned</p>
   </header>

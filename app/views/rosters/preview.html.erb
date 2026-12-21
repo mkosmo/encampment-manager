@@ -1,5 +1,8 @@
 <% content_for :title, "Preview student import" %>
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<div class="mx-auto max-w-3xl">
+  <%= event_breadcrumbs ["Student roster", event_roster_path(@event)] %>
+</div>
 <article class="panel mx-auto max-w-3xl">
   <h1 class="page-heading">Preview student import</h1>
   <% book = @refresh.workbook %>

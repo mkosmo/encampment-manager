@@ -1,5 +1,6 @@
 <% content_for :title, "Change password" %>
 <div class="mx-auto max-w-2xl">
+  <%= breadcrumbs ["User security", user_security_path] %>
   <h1 class="page-heading">Change password</h1>
   <%= form_with url: user_security_path, method: :patch, class: "panel grid gap-3" do |form| %>
     <% if current_user.errors.any? %>

@@ -1,5 +1,6 @@
 <% content_for :title, "Provision account" %>
 <section class="mx-auto max-w-xl">
+  <%= breadcrumbs ["Accounts", accounts_path] %>
   <h1 class="page-heading">Provision account</h1>
   <%= form_with url: account_provisions_path, class: "panel grid gap-3", data: { turbo: false } do |form| %>
     <%= form.hidden_field :capid, value: @person.capid %>

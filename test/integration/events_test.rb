@@ -16,6 +16,23 @@ class EventsTest < ActionDispatch::IntegrationTest
       registration_zone_url: "https://example.org/register?id=42" }
   end
 
+  test "event breadcrumbs link parents and identify the current page" do
+    event = Event.create!(@details)
+    @person.role_assignments.create!(role: "admin", scope_type: "event", event: event)
+    get event_path(event)
+    assert_select "nav[aria-label=Breadcrumb]" do
+      assert_select "a", count: 1
+      assert_select "a[href=?]", events_path, text: "Events"
+      assert_select "[aria-current=page]", text: event.name
+    end
+
+    get edit_event_path(event)
+    assert_select "nav[aria-label=Breadcrumb]" do
+      assert_select "a[href=?]", event_path(event), text: event.name
+      assert_select "[aria-current=page]", text: "Edit event"
+    end
+  end
+
   test "event URLs follow renames, custom slugs and old links without changing identity" do
     event = Event.create!(@details)
     @person.role_assignments.create!(role: "admin", scope_type: "event", event: event)

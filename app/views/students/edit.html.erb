@@ -1,8 +1,8 @@
 <% content_for :title, "Edit student" %>
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
 <article class="mx-auto max-w-2xl">
-  <%= link_to "← Student roster", event_roster_path(@event), class: "text-sm font-bold" %>
-  <h1 class="page-heading mt-4"><%= @student.display_name %></h1>
+  <%= event_breadcrumbs ["Student roster", event_roster_path(@event)] %>
+  <h1 class="page-heading"><%= @student.display_name %></h1>
   <%= form_with model: [ @event, @student ], class: "panel grid gap-4" do |form| %>
     <% if @student.errors.any? %>
       <p role="alert" class="text-scarlet"><%= @student.errors.full_messages.to_sentence %></p>

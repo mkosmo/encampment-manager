@@ -3,15 +3,10 @@
 <section data-controller="accountability" data-action="visibilitychange@document->accountability#refresh" data-accountability-url-value="<%= live_event_accountability_path(@event, checks: (1 if @checking), check_id: (params[:check_id] if @checking)) %>">
   <%= turbo_stream_from @event, :accountability %>
   <div hidden id="accountability-signal"></div>
-  <div class="flex flex-wrap justify-between gap-3 text-sm font-bold">
-    <% if @checking %>
-      <%= link_to "← Accountability", event_accountability_path(@event) %>
-    <% else %>
-      <%= link_to "← #{@event.name}", @event %>
-    <% end %>
+  <%= event_breadcrumbs((["Accountability", event_accountability_path(@event)] if @checking)) do %>
     <span data-accountability-target="connection" role="status">Last loaded <%= Time.current.strftime("%H:%M UTC") %></span>
-  </div>
-  <h1 class="page-heading mt-4"><%= heading %></h1>
+  <% end %>
+  <h1 class="page-heading"><%= heading %></h1>
   <% if @event.roster_frozen_at && !@checking %>
     <div class="panel mb-5 grid gap-4">
       <%= render "accountabilities/scanner" if permitted?("details") %>

@@ -1,7 +1,7 @@
 <% content_for :title, "Staff T-shirt sizes" %>
 <article class="mx-auto max-w-2xl">
-  <%= link_to "← #{@event.name}", @event, class: "text-sm font-bold" %>
-  <h1 class="page-heading mt-4">Staff T-shirt sizes</h1>
+  <%= event_breadcrumbs ["Event staff", event_path(@event, anchor: "staff")] %>
+  <h1 class="page-heading">Staff T-shirt sizes</h1>
   <section class="panel" data-controller="roster">
     <div hidden data-roster-target="filters">
       <%= label_tag :search, "Search by name or CAPID" %>

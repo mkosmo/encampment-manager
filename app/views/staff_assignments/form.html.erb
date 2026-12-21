@@ -1,8 +1,8 @@
 <% heading = @position.persisted? ? "Edit staff position" : "Add staff position" %>
 <% content_for :title, heading %>
 <article class="mx-auto max-w-2xl">
-  <%= link_to "← #{@event.name}", event_path(@event, anchor: "staff"), class: "text-sm font-bold" %>
-  <h1 class="page-heading mt-6"><%= heading %></h1>
+  <%= event_breadcrumbs ["Event staff", event_path(@event, anchor: "staff")] %>
+  <h1 class="page-heading"><%= heading %></h1>
   <%= form_with model: [ @event, @position ], class: "panel grid gap-5" do |form| %>
     <% if @position.errors.any? %>
       <ul role="alert" class="border-l-4 border-scarlet bg-rose-50 p-3 text-scarlet">

@@ -2,7 +2,7 @@
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
 <div class="mx-auto max-w-4xl">
   <% if @event %>
-    <%= link_to "← #{@event.name}", new_event_staff_assignment_path(@event, manager_id: @context[:manager_id]), class: "text-sm font-bold" %>
+    <%= event_breadcrumbs ["Add staff position", new_event_staff_assignment_path(@event, manager_id: @context[:manager_id])] %>
   <% end %>
   <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <h1 class="page-heading mb-0">People</h1>

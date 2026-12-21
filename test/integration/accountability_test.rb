@@ -20,6 +20,16 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @person = @event.attendees.find_by!(person: @student.person)
   end
 
+  test "attendee breadcrumb includes the event and accountability dashboard" do
+    get event_attendee_path(@event, @person)
+    assert_select "nav[aria-label=Breadcrumb] ol" do
+      assert_select "li:nth-child(1) a[href=?]", events_path
+      assert_select "li:nth-child(2) a[href=?]", event_path(@event)
+      assert_select "li:nth-child(3) a[href=?]", event_accountability_path(@event)
+      assert_select "li[aria-current=page]", text: "Attendee"
+    end
+  end
+
   test "attendee links use live CAPIDs or guest UUIDs and still accept UUID bookmarks" do
     staff = @event.attendees.find_by!(person: @lead)
     guest = @event.attendees.find_by!(person: @operator)

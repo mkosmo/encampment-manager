@@ -3,8 +3,13 @@
 <% content_for :title, heading %>
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
 <article class="mx-auto max-w-2xl">
-  <%= link_to "← People", people_path(@context), class: "text-sm font-bold" %>
-  <h1 class="page-heading mt-4"><%= heading %></h1>
+  <% if @event %>
+    <%= event_breadcrumbs ["Add staff position", new_event_staff_assignment_path(@event, manager_id: @context[:manager_id])],
+          ["People", people_path(@context)] %>
+  <% else %>
+    <%= breadcrumbs ["People", people_path] %>
+  <% end %>
+  <h1 class="page-heading"><%= heading %></h1>
   <%= form_with model: @person, url: creating ? people_path(@context) : person_path(@person, @context),
     method: creating ? :post : :patch, class: "panel grid gap-5" do |form| %>
     <p>Use this form for members outside your CAPWATCH export and guests. Saving a person does not create a login or grant access.</p>

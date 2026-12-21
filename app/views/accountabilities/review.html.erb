@@ -1,7 +1,7 @@
 <% heading = @current_window ? "Close arrival window" : "Close in-processing" %>
 <% content_for :title, heading %>
-<%= link_to "← Accountability", event_accountability_path(@event), class: "font-bold" %>
-<h1 class="page-heading my-4"><%= heading %></h1>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<h1 class="page-heading"><%= heading %></h1>
 <% if @current_window %>
   <h2><%= @current_window.name %></h2>
   <p class="mb-4">Only people expected in this window are listed. Open the next window from Arrival windows.</p>

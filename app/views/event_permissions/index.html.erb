@@ -1,7 +1,9 @@
 <% content_for :title, "Event permissions" %>
 <section class="mx-auto grid max-w-5xl grid-cols-1 gap-5">
-  <%= link_to "← #{@event.name}", @event, class: "text-sm font-bold" %>
-  <h1 class="page-heading mb-0">Event permissions</h1>
+  <header>
+    <%= event_breadcrumbs %>
+    <h1 class="page-heading mb-0">Event permissions</h1>
+  </header>
   <nav class="flex flex-wrap gap-x-6 border-b border-mist" aria-label="Event permissions">
     <% { "assignments" => "Assignments", "person" => "By person", "groups" => "Groups", "sets" => "Permission sets", "effective" => "Effective access" }.each do |key, label| %>
       <%= link_to label, event_permissions_path(@event, tab: key), class: "nav-link", aria: { current: ("page" if @tab == key) } %>

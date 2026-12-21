@@ -1,7 +1,7 @@
 <% content_for :title, "Student T-shirt sizes" %>
 <article class="mx-auto max-w-2xl">
-  <%= link_to "← #{@event.name}", @event, class: "text-sm font-bold" %>
-  <h1 class="page-heading mt-4">Student T-shirt sizes</h1>
+  <%= event_breadcrumbs (["Student roster", event_roster_path(@event)] if policy(@event).view_roster?) %>
+  <h1 class="page-heading">Student T-shirt sizes</h1>
   <section class="panel grid gap-4">
     <p><%= pluralize(@students.size, "student") %> · <%= @unknown %> unknown sizes</p>
     <% if @students.empty? %>

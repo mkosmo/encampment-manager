@@ -1,5 +1,6 @@
 <% content_for :title, "Set up two-factor authentication" %>
 <div class="mx-auto max-w-2xl">
+  <%= breadcrumbs ["User security", user_security_path] unless two_factor_setup_pending? %>
   <h1 class="page-heading">Set up two-factor authentication</h1>
   <div class="panel space-y-4">
     <% if two_factor_setup_pending? %>

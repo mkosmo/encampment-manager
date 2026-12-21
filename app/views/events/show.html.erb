@@ -1,10 +1,12 @@
 <% content_for :title, @event.name %>
 <article class="mx-auto max-w-4xl">
   <% permissions = policy(@event) %>
-  <nav class="mb-4 flex items-center justify-between gap-3 text-sm font-bold" aria-label="Event actions">
-    <%= link_to "← All events", events_path, class: "py-3" %>
-    <%= render "management_menu", event: @event, permissions: permissions %>
-  </nav>
+  <%= event_breadcrumbs(event: nil) do %>
+    <% menu = render "management_menu", event: @event, permissions: permissions %>
+    <% if menu.present? %>
+      <nav aria-label="Event actions"><%= menu %></nav>
+    <% end %>
+  <% end %>
   <header class="panel border-t-4 border-t-cap">
     <h1 class="page-heading mb-4 text-balance break-words max-sm:text-2xl"><%= @event.name %></h1>
     <dl class="grid gap-3 sm:grid-cols-2 sm:gap-5">

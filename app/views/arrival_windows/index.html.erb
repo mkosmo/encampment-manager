@@ -1,7 +1,6 @@
 <% content_for :title, "Arrival windows" %>
-<%= link_to "← Accountability", event_accountability_path(@event), class: "font-bold" %>
-<h1 class="page-heading my-4">Arrival windows</h1>
-<p class="mb-4 font-bold"><%= @event.name %></p>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<h1 class="page-heading">Arrival windows</h1>
 <section class="panel mb-5">
   <h2>In-processing schedule</h2>
   <p class="my-2 text-sm">Include the planned time in each name. Only one window can be open at a time.</p>

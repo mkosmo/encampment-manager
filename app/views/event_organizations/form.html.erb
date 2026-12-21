@@ -1,9 +1,8 @@
 <% content_for :title, "Event organizations" %>
-<nav class="flex flex-wrap justify-between gap-3 text-sm font-bold">
-  <%= link_to "← #{@event.name}", @event %>
+<%= event_breadcrumbs do %>
   <%= link_to "Student roster", event_roster_path(@event) %>
-</nav>
-<h1 class="page-heading mt-5">Event organizations</h1>
+<% end %>
+<h1 class="page-heading">Event organizations</h1>
 <div class="grid gap-6 lg:grid-cols-5">
   <section class="panel h-fit lg:col-span-2">
     <h2><%= @organization.persisted? ? "Edit organization" : "Add organization" %></h2>

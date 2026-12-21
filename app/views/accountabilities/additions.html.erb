@@ -1,5 +1,6 @@
-<%= link_to "← Accountability", event_accountability_path(@event), class: "font-bold" %>
-<h1 class="page-heading mt-4">Add late attendee</h1>
+<% content_for :title, "Add late attendee" %>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<h1 class="page-heading">Add late attendee</h1>
 <section class="panel">
   <p>Only staff and eligible students missing from the snapshot appear here. Existing attendees will stay on the roster.</p>
   <% if @candidates.empty? %><p class="mt-4">No new attendees available.</p><% end %>
