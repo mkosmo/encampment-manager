@@ -60,7 +60,7 @@ class HousingController < ApplicationController
 
   private
     def load_event
-      @event = Event.find(params[:event_id])
+      @event = Event.friendly.find(params[:event_id])
       response.headers["Cache-Control"] = "no-store"
     end
 

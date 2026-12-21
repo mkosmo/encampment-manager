@@ -35,7 +35,7 @@ class LogisticsController < ApplicationController
   private
     def load_event
       response.headers["Cache-Control"] = "no-store"
-      @event = authorize Event.find(params[:event_id]), :logistics?
+      @event = authorize Event.friendly.find(params[:event_id]), :logistics?
     end
 
     def equipment_people(operations = policy(@event).operations, key = "equipment")

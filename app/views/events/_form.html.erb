@@ -1,7 +1,7 @@
 <% content_for :head do %>
   <%= stylesheet_link_tag "trix" %>
 <% end %>
-<%= form_with model: event, class: "panel grid gap-5" do |form| %>
+<%= form_with model: event, url: (event_path(event.slug_in_database) if event.persisted?), class: "panel grid gap-5" do |form| %>
   <% if event.errors.any? %>
     <ul role="alert" class="border-l-4 border-scarlet bg-rose-50 p-3 text-scarlet">
       <% event.errors.full_messages.each do |message| %>
@@ -12,6 +12,15 @@
   <div class="grid gap-2">
     <%= form.label :name, "Event name" %>
     <%= form.text_field :name, required: true %>
+  </div>
+  <div class="grid min-w-0 gap-2">
+    <%= form.label :custom_slug, "Custom URL (optional)" %>
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+      <span class="whitespace-nowrap text-sm">/events/</span>
+      <%= form.text_field :custom_slug, maxlength: 100, placeholder: event.slug_in_database || "txwg-winter-2026",
+            class: "min-w-0", autocomplete: "off", aria: { describedby: "event-url-help" } %>
+    </div>
+    <p id="event-url-help" class="text-sm">Leave blank to follow the event name. A custom URL stays fixed when you rename the event. Old links keep working.</p>
   </div>
   <div class="grid gap-2">
     <%= form.label :activity_director_identifier, "Activity director" %>

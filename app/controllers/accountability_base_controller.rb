@@ -23,7 +23,7 @@ class AccountabilityBaseController < ApplicationController
 
     def load_event
       response.headers["Cache-Control"] = "no-store"
-      @event = authorize Event.find(params[:event_id]), :accountability?
+      @event = authorize Event.friendly.find(params[:event_id]), :accountability?
     end
 
     def change(permission = :accountability?)

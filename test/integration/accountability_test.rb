@@ -20,6 +20,33 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @person = @event.attendees.find_by!(person: @student.person)
   end
 
+  test "attendee links use live CAPIDs or guest UUIDs and still accept UUID bookmarks" do
+    staff = @event.attendees.find_by!(person: @lead)
+    guest = @event.attendees.find_by!(person: @operator)
+    assert_equal "/events/test-camp/attendees/01234", event_attendee_path(@event, staff)
+    assert_equal guest.id, guest.to_param
+    [ staff, staff.id, guest ].each do |identifier|
+      get event_attendee_path(@event, identifier)
+      assert_response :success
+    end
+
+    @lead.update!(capid: "09876")
+    assert_equal "09876", staff.reload.to_param
+    get event_attendee_path(@event, "01234")
+    assert_response :not_found
+    get event_attendee_path(@event, staff)
+    assert_response :success
+  end
+
+  test "an attendee CAPID from another event cannot be used here" do
+    other = Event.create!(name: "Other Camp", activity_director: @operator, organization: @event.organization)
+    get event_attendee_path(other, @person)
+    assert_response :not_found
+    patch late_event_attendee_path(other, @person), params: { expected_late: "1", revision: @person.lock_version }
+    assert_response :not_found
+    refute @person.reload.expected_late?
+  end
+
   test "staff sizes follow the person across positions and refresh on the checklist" do
     get event_staff_shirt_sizes_path(@event)
     assert_response :success
@@ -391,6 +418,7 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
   test "current student information drives verification, reports, scans and printing without overwriting history" do
     post start_event_accountability_path(@event)
     get event_attendee_path(@event, @person)
+    assert_select "form#sign-in[action=?]", move_event_attendee_path(@event, @person.id)
     revision = css_select("input[name=profile_revision]").first["value"]
     unit = @event.event_organizations.create!(name: "Bravo", student_assignable: true)
     @student.update!(event_organization: unit, shirt_size_override: "XL", first_name: "Jordan", unit: "New unit")
@@ -800,7 +828,8 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
       if action == "sign_in"
         fields[:profile_revision] ||= Accountability::Roster.new(@event.reload).profile(@person.reload).revision
       end
-      post move_event_attendee_path(@event, @person), params: {
+      # Forms retain the immutable attendee ID even if the CAPID is corrected at the desk.
+      post move_event_attendee_path(@event, @person.id), params: {
         revision: @person.reload.lock_version, location: "Main desk", movement: action
       }.merge(fields)
     end

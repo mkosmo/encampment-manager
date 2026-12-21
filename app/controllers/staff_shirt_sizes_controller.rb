@@ -32,7 +32,7 @@ class StaffShirtSizesController < ApplicationController
 
   private
     def load_event
-      @event = policy_scope(Event).find(params[:event_id])
+      @event = policy_scope(Event).friendly.find(params[:event_id])
       response.headers["Cache-Control"] = "no-store"
     end
 

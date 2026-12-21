@@ -45,7 +45,7 @@ class MemberNotesController < ApplicationController
   private
     def load_event
       response.headers["Cache-Control"] = "no-store"
-      @event = Event.find(params.expect(:event_id))
+      @event = Event.friendly.find(params.expect(:event_id))
     end
 
     def load_member

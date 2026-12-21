@@ -22,6 +22,19 @@ class Attendee < ApplicationRecord
   validates :name, :assignment, presence: true
   validates :status, inclusion: { in: STATUSES.keys }, if: :will_save_change_to_status?
 
+  def to_param
+    persisted? ? person.capid.presence || super : nil
+  end
+
+  # Match the live CAPID used by the scanner, not the original roster snapshot.
+  def self.find_by_url!(identifier)
+    if identifier.match?(/\A[0-9]+\z/)
+      joins(:person).find_by!(people: { capid: identifier })
+    else
+      find(identifier)
+    end
+  end
+
   # Legacy shuttle arrivals still need to be counted and signed in.
   def report_status
     status == "transit" ? "arrived" : status

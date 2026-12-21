@@ -34,7 +34,7 @@ class ShirtSizesController < ApplicationController
 
   private
     def load_event
-      @event = Event.find(params[:event_id])
+      @event = Event.friendly.find(params[:event_id])
       authorize @event, :lock_shirt_sizes? if action_name == "show"
       response.headers["Cache-Control"] = "no-store"
     end

@@ -52,7 +52,7 @@ class StaffAssignmentsController < ApplicationController
   private
     # Serialize edits so concurrent changes cannot introduce a reporting loop.
     def with_event
-      @event = Event.find(params[:event_id])
+      @event = Event.friendly.find(params[:event_id])
       action = lambda do
         authorize @event, :staff_editor?
         yield

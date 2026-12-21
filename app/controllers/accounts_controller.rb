@@ -21,7 +21,7 @@ class AccountsController < ApplicationController
   def create
     operation = params.expect(:operation)
     count = AccountBatch.new(current_user, operation, params.expect(person_ids: []), event: @event).call
-    redirect_to accounts_path(event_id: @event&.id), notice: "#{operation.capitalize} processed for #{count} people.", status: :see_other
+    redirect_to accounts_path(event_id: @event&.to_param), notice: "#{operation.capitalize} processed for #{count} people.", status: :see_other
   end
 
   def invite
@@ -39,7 +39,7 @@ class AccountsController < ApplicationController
       response.headers["Cache-Control"] = "no-store"
       authorize Person, :index?, policy_class: AccountPolicy
       @events = RoleAccess.new(current_user).events(:admin).order(:name)
-      @event = @events.find(params[:event_id]) if params[:event_id].present?
+      @event = @events.friendly.find(params[:event_id]) if params[:event_id].present?
     end
 
     def filtered(people)
@@ -66,10 +66,10 @@ class AccountsController < ApplicationController
     end
 
     def invalid_batch(error)
-      redirect_to accounts_path(event_id: @event&.id), alert: error.message, status: :see_other
+      redirect_to accounts_path(event_id: @event&.to_param), alert: error.message, status: :see_other
     end
 
     def conflict
-      redirect_to accounts_path(event_id: @event&.id), alert: "Check for existing accounts or conflicting invitations.", status: :see_other
+      redirect_to accounts_path(event_id: @event&.to_param), alert: "Check for existing accounts or conflicting invitations.", status: :see_other
     end
 end

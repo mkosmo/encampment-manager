@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_21_020000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_21_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1343,8 +1343,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_020000) do
     t.string "luggage_barcode_type", default: "datamatrix", null: false
     t.string "accountability_phase", default: "preparation", null: false
     t.datetime "shirt_sizes_locked_at"
+    t.string "slug", null: false
+    t.string "custom_slug"
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
+    t.index ["slug"], name: "index_events_on_slug", unique: true
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
   end
 
@@ -1358,6 +1361,15 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_020000) do
     t.datetime "updated_at", null: false
     t.index ["issuer", "subject"], name: "index_federation_mappings_on_issuer_and_subject", unique: true
     t.index ["person_id"], name: "index_federation_mappings_on_person_id"
+  end
+
+  create_table "friendly_id_slugs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "slug", null: false
+    t.string "sluggable_type", null: false
+    t.uuid "sluggable_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["sluggable_type", "slug"], name: "index_friendly_id_slugs_on_sluggable_type_and_slug", unique: true
+    t.index ["sluggable_type", "sluggable_id"], name: "index_friendly_id_slugs_on_sluggable"
   end
 
   create_table "member_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

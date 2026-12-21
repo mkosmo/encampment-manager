@@ -19,7 +19,7 @@
     <%= form_with url: accounts_path, method: :get, id: "account-filters", class: "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,0.75fr)]",
           data: { accounts_target: "filters", turbo_frame: "directory", action: "change->accounts#search" } do |f| %>
       <label class="grid min-w-0 gap-1.5">Event staff
-        <%= f.collection_select :event_id, @events, :id, :name, { include_blank: "All managed people", selected: @event&.id } %>
+        <%= f.collection_select :event_id, @events, :to_param, :name, { include_blank: "All managed people", selected: @event&.to_param } %>
       </label>
       <label class="grid min-w-0 gap-1.5">Search
         <%= f.search_field :account_search, value: params[:account_search], placeholder: "Name, CAPID, email or unit", class: "font-normal", data: { action: "input->accounts#search" } %>
@@ -59,7 +59,7 @@
         </div>
       </nav>
       <%= form_with url: accounts_path, data: { turbo_frame: "_top", action: "submit->accounts#confirm" } do |f| %>
-        <%= hidden_field_tag :event_id, @event.id if @event %>
+        <%= hidden_field_tag :event_id, @event.to_param if @event %>
         <% if @people.any? %>
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface p-3">
             <div class="flex items-center gap-3 text-sm">

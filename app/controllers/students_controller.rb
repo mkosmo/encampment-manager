@@ -25,7 +25,7 @@ class StudentsController < ApplicationController
 
   private
     def load_event
-      @event = authorize Event.find(params[:event_id]), :manage_roster?
+      @event = authorize Event.friendly.find(params[:event_id]), :manage_roster?
       response.headers["Cache-Control"] = "no-store"
     end
 

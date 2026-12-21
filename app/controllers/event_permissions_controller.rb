@@ -135,7 +135,7 @@ class EventPermissionsController < ApplicationController
   private
     def load_event
       response.headers["Cache-Control"] = "no-store"
-      @event = authorize Event.find(params[:event_id]), :manage_permissions?
+      @event = authorize Event.friendly.find(params[:event_id]), :manage_permissions?
     end
 
     def change(message, tab: nil)

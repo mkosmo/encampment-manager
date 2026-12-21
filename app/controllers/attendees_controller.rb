@@ -2,7 +2,7 @@ class AttendeesController < AccountabilityBaseController
   include MemberNoteDisplay
 
   def show
-    @attendee = @event.attendees.find(params[:id])
+    @attendee = @event.attendees.find_by_url!(params.expect(:id))
     require_permission!("details", @attendee)
     @profile = roster.profile(@attendee)
     @window = @event.current_arrival_window
@@ -60,7 +60,7 @@ class AttendeesController < AccountabilityBaseController
   end
 
   def label
-    @attendee = @event.attendees.find(params[:id])
+    @attendee = @event.attendees.find_by_url!(params.expect(:id))
     require_permission!("print", @attendee)
     raise ActiveRecord::RecordNotFound unless %w[checklist luggage].include?(params[:kind])
 
@@ -74,7 +74,7 @@ class AttendeesController < AccountabilityBaseController
   private
     def update_attendee(*permissions)
       change do
-        @attendee = @event.attendees.find(params[:id])
+        @attendee = @event.attendees.find_by_url!(params.expect(:id))
         unless permissions.any? { |key| permitted?(key, @attendee) }
           raise Pundit::NotAuthorizedError
         end

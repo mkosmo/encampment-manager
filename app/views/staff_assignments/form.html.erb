@@ -24,8 +24,8 @@
     <% end %>
     <% if @position.new_record? && policy(@event).manage_staff? %>
       <div class="flex flex-wrap gap-4 text-sm font-bold">
-        <%= link_to "Choose a local person", people_path(event_id: @event.id, manager_id: @position.manager_id) %>
-        <%= link_to "Add a local person", new_person_path(event_id: @event.id, manager_id: @position.manager_id) %>
+        <%= link_to "Choose a local person", people_path(event_id: @event.to_param, manager_id: @position.manager_id) %>
+        <%= link_to "Add a local person", new_person_path(event_id: @event.to_param, manager_id: @position.manager_id) %>
       </div>
     <% end %>
     <%= render "shared/searchable_select", form: form, field: :manager_id, label: "Reports to",

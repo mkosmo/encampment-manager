@@ -6,6 +6,7 @@ gem "bootsnap", ">= 1.24.1", require: false
 gem "csv"
 gem "devise", "~> 5.0"
 gem "devise-two-factor", "~> 6.4.1"
+gem "friendly_id", "~> 5.7"
 gem "image_processing", "~> 2.0"
 gem "importmap-rails"
 gem "jbuilder"

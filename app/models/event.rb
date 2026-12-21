@@ -1,4 +1,7 @@
 class Event < ApplicationRecord
+  extend FriendlyId
+  friendly_id :url_name, use: :history
+
   has_paper_trail
   has_rich_text :description
 
@@ -89,6 +92,31 @@ class Event < ApplicationRecord
   validates :end_date, comparison: { greater_than_or_equal_to: :start_date }, if: :start_date?, allow_nil: true
   validate :valid_registration_zone_url, if: :registration_zone_url?
 
+  normalizes :custom_slug, with: ->(value) { value.strip.presence&.parameterize }
+  validates :custom_slug, length: { in: 1..100 }, allow_nil: true
+  validate :available_custom_slug
+
+  def should_generate_new_friendly_id?
+    new_record? || will_save_change_to_custom_slug? || (custom_slug.nil? && will_save_change_to_name?)
+  end
+
+  def url_name
+    base = custom_slug.presence || name.to_s.parameterize.first(100).delete_suffix("-").presence || "event"
+    if %w[new edit].include?(base) || base.match?(/\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/)
+      "event-#{base}"
+    else
+      base
+    end
+  end
+
+  def resolve_friendly_id_conflict(candidates)
+    base = candidates.first
+    (2..).each do |number|
+      candidate = "#{base}-#{number}"
+      return candidate if slug_generator.available?(candidate)
+    end
+  end
+
   def activity_director_identifier
     @activity_director_identifier || activity_director&.capid || activity_director_id
   end
@@ -105,6 +133,17 @@ class Event < ApplicationRecord
   end
 
   private
+    def available_custom_slug
+      if custom_slug.present? && custom_slug != slug
+        errors.add(:custom_slug, "is reserved or already in use. Choose another or leave it blank.")
+      end
+    end
+
+    # UUID primary keys cannot identify the most recent FriendlyId history row by sorting IDs.
+    def history_is_up_to_date?
+      slugs.exists?(slug: slug)
+    end
+
     # Keep uploaded files and embedded records out of this text-only editor.
     def sanitize_description
       html = rich_text_description.body&.to_html

@@ -59,8 +59,8 @@ class PeopleController < ApplicationController
       @context = {}
       return if params[:event_id].blank?
 
-      @event = authorize Event.find(params[:event_id]), :manage_staff?
-      @context[:event_id] = @event.id
+      @event = authorize Event.friendly.find(params[:event_id]), :manage_staff?
+      @context[:event_id] = @event.to_param
       if params[:manager_id].present?
         @context[:manager_id] = @event.staff_assignments.find(params[:manager_id]).id
       end

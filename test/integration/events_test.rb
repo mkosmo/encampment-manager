@@ -16,6 +16,52 @@ class EventsTest < ActionDispatch::IntegrationTest
       registration_zone_url: "https://example.org/register?id=42" }
   end
 
+  test "event URLs follow renames, custom slugs and old links without changing identity" do
+    event = Event.create!(@details)
+    @person.role_assignments.create!(role: "admin", scope_type: "event", event: event)
+    assert_equal "/events/summer-encampment", event_path(event)
+    assert_equal "/events/summer-encampment/accountability", event_accountability_path(event)
+    get edit_event_path(event)
+    assert_select "input[name='event[custom_slug]']"
+    patch event_path(event), params: { event: { name: "Winter Encampment 2027" } }
+    assert_redirected_to "/events/winter-encampment-2027"
+    patch event_path(event.reload), params: { event: { custom_slug: " TXWG Winter 2027 " } }
+    assert_redirected_to "/events/txwg-winter-2027"
+    event.reload
+    event.update!(name: "New event name")
+    assert_equal "txwg-winter-2027", event.to_param
+    [ event.id, "summer-encampment", "winter-encampment-2027" ].each do |old_id|
+      get event_path(old_id)
+      assert_redirected_to event_path(event)
+      get event_permissions_path(old_id)
+      assert_response :success
+    end
+    patch event_path(event), params: { event: { custom_slug: "" } }
+    assert_redirected_to "/events/new-event-name"
+    assert_equal event.id, Event.friendly.find("txwg-winter-2027").id
+    event.reload.update!(name: "Summer Encampment")
+    assert_equal "summer-encampment", event.to_param
+    assert_equal 4, event.slugs.count
+  end
+
+  test "duplicate names, reserved routes and old slugs cannot take over other events" do
+    event = Event.create!(@details)
+    event.update!(name: "Other")
+    copy = Event.create!(@details)
+    assert_equal "summer-encampment-2", copy.slug
+    @person.role_assignments.create!(role: "admin", scope_type: "event", event: copy)
+    get event_path("summer-encampment")
+    assert_response :forbidden
+    patch event_path(copy), params: { event: { custom_slug: "summer-encampment" } }
+    assert_response :unprocessable_content
+    assert_select "form[action=?]", event_path(copy)
+    assert_equal "summer-encampment-2", copy.reload.slug
+    refute copy.update(custom_slug: event.id)
+    refute copy.update(custom_slug: "new")
+    assert_equal "event-new", Event.create!(@details.merge(name: "New")).slug
+    assert_equal "event", Event.create!(@details.merge(name: "!!!")).slug
+  end
+
   test "create, display and edit an encampment with rich details" do
     @person.role_assignments.create!(scope_type: "organization", organization: @wing, role: "admin")
     post events_path, params: { event: @details }

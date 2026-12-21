@@ -50,7 +50,7 @@ class RostersController < ApplicationController
 
   private
     def load_event
-      @event = Event.find(params[:event_id])
+      @event = Event.friendly.find(params[:event_id])
       authorize @event, action_name == "show" ? :view_roster? : :manage_roster?
       response.headers["Cache-Control"] = "no-store"
     end

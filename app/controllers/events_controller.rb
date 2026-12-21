@@ -12,6 +12,7 @@ class EventsController < ApplicationController
   end
 
   def show
+    redirect_to @event if params[:id] != @event.to_param
   end
 
   def create
@@ -42,11 +43,11 @@ class EventsController < ApplicationController
 
   private
     def load_event
-      @event = authorize Event.find(params[:id])
+      @event = authorize Event.friendly.find(params[:id])
     end
 
     def event_params
-      params.expect(event: %i[name orgid activity_director_identifier start_date end_date description registration_zone_url
+      params.expect(event: %i[name custom_slug orgid activity_director_identifier start_date end_date description registration_zone_url
         checklist_barcode_type luggage_barcode_type])
     end
 
