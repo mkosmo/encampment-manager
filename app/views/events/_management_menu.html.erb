@@ -7,6 +7,7 @@
 <% links["Apparel plan"] = edit_event_apparel_plan_path(event) if permissions.manage_roster? %>
 <% links["Meal settings"] = edit_event_meal_settings_path(event) if permissions.manage_meals? %>
 <% links["Permissions"] = event_permissions_path(event) if permissions.manage_permissions? %>
+<% links["Audit log"] = event_audit_log_path(event) if permissions.audit_log? %>
 <% if links.any? %>
   <details class="group relative" data-controller="dropdown"
            data-action="click@window->dropdown#outside focusin@window->dropdown#outside keydown.esc->dropdown#escape">

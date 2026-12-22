@@ -39,8 +39,23 @@ class AccountsTest < ApplicationSystemTestCase
     actor.person.role_assignments.create!(scope_type: "global", role: "admin")
     sign_in actor
     original_size = page.current_window.size
-    page.current_window.resize_to(360, 740)
     visit events_path
+    assert_no_button "Menu"
+    assert_link "Events"
+    [ 320, 360, 390, 430, 768 ].each do |width|
+      page.current_window.resize_to(width, 740)
+      assert_button "Menu"
+      assert_no_selector "header nav"
+      assert page.evaluate_script("document.querySelector('header').offsetHeight <= 65")
+      click_button "Menu"
+      assert_selector "header nav"
+      assert_button "Sign out"
+      assert page.evaluate_script("document.querySelector('header').scrollWidth <= innerWidth")
+      find("header summary", text: "Operator").click
+      assert_link "Profile"
+      click_button "Menu"
+    end
+    click_button "Menu"
     toggle = find("nav summary", text: "Admin")
     toggle.click
     assert_link "Security", href: two_factor_rules_path
@@ -51,6 +66,11 @@ class AccountsTest < ApplicationSystemTestCase
     toggle.click
     find("h1", text: "Events").click
     assert_no_selector "nav details[open]"
+    assert_no_selector "header nav"
+    click_button "Menu"
+    find("header a", text: "Events").send_keys(:escape)
+    assert_selector "header button:focus", text: "Menu"
+    assert_no_selector "header nav"
   ensure
     page.current_window.resize_to(*original_size) if original_size
   end

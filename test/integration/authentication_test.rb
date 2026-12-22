@@ -1,6 +1,17 @@
 require "test_helper"
 
 class AuthenticationTest < ActionDispatch::IntegrationTest
+  test "only successful login tracking is attributed to the authenticated user" do
+    user = users(:one)
+    user.update!(password: "example-password")
+    post user_session_path, params: { user: { email: user.email, password: "wrong" } }
+    assert_nil user.versions.last.whodunnit
+    post user_session_path, params: { user: { email: user.email, password: "example-password", remember_me: "1" } }
+    tracking = user.versions.reload.select { |v| v.changeset.key?("sign_in_count") || v.changeset.key?("remember_created_at") }
+    assert_not_empty tracking
+    assert tracking.all? { |version| version.whodunnit == user.id.to_s }
+  end
+
   test "Devise sign-in and recovery and the health check remain public" do
     [ new_user_session_path, new_user_password_path, new_user_confirmation_path, new_user_unlock_path, "/up" ].each do |path|
       get path

@@ -3,7 +3,7 @@ class RoleAssignment < ApplicationRecord
   ROLES = (SCOPED_ROLES + %w[sysop]).freeze
   SCOPES = %w[global organization event].freeze
 
-  has_paper_trail
+  has_paper_trail meta: { audit_orgid: :orgid }
 
   belongs_to :person
   belongs_to :organization, class_name: "CAPWATCH::Organization", foreign_key: :orgid,

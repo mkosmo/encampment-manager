@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_090000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1650,6 +1650,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_090000) do
     t.text "object"
     t.text "object_changes"
     t.uuid "transaction_id"
+    t.string "audit_orgid"
+    t.index ["audit_orgid"], name: "index_versions_on_audit_orgid", where: "(audit_orgid IS NOT NULL)"
+    t.index ["created_at", "id"], name: "index_versions_on_created_at_and_id"
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
     t.index ["transaction_id"], name: "index_versions_on_transaction_id"
   end

@@ -115,8 +115,10 @@ class Users::SessionsController < Devise::SessionsController
     def finish_login(user, remember)
       session.delete(:pending_login)
       user.remember_me = remember
-      user.after_database_authentication
-      sign_in(:user, user)
+      PaperTrail.request(whodunnit: user.id.to_s) do
+        user.after_database_authentication
+        sign_in(:user, user)
+      end
       set_flash_message!(:notice, :signed_in)
       redirect_to after_sign_in_path_for(user), status: :see_other
     end

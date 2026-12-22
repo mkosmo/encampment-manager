@@ -42,7 +42,9 @@ Rails.application.routes.draw do
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
   resources :training_editions, only: %i[new create]
+  resource :audit_log, only: :show
   resources :events, only: %i[index show new create edit update] do
+    resource :audit_log, only: :show
     resources :permissions, controller: "event_permissions", only: %i[index create update] do
       collection do
         patch :save_person
