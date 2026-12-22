@@ -13,6 +13,7 @@
     <p class="my-3">All items use the person’s T-shirt size. Use zero to skip a group. Clear an item name to remove it. Saving updates both reports for this event.</p>
     <% (@items + [{}, {}]).each_with_index do |item, i| %>
       <div class="grid gap-2 border-t border-mist py-3 sm:grid-cols-5">
+        <%= hidden_field_tag "plan[items][#{i}][key]", item["key"] if item["key"] %>
         <label class="grid gap-1 sm:col-span-2">Item
           <%= text_field_tag "plan[items][#{i}][name]", item["name"], maxlength: 60, placeholder: "Add an item" %>
         </label>

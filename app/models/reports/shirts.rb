@@ -9,6 +9,7 @@ class Reports::Shirts
   def initialize(event, units:)
     @event, @units = event, units
     @plan = ApparelPlan.new(event)
+    @excluded = event.apparel_exclusions.by_person
     @absent = event.attendees.where(status: "absent").pluck(:person_id).to_set
     @people = {}
     add_students
@@ -44,8 +45,9 @@ class Reports::Shirts
   end
 
   private
-    def kit(category, flight)
+    def kit(category, flight, person_id)
       @plan.items.filter_map do |item|
+        next if @excluded[person_id]&.include?(item["key"])
         quantity = item.fetch(category)
         next if quantity.zero?
 
@@ -63,7 +65,7 @@ class Reports::Shirts
       eligible.includes(person: :capwatch_member).each do |student|
         group = paths[student.event_organization_id] || "Unassigned"
         add(student.person, student.display_name, student.effective_shirt_size, group,
-          kit("students", student.event_organization_id), student.last_name, student.first_name)
+          kit("students", student.event_organization_id, student.person_id), student.last_name, student.first_name)
       end
     end
 
@@ -82,7 +84,7 @@ class Reports::Shirts
     def add_staff_member(person, sizes, department)
       flight = @plan.assignments[person.id]
       group = flight ? (@plan.flights[flight] || "Unassigned flight") : "Staff · #{department}"
-      add(person, person.staff_name, sizes[person.id], group, kit(flight ? "flight_staff" : "staff", flight))
+      add(person, person.staff_name, sizes[person.id], group, kit(flight ? "flight_staff" : "staff", flight, person.id))
     end
 
     def add(person, name, size, group, items, last = nil, first = nil)

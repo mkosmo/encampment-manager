@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -63,6 +63,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_000000) do
     t.uuid "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "apparel_exclusions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.string "item_key", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "person_id", "item_key"], name: "idx_on_event_id_person_id_item_key_273c0ef948", unique: true
+    t.index ["person_id"], name: "index_apparel_exclusions_on_person_id"
   end
 
   create_table "arrival_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1385,7 +1395,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_000000) do
     t.index ["author_id"], name: "index_member_notes_on_author_id"
     t.index ["event_id", "person_id", "created_at"], name: "index_member_notes_on_event_id_and_person_id_and_created_at"
     t.index ["person_id"], name: "index_member_notes_on_person_id"
-    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying]::text[])"
+    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying])"
   end
 
   create_table "people", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1539,6 +1549,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_000000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "apparel_exclusions", "events"
+  add_foreign_key "apparel_exclusions", "people"
   add_foreign_key "arrival_windows", "events"
   add_foreign_key "attendance_checks", "events"
   add_foreign_key "attendance_checks", "users"

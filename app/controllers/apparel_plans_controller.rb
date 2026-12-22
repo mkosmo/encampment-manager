@@ -6,7 +6,7 @@ class ApparelPlansController < ApplicationController
   end
 
   def update
-    input = params.require(:plan).permit(items: %i[name by_color students flight_staff staff],
+    input = params.require(:plan).permit(items: %i[key name by_color students flight_staff staff],
       colors: @plan.flights.keys, assignments: @plan.staff.keys)
     if @plan.save(input.to_h)
       redirect_to event_path(@event), notice: "Apparel plan saved.", status: :see_other

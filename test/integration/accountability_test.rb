@@ -57,6 +57,35 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     refute @person.reload.expected_late?
   end
 
+  test "apparel exceptions keep sizes and print immediately for students and staff" do
+    @student.update!(shirt_size_override: "XL")
+    @event.lock_shirt_sizes!
+    patch event_shirt_sizes_path(@event), params: { student_id: @student.id, edit_items: "1" }
+    assert_redirected_to edit_event_apparel_exclusion_path(@event, @student.person_id)
+    follow_redirect!
+    assert_select "option", text: "NONE"
+    key = ApparelPlan.new(@event).items.first.fetch("key")
+    path = event_apparel_exclusion_path(@event, @student.person_id)
+    patch path, params: { items: { key => "none" } }
+    assert_response :see_other
+    assert_equal @user.id, @event.apparel_exclusions.sole.versions.last.whodunnit
+    get label_event_attendee_path(@event, @person, kind: "checklist")
+    assert_select ".shirt b", "NONE (XL)"
+    get event_attendee_path(@event, @person)
+    assert_select "strong", "NONE (XL)"
+    patch event_shirt_sizes_path(@event), params: { student_id: @student.id, shirt_size_override: "S" }
+    get label_event_attendee_path(@event, @person, kind: "checklist")
+    assert_select ".shirt b", "NONE (S)"
+    patch path, params: { items: { key => "standard" } }
+    assert_empty @event.apparel_exclusions.reload
+    assert_equal "S", @student.reload.effective_shirt_size
+
+    patch event_staff_shirt_size_path(@event, @lead), params: { size: "2XL" }
+    patch event_apparel_exclusion_path(@event, @lead.id), params: { items: { key => "none" } }
+    get label_event_attendee_path(@event, @event.attendees.find_by!(person: @lead), kind: "checklist")
+    assert_select ".shirt b", "NONE (2XL)"
+  end
+
   test "staff sizes follow the person across positions and refresh on the checklist" do
     get event_staff_shirt_sizes_path(@event)
     assert_response :success

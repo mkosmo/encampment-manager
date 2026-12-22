@@ -27,6 +27,8 @@ module Accountability
       positions = @event.staff_assignments.order(:created_at, :id).index_by(&:id)
       by_person = positions.values.group_by(&:person_id)
       person_ids = attendees.map(&:person_id)
+      exclusions = @event.apparel_exclusions.where(person_id: person_ids).by_person
+      plan = ApparelPlan.new(@event) if exclusions.any?
       staff_sizes = @event.staff_shirt_sizes.where(person_id: person_ids).pluck(:person_id, :size).to_h
       students = @event.students.where(person_id: person_ids)
         .select(:id, :event_id, :person_id, :first_name, :last_name, :grade, :unit, :shirt_size, :shirt_size_override,
@@ -44,7 +46,16 @@ module Accountability
           manager = positions[manager.manager_id] while manager && !manager.department
           roles << [ position.title.presence || "Staff", manager&.department ]
         end
-        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq, staff_size: staff_sizes[id]) ]
+        apparel = {}
+        if exclusions[id] && (student || roles.any?)
+          plan.items_for(id, student: student.present?).each do |item|
+            skipped = exclusions[id].include?(item["key"])
+            name = !skipped && item["quantity"] > 1 ? "#{item["quantity"]} × #{item["name"]}" : item["name"]
+            apparel[name] = skipped
+          end
+          apparel.clear unless apparel.value?(true)
+        end
+        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq, staff_size: staff_sizes[id], apparel: apparel) ]
       end
     end
 

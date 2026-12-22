@@ -4,7 +4,13 @@
   <p><%= [ @profile.capid ? "CAPID #{@profile.capid}" : "No CAPID", @profile.home_unit, ("Cadet" if @profile.cadet?) ].compact.join(" · ") %></p>
   <p class="font-bold"><%= @profile.assignment %></p>
   <% if @profile.organization.present? %><p><%= @profile.organization %></p><% end %>
-  <% if @profile.student? || @profile.roles.any? %><p>T-shirt <%= @profile.shirt_size || "Unknown" %></p><% end %>
+  <% if @profile.apparel_labels.any? %>
+    <% @profile.apparel_labels.each do |item, label| %>
+      <p><%= item %> <strong><%= label %></strong></p>
+    <% end %>
+  <% elsif @profile.student? || @profile.roles.any? %>
+    <p>T-shirt <%= @profile.shirt_size || "Unknown" %></p>
+  <% end %>
   <p>Dorm: <%= @profile.building_name || "TBD" %> · Room: <%= @profile.room_name || "TBD" %><%= " · Bed #{@profile.bed.number}" if @profile.bed %></p>
   <p>Roommate: <%= @profile.roommates.join(", ") %></p>
   <% if @attendee.arrival_window %><p>Expected · <%= @attendee.arrival_window.name %></p><% end %>

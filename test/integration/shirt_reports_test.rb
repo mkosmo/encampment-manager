@@ -111,6 +111,31 @@ class ShirtReportsTest < ActionDispatch::IntegrationTest
     assert_equal 4, @event.reload.apparel_plan["items"][1]["students"]
   end
 
+  test "skipping the flight shirts keeps the hoodie and survives a plan rename" do
+    patch @plan, params: { plan: preset }
+    items = @event.reload.apparel_plan["items"].deep_dup
+    path = event_apparel_exclusion_path(@event, @student.person_id)
+    patch path, params: { items: { items[1]["key"] => "none", items[2]["key"] => "standard" } }
+    assert_response :see_other
+    items[1]["name"] = "Skittles"
+    patch @plan, params: { plan: preset.merge(items: items.each_with_index.to_h { |item, i| [ i.to_s, item ] }) }
+    get @order, params: { download: "1" }
+    assert_includes response.body, "Skittles · Blue,0,0,0,1,0,0,0,0,1"
+    assert_includes response.body, "Hoodie,1,0,0,1,1,0,0,0,3"
+    get @distribution
+    assert_select "tbody tr", text: /Alex Example.*1 × Hoodie/m
+    assert_select "tbody tr", text: /Alex Example.*Skittles/m, count: 0
+    patch path, params: { items: { items[0]["key"] => "none" } }
+    assert_response :unprocessable_content
+    @event.lock_shirt_sizes!
+    @event.update!(activity_director: @staff)
+    users(:one).update!(otp_secret: User.generate_otp_secret, otp_required_for_login: true)
+    @director.role_assignments.create!(scope_type: "global", role: "admin")
+    patch path, params: { items: { items[1]["key"] => "standard", items[2]["key"] => "standard" } }
+    assert_response :forbidden
+    assert_equal items[1]["key"], @event.apparel_exclusions.sole.item_key
+  end
+
   private
     def preset
       { items: ApparelPlan::FLIGHT_KIT.each_with_index.to_h { |item, i| [ i.to_s, item ] },

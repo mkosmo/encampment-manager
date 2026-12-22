@@ -23,7 +23,12 @@ class ShirtSizesController < ApplicationController
       authorize @event, :lock_shirt_sizes?
       return head :conflict unless @event.shirt_sizes_locked?
 
+      return redirect_to event_shirt_sizes_path(@event), alert: "Choose a student." if params[:student_id].blank?
+
       student = @event.students.find(params.expect(:student_id))
+      if params[:edit_items] == "1"
+        return redirect_to edit_event_apparel_exclusion_path(@event, student.person_id), status: :see_other
+      end
       size = params.expect(:shirt_size_override)
       return head :unprocessable_content unless Student::SHIRT_SIZES.include?(size)
 

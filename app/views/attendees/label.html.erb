@@ -23,6 +23,9 @@
     .roommate { grid-column: span 2; font-weight: normal; }
     .shirt { border: .4mm solid; margin: .3em 0 .5em; display: flex; align-items: center;
       justify-content: center; gap: .6em; font-size: 1.25em; }
+    .apparel { border: .4mm solid; margin: 1mm 0; padding: .5mm 1mm; }
+    .apparel .shirt { border: none; margin: 0; font-size: 1em; justify-content: space-between; }
+    .apparel b { white-space: nowrap; font-size: 1.15em; }
     ul { list-style: none; margin: 0; padding: 0; font-size: 1.1em; font-weight: normal; text-align: left; }
     li { line-height: 6mm; }
     li svg { width: 13mm; height: .5mm; margin-right: 2.5mm; vertical-align: baseline; }
@@ -62,7 +65,15 @@
         <div>Dorm: <%= @profile.building_name || "TBD" %></div><div>Room: <%= @profile.room_name || "TBD" %></div>
         <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
       </div>
-      <div class="shirt">T-SHIRT: <b><%= @profile.shirt_size.presence || "____" %></b></div>
+      <% if @profile.apparel_labels.any? %>
+        <div class="apparel">
+          <% @profile.apparel_labels.each do |item, label| %>
+            <div class="shirt"><%= item %> <b><%= label %></b></div>
+          <% end %>
+        </div>
+      <% else %>
+        <div class="shirt">T-SHIRT: <b><%= @profile.shirt_size.presence || "____" %></b></div>
+      <% end %>
       <ul>
         <% Accountability::Label::STATIONS.each do |station| %>
           <li>

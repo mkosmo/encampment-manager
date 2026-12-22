@@ -14,6 +14,8 @@
         <%= render "shared/searchable_select", form: form, field: :student_id, label: "Student and ordered size",
               choices: options_for_select(choices, params[:student_id]), unit_filters: false,
               prompt: "Choose a student", placeholder: "Search by name or CAPID" %>
+        <%= form.button "Apparel order · mark items NONE", name: "edit_items", value: "1", formnovalidate: true,
+              class: "justify-self-start text-cap underline" %>
         <div class="grid gap-2">
           <%= form.label :shirt_size_override, "Corrected size" %>
           <%= form.select :shirt_size_override, Student::SHIRT_SIZES, { prompt: "Choose a size" }, required: true %>

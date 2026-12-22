@@ -17,6 +17,9 @@
         <%= form.select :shirt_size_override, Student::SHIRT_SIZES,
           { include_blank: "Use Registration Zone size", selected: Student.standard_shirt_size(@student.shirt_size_override) } %>
       <% end %>
+      <% if !@event.shirt_sizes_locked? || policy(@event).lock_shirt_sizes? %>
+        <%= link_to "Apparel order · mark items NONE", edit_event_apparel_exclusion_path(@event, @student.person_id), class: "underline" %>
+      <% end %>
       <p class="text-sm">Registration Zone size: <%= Student.standard_shirt_size(@student.shirt_size) || "Unknown" %></p>
     </div>
     <% if @student.eligible? %>

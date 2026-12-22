@@ -10,5 +10,6 @@
       <%= form.select :size, Student::SHIRT_SIZES, { selected: size, include_blank: "Unknown" }, id: dom_id(person, :size) %>
     </div>
     <%= form.submit "Save" %>
+    <%= link_to "Apparel order", edit_event_apparel_exclusion_path(@event, person.id), data: { turbo_frame: "_top" }, class: "text-sm underline" %>
   <% end %>
 <% end %>

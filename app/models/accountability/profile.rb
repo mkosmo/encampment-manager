@@ -5,12 +5,13 @@ module Accountability
     delegate :person, to: :attendee
     delegate :capid, to: :person
 
-    def initialize(attendee, student, roles, paths, staff_size: nil)
+    def initialize(attendee, student, roles, paths, staff_size: nil, apparel: {})
       @attendee = attendee
       @student = student
       @roles = roles
       @paths = paths
       @staff_size = staff_size
+      @apparel = apparel
     end
 
     def name
@@ -48,6 +49,12 @@ module Accountability
       return student.effective_shirt_size if student?
 
       @staff_size if roles.any?
+    end
+
+    def apparel_labels
+      @apparel.transform_values do |excluded|
+        excluded ? [ "NONE", ("(#{shirt_size})" if shirt_size) ].compact.join(" ") : shirt_size || "____"
+      end
     end
 
     def bed
@@ -91,7 +98,7 @@ module Accountability
     end
 
     def revision
-      Digest::SHA256.hexdigest([ attendee.event.name, attendee.person_id, details, warning,
+      Digest::SHA256.hexdigest([ attendee.event.name, attendee.person_id, details, apparel_labels, warning,
         building_name, room_name, bed&.number, roommates, attendee.arrival_window_id,
         attendee.expected_late?, attendee.late_note, attendee.event.current_arrival_window&.id ].to_json)
     end

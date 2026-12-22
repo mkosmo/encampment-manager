@@ -107,6 +107,7 @@ Rails.application.routes.draw do
     resource :shirt_sizes, only: %i[show update] do
       patch :lock
     end
+    resources :apparel_exclusions, only: %i[edit update], param: :person_id
     resource :apparel_plan, only: %i[edit update]
     get "reports", to: "reports/catalog#show", as: :reports
     namespace :reports do
