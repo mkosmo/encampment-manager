@@ -40,7 +40,7 @@ class StaffDirectoryTest < ActionDispatch::IntegrationTest
     get edit_event_reports_staff_directory_contact_path(@event, @staff)
     assert_select "nav[aria-label=Breadcrumb] a[href=?]", event_reports_path(@event), count: 1
     assert_select "input[type=tel][value='(555) 555-9876']"
-    assert_includes response.body, "CAPWATCH cell: (555) 555-1234"
+    assert_includes response.body, "Default cell: (555) 555-1234"
     patch @edit, params: { staff_contact: { cell_phone: "+15555559876" } }
     get @path
     assert_select "a[href='tel:+15555559876']", text: "+15555559876"
@@ -84,6 +84,30 @@ class StaffDirectoryTest < ActionDispatch::IntegrationTest
     get event_reports_staff_directory_path(other)
     assert_select "a[href='mailto:pat@example.org']"
     assert_not_includes response.body, "other@example.org"
+  end
+
+  test "profile defaults apply per field between event overrides and CAPWATCH" do
+    @user.update!(person: @staff)
+    login = @user.email
+    get profile_path
+    assert_response :success
+    assert_includes response.body, "pat@example.org"
+    patch profile_path, params: { profile_contact: { person_id: @director.id, email: "profile@example.org", cell_phone: "5555559876" } }
+    assert_redirected_to profile_path
+    assert_nil @director.reload.profile_contact
+    assert_equal login, @user.reload.email
+    get @path
+    assert_select "a[href='mailto:profile@example.org']"
+    assert_select "a[href='tel:5555559876']"
+    patch @edit, params: { staff_contact: { cell_phone: "5555553333" } }
+    get @path
+    assert_select "a[href='mailto:profile@example.org']"
+    assert_select "a[href='tel:5555553333']"
+    patch profile_path, params: { profile_contact: { email: "", cell_phone: "" } }
+    assert_nil @staff.reload.profile_contact
+    get @path
+    assert_select "a[href='mailto:pat@example.org']"
+    assert_select "a[href='tel:5555553333']"
   end
 
   test "staff can edit themselves only" do

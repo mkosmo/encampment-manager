@@ -37,6 +37,7 @@ Rails.application.routes.draw do
     post "users/verification", to: "users/sessions#verify"
     delete "users/verification", to: "users/sessions#cancel_verification"
   end
+  resource :profile, only: %i[show update]
   resource :user_security, controller: "user_security", only: %i[show edit update]
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]

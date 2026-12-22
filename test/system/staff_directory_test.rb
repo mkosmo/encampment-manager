@@ -3,6 +3,23 @@ require "application_system_test_case"
 class StaffDirectorySystemTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "name menu opens personal contact and security settings" do
+    actor = users(:one)
+    actor.update!(person: Person.create!(local_name: "Sam Guest"))
+    sign_in actor
+    visit events_path
+    find("header summary", text: "Sam Guest").click
+    click_link "Profile"
+    fill_in "Cell phone", with: "5555555555"
+    click_button "Save profile"
+    assert_text "Profile saved."
+    assert_field "Cell phone", with: "(555) 555-5555"
+    find("header summary", text: "Sam Guest").click
+    click_link "Security", href: user_security_path
+    assert_link "Change password"
+    assert_text "Two-factor authentication"
+  end
+
   test "search on a narrow screen and edit a local staff contact" do
     director = Person.create!(local_name: "Director")
     actor = users(:one)

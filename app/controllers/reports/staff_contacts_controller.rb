@@ -6,9 +6,7 @@ class Reports::StaffContactsController < Reports::BaseController
 
   def update
     @contact.assign_attributes(params.require(:staff_contact).permit(:email, :cell_phone))
-    if @contact.email.nil? && @contact.cell_phone.nil?
-      @contact.destroy! if @contact.persisted?
-    elsif !@contact.save
+    unless @contact.save_or_clear
       return render :edit, status: :unprocessable_entity
     end
     redirect_to event_reports_staff_directory_path(@event, anchor: helpers.dom_id(@person)), notice: "Directory contact saved.", status: :see_other
@@ -22,6 +20,6 @@ class Reports::StaffContactsController < Reports::BaseController
       raise Pundit::NotAuthorizedError unless policy(@event).edit_staff_contact?(@person)
 
       @contact = @event.staff_contacts.find_or_initialize_by(person: @person)
-      @primary = StaffDirectory.new(@event).primary_contacts([ @person ])[@person.capid]
+      @default = StaffDirectory.defaults([ @person ]).fetch(@person.id)
     end
 end
