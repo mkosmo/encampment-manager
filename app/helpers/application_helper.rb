@@ -1,4 +1,9 @@
 module ApplicationHelper
+  def directory_phone(value)
+    digits = value.to_s.delete(" ().-")
+    digits.match?(/\A[0-9]{10}\z/) ? number_to_phone(digits, area_code: true) : value
+  end
+
   def event_breadcrumbs(*parents, event: @event, &block)
     links = [ [ "Events", events_path ] ]
     if event&.persisted?

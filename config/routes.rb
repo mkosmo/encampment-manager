@@ -124,6 +124,9 @@ Rails.application.routes.draw do
     resource :apparel_plan, only: %i[edit update]
     get "reports", to: "reports/catalog#show", as: :reports
     namespace :reports do
+      resource :staff_directory, only: :show, path: "staff-directory" do
+        resources :contacts, only: %i[edit update], controller: "staff_contacts", param: :person_id
+      end
       get "meal-headcounts", to: "meals#show", as: :meal_headcounts
       get "shirt-order", to: "shirts#order", as: :shirt_order
       get "shirt-distribution", to: "shirts#distribution", as: :shirt_distribution

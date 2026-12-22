@@ -3,6 +3,12 @@
   <%= event_breadcrumbs %>
   <h1 class="page-heading">Reports</h1>
   <div class="grid gap-4 sm:grid-cols-2">
+    <%= link_to event_reports_staff_directory_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
+      <h2 class="flex items-center justify-between gap-3 group-hover:underline">
+        Staff directory <span aria-hidden="true">→</span>
+      </h2>
+      <p class="mt-2 text-sm text-ink">Search and print staff assignments, email addresses and cell numbers.</p>
+    <% end %>
     <% if policy(@event).dormitory_rosters? %>
       <%= link_to event_reports_dormitory_rosters_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
         <h2 class="flex items-center justify-between gap-3 group-hover:underline">

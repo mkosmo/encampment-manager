@@ -6,7 +6,9 @@ export default class extends Controller {
   connect() {
     this.filtersTarget.hidden = false
     this.rows = this.rowTargets.map(row => ({
-      row, text: (row.dataset.search || row.innerText).toLowerCase(), checkbox: row.querySelector("input[type=checkbox]")
+      row,
+      text: (row.dataset.search || row.innerText).toLowerCase() + " " + (row.querySelector("a[href^='tel:']")?.getAttribute("href").slice(4) || ""),
+      checkbox: row.querySelector("input[type=checkbox]")
     }))
     this.filter()
   }

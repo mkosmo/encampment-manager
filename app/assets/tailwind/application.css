@@ -38,7 +38,7 @@
   a, summary { @apply text-cap underline-offset-4 hover:underline; }
   button, summary, [type="submit"] { @apply cursor-pointer; }
   :focus-visible { @apply outline-3 outline-offset-3 outline-cap; }
-  input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="date"], [type="url"]), select {
+  input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="password"], [type="date"], [type="url"]), select {
     @apply block min-h-12 w-full min-w-0 rounded-md border border-silver bg-white px-3 text-base text-ink;
   }
   label:not([for$="remember_me"]) { @apply text-sm font-bold; }
@@ -91,3 +91,31 @@ trix-editor.event-details:focus { @apply outline-3 outline-offset-3 outline-cap;
 .event-details blockquote { @apply border-l-4 border-mist pl-4; }
 .event-details pre { @apply overflow-x-auto rounded-md bg-surface p-3; }
 .event-details a { @apply underline; }
+
+@media print {
+  body:has(.staff-directory) {
+    display: block;
+    background: white;
+    color: black;
+  }
+  body:has(.staff-directory) > :not(main),
+  main:has(.staff-directory) > :not(.staff-directory),
+  .staff-directory > div:first-child { display: none; }
+  main:has(.staff-directory), .staff-directory .panel {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+  .staff-directory table { display: table; table-layout: fixed; }
+  .staff-directory tbody { display: table-row-group; }
+  .staff-directory tr:not([hidden]) { display: table-row; break-inside: avoid; }
+  .staff-directory :is(td, th) {
+    display: table-cell;
+    font-size: 10pt;
+    padding: 4pt;
+    overflow-wrap: anywhere;
+  }
+  .staff-directory tfoot .disclosure { font-size: 8pt; }
+}

@@ -33,14 +33,6 @@ class StaffHierarchy
 
   private
     def sort_key(position)
-      person = position.person
-      first, _, last = person.local_name.to_s.rpartition(" ")
-      [
-        (person.name_last.presence || last).strip.downcase,
-        (person.name_first.presence || first).strip.downcase,
-        person.rank.to_s.strip.downcase,
-        person.capid.to_i,
-        position.created_at, position.id
-      ]
+      position.person.staff_sort_key + [ position.created_at, position.id ]
     end
 end

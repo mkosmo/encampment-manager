@@ -31,6 +31,10 @@ class EventPolicy < ApplicationPolicy
       user.person_id == record.activity_director_id)
   end
 
+  def edit_staff_contact?(person)
+    manage_roster? || user.person_id == person.id
+  end
+
   def manage_permissions? = manage_roster?
 
   def operations
@@ -49,7 +53,7 @@ class EventPolicy < ApplicationPolicy
   def delete_checks? = operations.allows?("delete_checks")
   def export? = operations.allows?("export")
 
-  def reports? = EventPermissionGrant::REPORTS.keys.any? { |key| operations.allows?(key) }
+  def reports? = show?
   def flight_rosters? = operations.allows?("flight_rosters")
   def dormitory_rosters? = operations.allows?("dormitory_rosters")
   def door_cards? = operations.allows?("door_cards")

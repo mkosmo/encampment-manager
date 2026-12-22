@@ -7,6 +7,10 @@ export default class extends Controller {
 
     url.searchParams.delete("print")
     history.replaceState(history.state, "", url)
+    await this.print()
+  }
+
+  async print() {
     await document.fonts.ready
     if (this.element.isConnected) window.print()
   }

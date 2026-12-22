@@ -54,6 +54,16 @@ class Person < ApplicationRecord
     [ rank&.strip.presence, name ].compact.join(" ") if name
   end
 
+  def staff_sort_key
+    first, _, last = local_name.to_s.rpartition(" ")
+    [
+      (name_last.presence || last).strip.downcase,
+      (name_first.presence || first).strip.downcase,
+      rank.to_s.strip.downcase,
+      capid.to_i
+    ]
+  end
+
   def staff_name
     display_name || "Member unavailable"
   end

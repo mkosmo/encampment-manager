@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_030000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1505,6 +1505,17 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_030000) do
     t.check_constraint "manager_id <> id", name: "staff_cannot_manage_self"
   end
 
+  create_table "staff_contacts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.string "email"
+    t.string "cell_phone"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "person_id"], name: "index_staff_contacts_on_event_id_and_person_id", unique: true
+    t.index ["person_id"], name: "index_staff_contacts_on_person_id"
+  end
+
   create_table "staff_shirt_sizes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "event_id", null: false
     t.uuid "person_id", null: false
@@ -1647,6 +1658,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_030000) do
   add_foreign_key "staff_assignments", "events"
   add_foreign_key "staff_assignments", "people"
   add_foreign_key "staff_assignments", "staff_assignments", column: "manager_id"
+  add_foreign_key "staff_contacts", "events"
+  add_foreign_key "staff_contacts", "people"
   add_foreign_key "staff_shirt_sizes", "events"
   add_foreign_key "staff_shirt_sizes", "people"
   add_foreign_key "students", "event_organizations"
