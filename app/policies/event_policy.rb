@@ -46,6 +46,9 @@ class EventPolicy < ApplicationPolicy
   def delete_checks? = operations.allows?("delete_checks")
   def export? = operations.allows?("export")
 
+  def reports? = flight_rosters?
+  def flight_rosters? = view_roster?
+
   def view_roster?
     manage_roster? || roster_organization_ids.any?
   end

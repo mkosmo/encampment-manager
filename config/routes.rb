@@ -107,6 +107,10 @@ Rails.application.routes.draw do
     resource :shirt_sizes, only: %i[show update] do
       patch :lock
     end
+    get "reports", to: "reports/catalog#show", as: :reports
+    namespace :reports do
+      resource :flight_rosters, path: "flight-rosters", only: :show
+    end
     resource :roster, only: :show do
       post :preview
       post :import

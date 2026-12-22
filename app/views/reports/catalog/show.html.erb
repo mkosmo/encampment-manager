@@ -1,0 +1,15 @@
+<% content_for :title, "Reports" %>
+<div class="mx-auto max-w-4xl">
+  <%= event_breadcrumbs %>
+  <h1 class="page-heading">Reports</h1>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <% if policy(@event).flight_rosters? %>
+      <%= link_to event_reports_flight_rosters_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
+        <h2 class="flex items-center justify-between gap-3 group-hover:underline">
+          Flight rosters <span aria-hidden="true">→</span>
+        </h2>
+        <p class="mt-2 text-sm text-ink">Print staff and students by flight, with dorm assignments and space for three roll calls.</p>
+      <% end %>
+    <% end %>
+  </div>
+</div>

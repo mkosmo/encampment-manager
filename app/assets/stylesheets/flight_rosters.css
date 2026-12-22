@@ -1,0 +1,62 @@
+.flight-scroll { overflow-x: auto; }
+.flight-sheet table { border-collapse: collapse; width: 100%; min-width: 38rem; font-size: 0.875rem; }
+.flight-sheet :is(th, td) { border: 1px solid #ccd1e3; padding: 0.35rem 0.5rem; text-align: left; overflow-wrap: anywhere; }
+.flight-sheet thead { color: #001871; }
+.flight-sheet .flight-heading { border: 0; padding: 0 0 0.8rem; }
+.flight-sheet .flight-heading h2 { margin: 0.25rem 0; }
+.flight-sheet .flight-heading p { font-weight: normal; }
+.flight-sheet small { display: block; font-weight: normal; }
+.flight-sheet .flight-check { width: 2.25rem; text-align: center; }
+.flight-sheet tfoot { display: none; }
+
+@media print {
+  body:has(.flight-report) { display: block; background: white; color: black; min-height: 0; }
+  body:has(.flight-report) > :not(main), main:has(.flight-report) > :not(.flight-report),
+  .flight-controls { display: none; }
+  main:has(.flight-report), .flight-report, .flight-sheet {
+    width: 100%; max-width: none; padding: 0; margin: 0; border: 0; box-shadow: none;
+  }
+  .flight-sheet + .flight-sheet { break-before: page; }
+  .flight-report.flight-duplex { page: flight-letter; }
+  .flight-duplex [data-flight-print-target="source"] { display: none; }
+  .flight-duplex .flight-pages { position: static; visibility: visible; }
+  .flight-pages > * + * { break-before: page; }
+  .flight-pages > div { height: 1in; }
+  .flight-scroll { overflow: visible; }
+  .flight-sheet table { min-width: 0; font: 10pt/1.2 Arial, sans-serif; }
+  .flight-sheet :is(th, td) { border-color: #555; padding: 4pt; }
+  .flight-sheet tr { break-inside: avoid; }
+  .flight-sheet thead, .flight-sheet h2 { color: black; }
+  .flight-sheet .flight-check { width: 0.32in; }
+  .flight-sheet tfoot { display: table-footer-group; }
+  .flight-sheet tfoot td { border: 0; padding: 8pt 0 0; font-size: 8pt; }
+}
+
+@page flight-letter { size: letter portrait; margin: 0.5in; }
+
+/* beforeprint may fire with screen styles. Keep measurements independent
+   of the viewport and reserve a little space for printer rounding. */
+.flight-pages {
+  position: absolute;
+  visibility: hidden;
+  width: 7.45in;
+  top: 0;
+  left: 0;
+}
+.flight-pages .flight-sheet {
+  height: 9.8in;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+.flight-pages .flight-scroll { overflow: visible; }
+.flight-pages table { table-layout: fixed; min-width: 0; font: 10pt/1.2 Arial, sans-serif; }
+.flight-pages :is(th, td) { padding: 4pt; }
+.flight-pages tfoot { display: table-footer-group; }
+.flight-pages tfoot td { border: 0; padding: 8pt 0 0; font-size: 8pt; }
+.flight-pages .flight-number, .flight-pages .flight-mark { width: 0.34in; }
+.flight-pages .flight-capid { width: 0.85in; }
+.flight-pages .flight-dorm { width: 1in; }
+.flight-pages .flight-room { width: 0.85in; }
+.flight-pages .flight-bed { width: 0.45in; }
