@@ -75,15 +75,27 @@ class EventPolicy < ApplicationPolicy
     manage_reports?(manager_id) || operations.allows?("details", person_id)
   end
 
-  def member_notes?(person_id)
-    return true if visible_students.exists?(person_id: person_id)
+  def notes_summary?
+    show? && note_member_ids.any?
+  end
 
-    if operations.allows?("details", person_id)
-      return true if record.activity_director_id == person_id || record.attendees.exists?(person_id: person_id)
+  # Resolve once per request so the report and individual records share the same access rules.
+  def note_member_ids
+    @note_member_ids ||= begin
+      ids = visible_students.pluck(:person_id).to_set
+      if operations.allows?("details")
+        candidates = record.attendees.pluck(:person_id) << record.activity_director_id
+        candidates.compact.each { |id| ids.add(id) if operations.allows?("details", id) }
+      end
+      record.staff_assignments.pluck(:person_id, :manager_id).each do |id, manager_id|
+        ids.add(id) if staff_notes?(id, manager_id)
+      end
+      ids
     end
-    record.staff_assignments.where(person_id: person_id).pluck(:manager_id).any? do |manager_id|
-      staff_notes?(person_id, manager_id)
-    end
+  end
+
+  def member_notes?(person_id)
+    note_member_ids.include?(person_id)
   end
 
   def note_classifications(person_id)

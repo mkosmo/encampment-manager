@@ -22,6 +22,64 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "summary limits records and classes before filtering and pagination" do
+    report = event_reports_notes_path(@event)
+    add = ->(person, classification, text) do
+      @event.member_notes.create!(author: @admin, person: person, classification: classification, note_text: text,
+        created_at: Time.utc(2026, 12, 21, 14, 30, 45))
+    end
+    add.call(@student, "general", "Visible entry")
+    add.call(@student, "senior", "Restricted entry")
+    add.call(@student, "health_services", "Health entry")
+    add.call(@student, "privileged", "Private entry")
+    add.call(@director, "general", "Outside flight")
+    @event.event_permission_grants.destroy_all
+    sign_in @operator
+    get event_reports_path(@event)
+    assert_select "a[href=?]", report
+    get report
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "article", count: 1
+    assert_includes response.body, "Visible entry"
+    assert_not_includes response.body, "Show privileged notes"
+    post report, params: { classification: "privileged", note_text: "Private" }
+    assert_select "article", count: 0
+    post report, params: { show_privileged: "1" }
+    assert_response :forbidden
+    grant("health_services", "staff", "unit")
+    post report, params: { classification: "health_services", person_search: "812345", author_search: "DIRECTOR",
+      note_text: "health", from: "2026-12-21T14:30", until: "2026-12-21T14:30" }
+    assert_select "article", text: /Health entry/, count: 1
+    post report, params: { from: "2026-12-21T14:31" }
+    assert_select "article", count: 0
+    @event.staff_assignments.destroy_all
+    get report
+    assert_response :forbidden
+  end
+
+  test "summary redaction is shared with member records and hidden text cannot be searched" do
+    report = event_reports_notes_path(@event)
+    post @path, params: { classification: "privileged", note_text: "Sensitive phrase" }
+    get report
+    note = @event.member_notes.sole
+    minute = note.created_at.utc.strftime("%Y-%m-%dT%H:%M")
+    post report, params: { from: minute, until: minute }
+    assert_select "article", text: /Privileged note redacted/
+    assert_select "article p", text: note.created_at.utc.strftime("%d %b %Y %H:%M UTC")
+    assert_select "article p", text: /Director/, count: 0
+    assert_not_includes response.body, "Sensitive phrase"
+    post report, params: { note_text: "Sensitive" }
+    assert_select "article", count: 0
+    post report, params: { show_privileged: "1", note_text: "Sensitive" }
+    assert_select "article", text: /Sensitive phrase/
+    get @path
+    assert_includes response.body, "Sensitive phrase"
+    patch redaction_event_member_notes_path(@event, @student), params: { show: "0" }
+    get report
+    assert_not_includes response.body, "Sensitive phrase"
+  end
+
   test "notes follow a participant into accountability and keep text out of audits, labels and exports" do
     get event_roster_path(@event)
     assert_select "a[href=?]", @path
@@ -38,6 +96,8 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     assert_equal @admin.id, note.versions.last.whodunnit
     Accountability::Roster.new(@event).freeze!
     attendee = @event.attendees.find_by!(person: @student)
+    get event_reports_notes_path(@event)
+    assert_select "a[href=?]", event_attendee_path(@event, attendee), text: "Attendee record"
     get event_attendee_path(@event, attendee)
     assert_select "a[href=?]", @path
     assert_includes response.body, "Private details &lt;script&gt;"

@@ -9,6 +9,14 @@
       </h2>
       <p class="mt-2 text-sm text-ink">Search and print staff assignments, email addresses and cell numbers.</p>
     <% end %>
+    <% if policy(@event).notes_summary? %>
+      <%= link_to event_reports_notes_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
+        <h2 class="flex items-center justify-between gap-3 group-hover:underline">
+          Notes summary <span aria-hidden="true">→</span>
+        </h2>
+        <p class="mt-2 text-sm text-ink">Find staff and student notes by member, author, content, classification or time.</p>
+      <% end %>
+    <% end %>
     <% if policy(@event).dormitory_rosters? %>
       <%= link_to event_reports_dormitory_rosters_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
         <h2 class="flex items-center justify-between gap-3 group-hover:underline">

@@ -4,6 +4,10 @@ module MemberNoteDisplay
       @classes ||= policy(@event).note_classifications(person_id)
       @notes = @event.member_notes.where(person_id: person_id, classification: @classes)
         .includes(author: { person: :capwatch_member }).order(created_at: :desc, id: :desc).to_a
-      @redact_privileged = warden.session(:user)["show_privileged_notes"] != true
+      @redact_privileged = redact_privileged?
+    end
+
+    def redact_privileged?
+      warden.session(:user)["show_privileged_notes"] != true
     end
 end
