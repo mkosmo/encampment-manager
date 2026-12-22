@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_100000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1363,6 +1363,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_100000) do
     t.datetime "training_published_at"
     t.string "training_mode", default: "organization", null: false
     t.string "published_training_mode", default: "organization", null: false
+    t.string "metar_station", limit: 4
+    t.decimal "weather_latitude", precision: 9, scale: 6
+    t.decimal "weather_longitude", precision: 9, scale: 6
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.index ["slug"], name: "index_events_on_slug", unique: true

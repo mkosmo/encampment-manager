@@ -47,6 +47,7 @@ class EventPolicy < ApplicationPolicy
     manage_training? || (show? && record.staff_assignments.exists?(person_id: user.person_id))
   end
 
+  def manage_safety? = operations.allows?("manage_safety")
   def audit_log? = operations.allows?("audit_log")
   def command_dashboard? = operations.allows?("command_dashboard")
   def accountability? = operations.allows?("dashboard")

@@ -10,6 +10,7 @@
   <% end %>
   <% secondary = "flex min-h-12 grow items-center justify-center gap-1 rounded-md border border-mist px-1 hover:bg-surface sm:grow-0 sm:gap-2 sm:px-3" %>
   <%= link_to "Training schedule", event_training_schedule_path(event), class: secondary %>
+  <%= link_to "Safety", event_safety_dashboard_path(event), class: secondary %>
   <% if permissions.command_dashboard? %>
     <%= link_to event_command_dashboard_path(event), class: secondary do %>
       <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">

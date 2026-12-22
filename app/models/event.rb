@@ -5,6 +5,17 @@ class Event < ApplicationRecord
   has_paper_trail
   has_rich_text :description
 
+  normalizes :metar_station, with: ->(value) { value.strip.upcase.presence }
+  validates :metar_station, format: { with: /\A[A-Z][A-Z0-9]{3}\z/, message: "must be a four-character ICAO identifier" }, allow_nil: true
+  validates :weather_latitude, numericality: { in: -90..90 }, allow_nil: true
+  validates :weather_longitude, numericality: { in: -180..180 }, allow_nil: true
+  validate do
+    if weather_latitude.present? || weather_longitude.present?
+      errors.add(:base, "Enter both latitude and longitude.") unless weather_latitude && weather_longitude
+      errors.add(:base, "Select a METAR station for this location.") unless metar_station
+    end
+  end
+
   BARCODE_TYPES = {
     "Code 93" => "code93", "Code 39" => "code39", "Data Matrix" => "datamatrix",
     "QR" => "qrcode", "Code 128" => "code128"

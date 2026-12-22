@@ -12,7 +12,7 @@ class AuditLog
     "EventPermissionSet" => %w[name],
     "Event" => %w[name start_date end_date training_mode training_published_at published_training_mode
       roster_frozen_at processing_started_at accountability_phase shirt_sizes_locked_at meal_time_zone
-      checklist_barcode_type luggage_barcode_type],
+      checklist_barcode_type luggage_barcode_type metar_station weather_latitude weather_longitude],
     "EventDepartment" => %w[name],
     "ApparelExclusion" => %w[item_key],
     "StaffShirtSize" => %w[size],

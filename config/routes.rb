@@ -82,6 +82,10 @@ Rails.application.routes.draw do
       post :publish
     end
     resources :training_sessions, except: %i[index show], path: "training/sessions"
+    resource :safety_dashboard, path: "safety", only: %i[show update] do
+      get :conditions
+      post :refresh
+    end
     resource :command_dashboard, path: "command", only: :show do
       get :live
       get :display

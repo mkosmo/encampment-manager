@@ -2,9 +2,11 @@ class CommandDashboardsController < ApplicationController
   before_action :load_dashboard
 
   def show
+    @weather = Weather::Report.for(@event)
   end
 
   def display
+    @weather = Weather::Report.for(@event)
     render :show, layout: "command_post"
   end
 

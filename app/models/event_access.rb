@@ -38,7 +38,7 @@ class EventAccess
       end
       keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
       keys.add("details") if keys.include?("override_sign_in")
-      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - Grant::REPORTS.keys - %w[audit_log manage_training command_dashboard lock_shirt_sizes housing count_meals manage_meals]
+      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - Grant::REPORTS.keys - %w[manage_safety audit_log manage_training command_dashboard lock_shirt_sizes housing count_meals manage_meals]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }
