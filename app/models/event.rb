@@ -24,6 +24,7 @@ class Event < ApplicationRecord
   has_many :equipment_issues, dependent: :restrict_with_error
   has_many :arrival_windows, dependent: :restrict_with_error
   has_many :attendees, dependent: :restrict_with_error
+  has_many :meals, dependent: :restrict_with_error
   has_many :attendance_checks, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :event_organizations, dependent: :restrict_with_error

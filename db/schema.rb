@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_010000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1383,6 +1383,36 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_010000) do
     t.index ["sluggable_type", "sluggable_id"], name: "index_friendly_id_slugs_on_sluggable"
   end
 
+  create_table "meal_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "meal_id", null: false
+    t.uuid "user_id", null: false
+    t.uuid "attendee_id"
+    t.uuid "request_id", null: false
+    t.integer "quantity", null: false
+    t.datetime "voided_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attendee_id"], name: "index_meal_entries_on_attendee_id"
+    t.index ["meal_id", "attendee_id"], name: "index_meal_entries_on_meal_id_and_attendee_id", unique: true
+    t.index ["meal_id", "request_id"], name: "index_meal_entries_on_meal_id_and_request_id", unique: true
+    t.index ["user_id"], name: "index_meal_entries_on_user_id"
+    t.check_constraint "quantity > 0 AND (attendee_id IS NULL OR quantity = 1)"
+  end
+
+  create_table "meals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "user_id", null: false
+    t.string "name", null: false
+    t.string "location", null: false
+    t.integer "on_site", null: false
+    t.integer "guests", default: 0, null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_meals_on_event_id"
+    t.index ["user_id"], name: "index_meals_on_user_id"
+  end
+
   create_table "member_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "event_id", null: false
     t.uuid "person_id", null: false
@@ -1395,7 +1425,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_010000) do
     t.index ["author_id"], name: "index_member_notes_on_author_id"
     t.index ["event_id", "person_id", "created_at"], name: "index_member_notes_on_event_id_and_person_id_and_created_at"
     t.index ["person_id"], name: "index_member_notes_on_person_id"
-    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying])"
+    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying]::text[])"
   end
 
   create_table "people", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1579,6 +1609,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_010000) do
   add_foreign_key "event_permission_group_memberships", "people"
   add_foreign_key "event_permission_groups", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "meal_entries", "attendees"
+  add_foreign_key "meal_entries", "meals"
+  add_foreign_key "meal_entries", "users"
+  add_foreign_key "meals", "events"
+  add_foreign_key "meals", "users"
   add_foreign_key "member_notes", "events"
   add_foreign_key "member_notes", "people"
   add_foreign_key "member_notes", "users", column: "author_id"

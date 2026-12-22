@@ -4,6 +4,7 @@ class EventPermissionGrant < ApplicationRecord
   belongs_to :event_permission_set, optional: true
 
   REPORTS = {
+    "meal_headcounts" => "View meal headcount report",
     "flight_rosters" => "View flight rosters",
     "dormitory_rosters" => "View dormitory rosters",
     "door_cards" => "View door cards",
@@ -12,6 +13,8 @@ class EventPermissionGrant < ApplicationRecord
   }.freeze
   CAPABILITIES = {
     **REPORTS,
+    "count_meals" => "Count meals and log meal locations",
+    "manage_meals" => "Open, close, reopen and count meals",
     "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",
@@ -31,6 +34,7 @@ class EventPermissionGrant < ApplicationRecord
     "Accountability" => %w[dashboard details relocate confirm checks delete_checks export],
     "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
+    "Meals" => %w[count_meals manage_meals],
     "Housing" => %w[housing],
     "Reports" => REPORTS.keys,
     "Logistics" => %w[equipment issue receive equipment_directory],
@@ -41,7 +45,7 @@ class EventPermissionGrant < ApplicationRecord
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[housing windows checks delete_checks lock_shirt_sizes]).freeze
+  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[count_meals manage_meals meal_headcounts housing windows checks delete_checks lock_shirt_sizes]).freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze

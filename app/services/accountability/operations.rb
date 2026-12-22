@@ -50,6 +50,7 @@ module Accountability
         arrival_note = [ "Expected late", person.late_note ].compact.join(" · ") if person.expected_late?
         person.assign_attributes(expected_late: false, late_note: nil, arrived_window: nil)
       end
+      arrival_note = "Meal · #{fields[:meal_name]}" if action == "relocate" && fields[:meal_name].present?
       arrival_note = [ exception_note, arrival_note ].compact.join(" · ").presence
       movement = person.movements.create!(user: @user, action: action, location: location, arrival_note: arrival_note,
         responsible_party: fields[:responsible_party], return_due_at: due)

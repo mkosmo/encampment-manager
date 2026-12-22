@@ -1,0 +1,30 @@
+<% content_for :title, "Meals" %>
+<%= event_breadcrumbs %>
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <h1 class="page-heading">Meals</h1>
+  <%= link_to "Meal headcount report", event_reports_meal_headcounts_path(@event), class: "font-bold underline" if policy(@event).meal_headcounts? %>
+</div>
+<% if policy(@event).manage_meals? && !@event.accountability_closed? %>
+  <section class="panel mb-5">
+    <h2>Open a meal</h2>
+    <p class="my-3">Currently <strong><%= @present %> signed in and on site</strong>. Opening saves that count plus any guests.</p>
+    <%= form_with scope: :meal, url: event_meals_path(@event), class: "flex flex-wrap gap-4 items-end" do |f| %>
+      <label class="grid flex-1 gap-1">Meal<%= f.text_field :name, required: true, maxlength: 100, placeholder: "Dinner" %></label>
+      <label class="grid flex-1 gap-1">Location<%= f.text_field :location, required: true, maxlength: 100, placeholder: "Dining hall" %></label>
+      <label class="grid gap-1">Guests<%= f.number_field :guests, min: 0, max: 9999, value: 0, required: true %></label>
+      <%= f.submit "Open meal" %>
+    <% end %>
+  </section>
+<% end %>
+<section class="panel divide-y divide-mist">
+  <% if @meals.empty? %><p>No meals yet.</p><% end %>
+  <% @meals.each do |meal| %>
+    <%= link_to event_meal_path(@event, meal), class: "flex flex-wrap items-center justify-between gap-3 py-4" do %>
+      <div>
+        <strong><%= meal.name %> · <%= meal.location %></strong>
+        <p class="text-sm"><%= meal.created_at.to_fs(:short) %> UTC · <%= meal.closed_at? ? "Closed" : "Open" %></p>
+      </div>
+      <strong><%= @totals.fetch(meal.id, 0) %> served / <%= meal.expected %> expected →</strong>
+    <% end %>
+  <% end %>
+</section>

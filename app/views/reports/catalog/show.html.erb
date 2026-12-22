@@ -19,6 +19,12 @@
         <p class="mt-2 text-sm text-ink">Print room signs on full sheets, half sheets or thermal labels.</p>
       <% end %>
     <% end %>
+    <% if policy(@event).meal_headcounts? %>
+      <%= link_to event_reports_meal_headcounts_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
+        <h2 class="flex items-center justify-between gap-3 group-hover:underline">Meal headcounts <span aria-hidden="true">→</span></h2>
+        <p class="mt-2 text-sm text-ink">Compare expected and served counts, including entries without a CAPID.</p>
+      <% end %>
+    <% end %>
     <% if policy(@event).shirt_order? %>
       <%= link_to event_reports_shirt_order_path(@event), class: "panel group block hover:border-cap hover:no-underline" do %>
         <h2 class="flex items-center justify-between gap-3 group-hover:underline">

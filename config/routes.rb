@@ -54,6 +54,15 @@ Rails.application.routes.draw do
         patch :approve
       end
     end
+    resources :meals, only: %i[index show create] do
+      member do
+        post :record
+        patch :undo
+        patch :close
+        patch :reopen
+        get :live
+      end
+    end
     resources :arrival_windows, only: %i[index create] do
       post :open, on: :member
       patch :assign, on: :collection
@@ -111,6 +120,7 @@ Rails.application.routes.draw do
     resource :apparel_plan, only: %i[edit update]
     get "reports", to: "reports/catalog#show", as: :reports
     namespace :reports do
+      get "meal-headcounts", to: "meals#show", as: :meal_headcounts
       get "shirt-order", to: "shirts#order", as: :shirt_order
       get "shirt-distribution", to: "shirts#distribution", as: :shirt_distribution
       get "dormitory-rosters", to: "housing#rosters", as: :dormitory_rosters
