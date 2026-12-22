@@ -7,6 +7,13 @@
         <span class="text-sm font-semibold"><%= forecast.first.strftime("%d %b %Y") %> – <%= forecast.last.strftime("%d %b %Y") %></span>
       <% end %>
     </div>
+    <% if @limited %>
+      <p role="status" class="font-semibold">Recently refreshed. Please wait one minute between retries.</p>
+    <% end %>
+    <% if forecast.outlook_unavailable %>
+      <p>NWS local forecast unavailable.</p>
+      <%= render "safety_dashboards/retry", source: "outlook", label: "NWS forecast" %>
+    <% end %>
     <% if forecast.periods.any? %>
       <details class="rounded-lg border border-mist p-3">
         <summary class="cursor-pointer font-bold text-cap">NWS local forecast · Updated <%= forecast.updated_at.strftime("%d %b %Y %H:%M %Z") %></summary>
@@ -17,6 +24,7 @@
     <% end %>
     <% if forecast.error %>
       <p><%= forecast.error %></p>
+      <%= render "safety_dashboards/retry", source: "hourly", label: "hourly forecast" if forecast.hourly_requested %>
     <% else %>
       <% hours = forecast.hours %>
       <div class="text-sm">

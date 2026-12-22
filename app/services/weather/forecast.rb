@@ -4,7 +4,7 @@ module Weather
     VARIABLES = (%w[temperature_2m relative_humidity_2m dew_point_2m wind_speed_10m precipitation
       precipitation_probability surface_pressure] + SOLAR.map { |key| "#{key}_instant" }).join(",")
     DAYS = 16
-    attr_reader :periods, :updated_at, :hours, :first, :last, :checked_at, :error, :zone
+    attr_reader :hourly_requested, :outlook_unavailable, :periods, :updated_at, :hours, :first, :last, :checked_at, :error, :zone
 
     def self.params(latitude, longitude)
       return unless Alerts.point(latitude, longitude)
@@ -26,6 +26,7 @@ module Weather
       return unavailable("The selected dates have passed.") if last < today
       return unavailable("Forecasts are available up to 16 days ahead. Check back closer to the event.") if first >= today + DAYS
 
+      @hourly_requested = true
       response = yield
       rows = response&.fetch("hourly", nil)
       return unavailable unless rows.is_a?(Hash) && rows["time"].is_a?(Array)
@@ -43,6 +44,7 @@ module Weather
     end
 
     def add_outlook(properties)
+      @outlook_unavailable = true
       return unless properties.is_a?(Hash) && properties["periods"].is_a?(Array)
 
       @updated_at = Time.iso8601(properties.fetch("updateTime")).in_time_zone(zone)
@@ -55,6 +57,7 @@ module Weather
 
         [ start_time, period.fetch("detailedForecast") ]
       end
+      @outlook_unavailable = false
     rescue ArgumentError, TypeError, KeyError
       @periods = []
     end

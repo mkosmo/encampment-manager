@@ -81,6 +81,68 @@ class WeatherReportTest < ActiveSupport::TestCase
     clear_weather_cache(key)
   end
 
+  test "a manual retry calls only the selected source even with unrelated cache misses" do
+    event = Event.new(metar_station: "KZZZ", weather_latitude: 35, weather_longitude: -97,
+      start_date: Date.current + 2, end_date: Date.current + 3)
+    keys = []
+    retry_feed = lambda do |source|
+      requests = []
+      report = Weather::Report.new(only: source)
+      report.define_singleton_method(:request) do |endpoint, params|
+        requests << endpoint
+        keys << [ "weather-v1", endpoint, params ]
+        case endpoint
+        when Weather::Report::METAR
+          [ { "icaoId" => "KZZZ", "temp" => 25, "dewp" => 15, "wspd" => 4, "obsTime" => Time.current.to_i } ]
+        when %r{/points/}
+          { "properties" => { "gridId" => "OUN", "gridX" => 4, "gridY" => 9 } }
+        end
+      end
+      if Weather::Report::CURRENT_SOURCES.include?(source)
+        report.call(event, force: true)
+      else
+        report.forecast(event, force: true)
+      end
+      requests
+    end
+
+    assert_equal [ Weather::Report::METAR ], retry_feed.call("metar")
+    assert_empty retry_feed.call("metar")
+    assert_equal [ Weather::Report::NWS ], retry_feed.call("alerts")
+    assert_equal [ Weather::Report::FORECAST ], retry_feed.call("solar")
+    assert_equal [ Weather::Report::FORECAST ], retry_feed.call("hourly")
+    assert_equal [ "https://api.weather.gov/points/35.0000,-97.0000",
+      "https://api.weather.gov/gridpoints/OUN/4,9/forecast" ], retry_feed.call("outlook")
+  ensure
+    keys.each { |key| clear_weather_cache(key) }
+  end
+
+  test "forecast retry can use station coordinates after the observation expires" do
+    event = Event.new(metar_station: "KZZY", start_date: Date.current + 10, end_date: Date.current + 11)
+    keys = []
+    calls = []
+    %w[metar hourly].each do |source|
+      report = Weather::Report.new(only: source)
+      report.define_singleton_method(:request) do |endpoint, params|
+        keys << [ "weather-v1", endpoint, params ]
+        calls << endpoint
+        next unless endpoint == Weather::Report::METAR
+
+        [ { "icaoId" => "KZZY", "lat" => 37, "lon" => -99, "obsTime" => Time.current.to_i, "temp" => 10 } ]
+      end
+      if source == "metar"
+        report.call(event, force: true)
+        travel 6.minutes
+      else
+        report.forecast(event, force: true)
+      end
+    end
+    assert_equal [ Weather::Report::METAR, Weather::Report::FORECAST ], calls
+  ensure
+    Weather::Report.cache.delete([ "weather-station", "KZZY" ])
+    keys.each { |key| clear_weather_cache(key) }
+  end
+
   private
     def clear_weather_cache(key)
       Weather::Report.cache.delete(key)

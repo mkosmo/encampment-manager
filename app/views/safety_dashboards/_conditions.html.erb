@@ -3,6 +3,9 @@
               "Yellow" => "bg-yellow-300 text-black", "Red" => "bg-red-700 text-white", "Black" => "bg-black text-white",
               low: "bg-sky-100 text-sky-950", moderate: "bg-amber-200 text-black",
               high: "bg-red-700 text-white", extreme: "bg-red-950 text-white" } %>
+<% if @limited %>
+  <p role="status" class="mb-2 font-semibold">Recently refreshed. Please wait one minute between retries.</p>
+<% end %>
 <% if weather.station && !compact %>
   <%= render "safety_dashboards/alerts", alerts: weather.alerts %>
 <% end %>
@@ -13,6 +16,7 @@
     <%= weather.error || "Weather location not configured." %>
     <% if weather.observed_at %>METAR observed <%= weather.observed_at.strftime("%d %b %Y %H:%M UTC") %><% end %>
   </p>
+  <%= render "safety_dashboards/retry", source: "metar", label: "METAR" if weather.station %>
 <% else %>
   <% light_wind = weather.mph && weather.mph <= 3 && weather.air <= 50 %>
   <% heat = weather.heat %>
@@ -43,6 +47,12 @@
     <% end %>
   </dl>
   <%= render "safety_dashboards/observation", weather: weather %>
+  <% if !weather.humidity || !weather.mph || !weather.raw_metar %>
+    <%= render "safety_dashboards/retry", source: "metar", label: "METAR" %>
+  <% end %>
+  <% if weather.air >= 32 && weather.humidity && weather.mph && !weather.wbgt %>
+    <%= render "safety_dashboards/retry", source: "solar", label: "solar data" %>
+  <% end %>
   <%= render "safety_dashboards/guidance", heat: heat, cold: cold %>
   <div class="mt-4 space-y-2 text-sm">
     <p>Use an on-site WBGT meter for activity decisions. The estimate combines

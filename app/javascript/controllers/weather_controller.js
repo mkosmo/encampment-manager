@@ -29,7 +29,8 @@ export default class extends Controller {
       const response = await fetch(this.urlValue, { headers: { "X-Background-Poll": "1" }, cache: "no-store", signal: request.signal })
       if (!response.ok || response.redirected) throw new Error()
       const html = await response.text()
-      if (this.element.isConnected) this.reportTarget.innerHTML = html
+      const target = this.reportTarget.querySelector("#station_conditions") || this.reportTarget
+      if (this.element.isConnected) target.innerHTML = html
     } catch {
       if (this.element.isConnected) this.reportTarget.textContent = "Weather unavailable. Verify local conditions."
     } finally {

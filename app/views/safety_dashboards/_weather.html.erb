@@ -5,6 +5,12 @@
     <%= @display ? "Weather" : link_to("Weather", event_safety_dashboard_path(@event), class: "underline") %>
   <% end %>
   <div data-weather-target="report" aria-live="polite" class="<%= "flex flex-wrap items-center gap-2" if compact %>">
-    <%= render "safety_dashboards/conditions", weather: weather, compact: compact %>
+    <% if compact %>
+      <%= render "safety_dashboards/conditions", weather: weather, compact: true %>
+    <% else %>
+      <%= turbo_frame_tag "station_conditions" do %>
+        <%= render "safety_dashboards/conditions", weather: weather, compact: false %>
+      <% end %>
+    <% end %>
   </div>
 </section>

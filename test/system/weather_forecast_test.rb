@@ -33,6 +33,11 @@ class WeatherForecastTest < ApplicationSystemTestCase
     Weather::Report.cache.write(outlook, { "properties" => { "updateTime" => Time.current.iso8601, "periods" => [ period ] } })
     visit event_safety_dashboard_path(event)
     assert_text "KXYZ · METAR"
+    cooldown = [ "manual-refresh", *metar ]
+    Weather::Report.cache.write(cooldown, true)
+    click_button "Retry METAR"
+    assert_text "Please wait one minute between retries."
+    assert_selector "h1", text: "Safety dashboard"
     assert_text "Observed"
     assert_text "Received by Aviation Weather Center"
     assert_text "Hourly model data retrieved"
@@ -58,6 +63,6 @@ class WeatherForecastTest < ApplicationSystemTestCase
     summary.click
     assert_no_selector "button[data-action='forecast#inspectRisk']"
   ensure
-    [ key, metar, alerts, location, outlook ].compact.each { |cache_key| Weather::Report.cache.delete(cache_key) }
+    [ key, metar, alerts, location, outlook, cooldown ].compact.each { |cache_key| Weather::Report.cache.delete(cache_key) }
   end
 end

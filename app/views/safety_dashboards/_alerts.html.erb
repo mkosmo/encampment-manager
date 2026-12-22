@@ -15,6 +15,7 @@
   <% end %>
   <% unless alerts&.complete? %>
     <p class="mt-2 font-bold">NWS alerts unavailable or incomplete. Check the National Weather Service directly.</p>
+    <%= render "safety_dashboards/retry", source: "alerts", label: "NWS alerts" if alerts %>
   <% end %>
   <% if alerts&.complete? && alerts.items.empty? %>
     <p class="mt-2">No active watches, warnings or advisories for this location.</p>

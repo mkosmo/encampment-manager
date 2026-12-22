@@ -65,9 +65,15 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
     Weather::Report.cache.write(key, [])
     get @path
     assert_select "button", text: "Refresh weather"
+    assert_select "button", text: "Retry METAR"
+    post retry_source_event_safety_dashboard_path(@event, source: "unknown")
+    assert_response :bad_request
     grant.destroy!
     get @path
     assert_select "button", text: "Refresh weather", count: 0
+    assert_select "button", text: "Retry METAR", count: 0
+    post retry_source_event_safety_dashboard_path(@event, source: "metar")
+    assert_response :forbidden
     post refresh_event_safety_dashboard_path(@event)
     assert_response :forbidden
     Weather::Report.cache.delete(key)

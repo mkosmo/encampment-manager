@@ -11,6 +11,13 @@ module Weather
     MANUAL_COOLDOWN = 60.seconds
     LOCAL_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 2.megabytes)
 
+    CURRENT_SOURCES = %w[metar alerts solar].freeze
+    FORECAST_SOURCES = %w[hourly outlook].freeze
+
+    def initialize(only: nil)
+      @only = only
+    end
+
     def refresh_limited? = !!@refresh_limited
 
     def self.cache
@@ -27,9 +34,9 @@ module Weather
 
       metar = observation(station, force)
       report = temperatures(event, metar, force)
-      point = Alerts.point(event.weather_latitude || metar&.dig("lat"), event.weather_longitude || metar&.dig("lon"))
+      point = Alerts.point(*coordinates(event, metar))
       if point
-        data = fetch(NWS, force, point: point, status: "actual")
+        data = fetch("alerts", NWS, force, point: point, status: "actual")
         report.alerts = Alerts.new(point, data)
       end
       report
@@ -39,10 +46,9 @@ module Weather
       point = nil
       forecast = Forecast.new(event) do
         station = observation(event.metar_station, false) unless event.weather_latitude
-        lat = event.weather_latitude || station&.dig("lat")
-        lon = event.weather_longitude || station&.dig("lon")
+        lat, lon = coordinates(event, station)
         point = Alerts.point(lat, lon)
-        fetch(FORECAST, force, Forecast.params(lat, lon)) if point
+        fetch("hourly", FORECAST, force, Forecast.params(lat, lon)) if point
       end
       if point && forecast.first <= forecast.zone.today + 7
         forecast.add_outlook(outlook(point, force))
@@ -52,18 +58,39 @@ module Weather
 
     private
       def outlook(point, force)
-        location = fetch("https://api.weather.gov/points/#{point}", false, {})
-        grid = location["properties"] if location.is_a?(Hash)
-        return unless grid.is_a?(Hash) && grid["gridId"].to_s.match?(/\A[A-Z]{3}\z/)
-        return unless %w[gridX gridY].all? { |key| grid[key].is_a?(Integer) }
+        endpoint = "https://api.weather.gov/points/#{point}"
+        # A failed grid lookup must also be retryable, without refetching a valid grid.
+        location = self.class.cache.read([ "weather-v1", endpoint, {} ])
+        unless valid_grid?(location)
+          location = fetch("outlook", endpoint, force, {})
+        end
+        return unless valid_grid?(location)
+
+        grid = location["properties"]
 
         path = "#{grid["gridId"]}/#{grid["gridX"]},#{grid["gridY"]}"
-        data = fetch("https://api.weather.gov/gridpoints/#{path}/forecast", force, {})
+        data = fetch("outlook", "https://api.weather.gov/gridpoints/#{path}/forecast", force, {})
         data["properties"] if data.is_a?(Hash)
       end
 
+      def valid_grid?(location)
+        grid = location["properties"] if location.is_a?(Hash)
+        grid.is_a?(Hash) && grid["gridId"].to_s.match?(/\A[A-Z]{3}\z/) &&
+          %w[gridX gridY].all? { |key| grid[key].is_a?(Integer) }
+      end
+
+      # Station coordinates outlive an observation. Never reuse expired readings.
+      def coordinates(event, metar)
+        return [ event.weather_latitude, event.weather_longitude ] if event.weather_latitude
+
+        point = metar&.values_at("lat", "lon")
+        return point if point && Alerts.point(*point)
+
+        self.class.cache.read([ "weather-station", event.metar_station ]) || [ nil, nil ]
+      end
+
       def observation(station, force)
-        observations = fetch(METAR, force, ids: station, format: "json")
+        observations = fetch("metar", METAR, force, ids: station, format: "json")
         Array(observations).select do |row|
           row.is_a?(Hash) && row["icaoId"] == station && row["obsTime"].is_a?(Numeric)
         end.max_by { |row| row["obsTime"] }
@@ -76,15 +103,18 @@ module Weather
         return report unless report.longitude.is_a?(Numeric) && report.longitude.between?(-180, 180)
 
         # A coarse grid is sufficient for radiation. Do not send event identifiers.
-        data = fetch(FORECAST, force, latitude: report.latitude.to_f.round(2), longitude: report.longitude.to_f.round(2),
+        data = fetch("solar", FORECAST, force, latitude: report.latitude.to_f.round(2), longitude: report.longitude.to_f.round(2),
           current: VARIABLES, timeformat: "unixtime")
         return report unless data.is_a?(Hash) && data["current"].is_a?(Hash)
 
         Conditions.new(event, metar, data["current"])
       end
 
-      def fetch(endpoint, force, params)
+      def fetch(source, endpoint, force, params)
         key = [ "weather-v1", endpoint, params ]
+        # Rebuild the panel from cache without initiating unrelated requests.
+        return self.class.cache.read(key) if @only && source != @only
+
         # Serialize cache checks across workers sharing a station or solar grid point.
         lock_id = Digest::SHA256.digest(key.to_json).unpack1("q>")
         ApplicationRecord.transaction do
@@ -102,6 +132,10 @@ module Weather
           ttl = params[:hourly] ? HOURLY_FORECAST_TTL : CURRENT_TTL
           cache.fetch(key, force: force, expires_at: ttl.from_now) do
             result = request(endpoint, params)
+            if endpoint == METAR && result.is_a?(Array)
+              station = result.find { |row| row.is_a?(Hash) && row["icaoId"] == params[:ids] && Alerts.point(row["lat"], row["lon"]) }
+              cache.write([ "weather-station", params[:ids] ], station.values_at("lat", "lon"), expires_in: 1.day) if station
+            end
             result["checked_at"] = Time.current.to_i if (endpoint == NWS || params[:hourly]) && result.is_a?(Hash)
             # Failed manual attempts also count, so an outage cannot trigger rapid retries.
             cache.write(cooldown, true, expires_in: MANUAL_COOLDOWN) if force

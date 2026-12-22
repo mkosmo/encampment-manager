@@ -16,6 +16,23 @@ class SafetyDashboardsController < ApplicationController
     @forecast = Weather::Report.new.forecast(@event)
   end
 
+  def retry_source
+    source = params[:source]
+    report = Weather::Report.new(only: source)
+    if Weather::Report::CURRENT_SOURCES.include?(source)
+      @weather = report.call(@event, force: true)
+      template = :retry_source
+    elsif Weather::Report::FORECAST_SOURCES.include?(source)
+      @forecast = report.forecast(@event, force: true)
+      template = :forecast
+    else
+      return head :bad_request
+    end
+
+    @limited = report.refresh_limited?
+    render template, formats: [ :html ]
+  end
+
   def refresh
     report = Weather::Report.new
     report.call(@event, force: true)
@@ -38,6 +55,6 @@ class SafetyDashboardsController < ApplicationController
     def load_event
       no_store
       @event = authorize Event.friendly.find(params[:event_id]), :show?
-      authorize @event, :manage_safety? if %w[edit update refresh].include?(action_name)
+      authorize @event, :manage_safety? if %w[edit update refresh retry_source].include?(action_name)
     end
 end
