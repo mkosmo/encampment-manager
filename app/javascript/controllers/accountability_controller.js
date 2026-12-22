@@ -63,7 +63,7 @@ export default class extends Controller {
       }
     }
     try {
-      const response = await fetch(url, { signal: request.signal, cache: "no-store" })
+      const response = await fetch(url, { signal: request.signal, headers: this.pendingPage ? {} : { "X-Background-Poll": "1" }, cache: "no-store" })
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         window.location.reload()
         return

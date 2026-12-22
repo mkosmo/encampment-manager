@@ -18,7 +18,7 @@ export default class extends Controller {
     this.request = new AbortController()
     const timeout = setTimeout(() => this.request?.abort(), 12000)
     try {
-      const response = await fetch(this.urlValue, { cache: "no-store", signal: this.request.signal })
+      const response = await fetch(this.urlValue, { headers: { "X-Background-Poll": "1" }, cache: "no-store", signal: this.request.signal })
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         window.location.reload()
         return

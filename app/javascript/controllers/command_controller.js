@@ -35,7 +35,7 @@ export default class extends Controller {
     const request = this.request = new AbortController()
     const timeout = setTimeout(() => request.abort(), 12000)
     try {
-      const response = await fetch(this.urlValue, { cache: "no-store", signal: request.signal })
+      const response = await fetch(this.urlValue, { headers: { "X-Background-Poll": "1" }, cache: "no-store", signal: request.signal })
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         this.reportTarget.replaceChildren()
         this.connectionTarget.textContent = "Access ended. Reload to sign in."

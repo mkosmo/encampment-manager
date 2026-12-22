@@ -83,7 +83,7 @@ export default class extends Controller {
     this.request?.abort()
     const request = this.request = new AbortController()
     try {
-      const response = await fetch(this.urlValue, { signal: request.signal, cache: "no-store" })
+      const response = await fetch(this.urlValue, { signal: request.signal, headers: { "X-Background-Poll": "1" }, cache: "no-store" })
       if (!response.ok || response.redirected) throw new Error()
       const html = await response.text()
       if (request.signal.aborted || this.pending.length) return

@@ -26,7 +26,7 @@ export default class extends Controller {
     const request = this.request = new AbortController()
     const timeout = setTimeout(() => request.abort(), 20000)
     try {
-      const response = await fetch(this.urlValue, { cache: "no-store", signal: request.signal })
+      const response = await fetch(this.urlValue, { headers: { "X-Background-Poll": "1" }, cache: "no-store", signal: request.signal })
       if (!response.ok || response.redirected) throw new Error()
       const html = await response.text()
       if (this.element.isConnected) this.reportTarget.innerHTML = html
