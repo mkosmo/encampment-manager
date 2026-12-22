@@ -30,6 +30,7 @@
       <p class="mt-3 text-sm">Some samples lack timing distributions. Narrow the selection to see percentiles.</p>
     <% end %>
   </section>
+  <%= render "percentile_trend", report: report %>
   <div class="grid gap-4 md:grid-cols-2">
     <% [[:requests, "Requests", ""], [:average, "Average response", " ms"]].each do |metric, label, unit| %>
       <% peak = report.timeline.map { |point| point.public_send(metric) }.max %>

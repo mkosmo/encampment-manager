@@ -605,6 +605,9 @@ The monitor stores counts of response durations in tenths of a millisecond in ea
 action summary. The report merges these counts and uses the nearest rank for p50,
 p90, p95 and p99. Each request has equal weight. Time filters use sample completion
 times. A dash means the selection includes samples without complete histograms.
+The trend chart calculates each percentile independently within each interval.
+Tap the chart or use the slider to inspect the time, request count and all four
+percentiles. Gaps mark intervals without complete coverage.
 Memory and database waits are snapshots taken when a worker reports.
 
 The production monitor writes one aggregate per active worker roughly every minute.

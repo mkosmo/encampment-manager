@@ -20,6 +20,9 @@ class PerformanceSystemTest < ApplicationSystemTestCase
     page.execute_script("document.dispatchEvent(new Event('visibilitychange'))")
     assert_selector "tbody td", text: "240.0 ms", wait: 6
     assert_selector "dd", text: "180.0 ms"
+    assert_selector "[data-percentile-trend-target=readout]", text: "p95 300.0 ms"
+    find("input[type=range]").send_keys(:home)
+    assert_selector "[data-percentile-trend-target=readout]", text: "No percentile data"
     page.current_window.resize_to(375, 850)
     assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
   ensure

@@ -19,7 +19,8 @@ class WebPerformanceReport
       @total_ms += row.fetch("total_ms")
       @db_ms += row.fetch("mean_db_ms") * row.fetch("requests")
       @percentiles = nil
-      row["histogram"]&.each { |ticks, count| @histogram[ticks.to_i] += count }
+      # JSON keys are strings. Convert distinct ticks only once when ranking.
+      @histogram.merge!(row["histogram"]) { |_, count, added| count + added } if row["histogram"]
       @slowest = [ slowest, row.fetch("max_ms") ].max
     end
 
@@ -42,10 +43,10 @@ class WebPerformanceReport
 
         results = {}
         cumulative = 0
-        @histogram.keys.sort.each do |ticks|
+        @histogram.keys.sort_by!(&:to_i).each do |ticks|
           cumulative += @histogram.fetch(ticks)
           while (level = LEVELS[results.size]) && cumulative * 100 >= level * requests
-            results[level] = ticks / 10.0
+            results[level] = ticks.to_i / 10.0
           end
           break if results.size == LEVELS.size
         end

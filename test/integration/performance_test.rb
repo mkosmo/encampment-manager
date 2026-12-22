@@ -45,7 +45,8 @@ class PerformanceTest < ActionDispatch::IntegrationTest
     get admin_performance_path
     assert_response :success
     assert_select "td", "100.0 ms"
-    assert_select "[data-performance-target=metrics] svg", count: 2
+    assert_select "[data-performance-target=metrics] svg[role=img]", count: 3
+    assert_select "[data-percentile-trend-target=readout]", /p95 350.0 ms/
     assert_select "tbody tr", count: 1
     assert_select "a", "PID worker-b"
     get admin_performance_path(minutes: 360, sort: "requests", worker: "worker-a", route: "Meals#show", live: 1)
