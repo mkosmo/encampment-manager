@@ -75,6 +75,7 @@ class AttendeesController < AccountabilityBaseController
     def update_attendee(*permissions)
       change do
         @attendee = @event.attendees.find_by_url!(params.expect(:id))
+        @changed_attendees = [ @attendee ]
         unless permissions.any? { |key| permitted?(key, @attendee) }
           raise Pundit::NotAuthorizedError
         end

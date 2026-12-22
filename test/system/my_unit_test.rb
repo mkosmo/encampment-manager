@@ -29,7 +29,7 @@ class MyUnitTest < ApplicationSystemTestCase
     find("summary", text: "View or add notes").click
     fill_in "New note", with: "Needs a replacement tag"
     fill_in "Current location", with: "Classroom"
-    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all, count: 2
     event.attendees.find_by!(person: user.person).update!(status: "present")
     broadcast_change(event)
     assert_text "2 signed in on site", wait: 6
@@ -55,7 +55,7 @@ class MyUnitTest < ApplicationSystemTestCase
     click_button "Mark present"
     assert_text "Marked 1 present"
     assert_equal "Classroom", attendee.reload.location
-    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all, count: 2
     event.attendees.find_by!(person: user.person).update!(status: "absent")
     broadcast_change(event)
     assert_text "1 member · 1 signed in on site · 1 no-show", wait: 6
@@ -68,7 +68,6 @@ class MyUnitTest < ApplicationSystemTestCase
 
   private
     def broadcast_change(event)
-      Turbo::StreamsChannel.broadcast_update_to(event, :accountability, target: "accountability-signal",
-        html: '<span data-accountability-target="signal"></span>')
+      Accountability::Updates.broadcast(event, attendees: event.attendees)
     end
 end

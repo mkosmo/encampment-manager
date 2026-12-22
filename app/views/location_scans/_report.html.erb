@@ -14,7 +14,13 @@
     <h3 class="mt-4 rounded-md bg-surface p-2 font-bold break-words"><%= group.first.location.presence || "Unknown location" %> · <%= group.size %></h3>
     <% group.each do |a| %>
       <% profile = @profiles.fetch(a.person_id) %>
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
+      <% version = live_row_key(a.id, a.lock_version, a.to_param, profile.name, profile.capid, profile.organization,
+        @location.present?, @scans[a.id], permitted?("details", a)) %>
+      <% if known_live_row?(version) %>
+        <template data-keep-row="<%= version %>"></template>
+        <% next %>
+      <% end %>
+      <div data-live-row="<%= version %>" id="live_<%= a.id %>" class="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
         <div>
           <strong><%= link_to_if permitted?("details", a), profile.name, event_attendee_path(@event, a), class: "underline" %></strong>
           <%= profile.capid %>

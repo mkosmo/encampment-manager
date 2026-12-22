@@ -25,12 +25,14 @@ class MyUnitsController < AccountabilityBaseController
 
       pending = entries(check, unit.attendees.values)
       allowed = markable(unit, pending)
+      @changed_attendees = []
       selected.each do |value|
         id, revision = value.to_s.split(":", 2)
         attendee = allowed[id]
         raise Pundit::NotAuthorizedError unless attendee
         raise ArgumentError, "Attendance changed. Review the roster again." unless revision == attendee.lock_version.to_s
 
+        @changed_attendees << attendee
         if pending[id]&.status == "pending" && permitted?("confirm", attendee)
           operations.confirm!(check.id, attendee, location)
           confirmed += 1

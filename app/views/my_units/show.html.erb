@@ -7,7 +7,10 @@
 <section class="panel" data-controller="unit-roster"
     data-unit-roster-url-value="<%= event_my_unit_path(@event, unit: params[:unit], live: 1) %>"
     data-action="visibilitychange@document->unit-roster#refresh">
-  <%= turbo_stream_from @event, :accountability %>
+  <%= turbo_stream_from @event, :unit_structure %>
+  <% (params[:unit].present? ? [params[:unit]] : policy(@event).my_unit_roots).each do |root| %>
+    <%= turbo_stream_from @event, :unit_updates, root %>
+  <% end %>
   <div hidden id="accountability-signal" data-unit-roster-target="signal"></div>
   <div class="grid gap-3 md:grid-cols-2">
     <%= form_with url: event_my_unit_path(@event), method: :get do |f| %>

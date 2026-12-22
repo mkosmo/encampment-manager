@@ -38,13 +38,7 @@ class AccountabilityBaseController < ApplicationController
 
         yield current
       end
-      # Only broadcast an invalidation. Every dashboard refresh rechecks access.
-      ActiveRecord.after_all_transactions_commit do
-        Turbo::StreamsChannel.broadcast_update_to(@event, :accountability, target: "accountability-signal",
-          html: '<span data-accountability-target="signal"></span>')
-      rescue StandardError => error
-        Rails.logger.warn("Accountability broadcast failed (#{error.class})")
-      end
+      Accountability::Updates.publish(@event, attendees: @changed_attendees)
     end
 
     def roster

@@ -25,7 +25,14 @@
 <p hidden class="mt-3" data-unit-roster-target="empty">No matching members.</p>
 <% @rows.each do |person, name, roles, attendee| %>
   <% entry = @entries[attendee&.id] %>
-  <article id="unit_member_<%= person.id %>" class="border-t border-mist py-3" data-unit-roster-target="row" data-search="<%= [name, person.capid, *roles].compact.join(" ") %>">
+  <% version = live_row_key(person.id, person.capid, name, roles, attendee&.id, attendee&.lock_version,
+    @check&.id, entry&.status, entry&.confirmed_at, @markable.key?(attendee&.id),
+    attendee && permitted?("details", attendee), policy(@event).member_notes?(person.id)) %>
+  <% if known_live_row?(version) %>
+    <template data-keep-row="<%= version %>"></template>
+    <% next %>
+  <% end %>
+  <article data-live-row="<%= version %>" id="unit_member_<%= person.id %>" class="border-t border-mist py-3" data-unit-roster-target="row" data-search="<%= [name, person.capid, *roles].compact.join(" ") %>">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0 break-words">
         <% if @markable.key?(attendee&.id) %>

@@ -54,6 +54,9 @@ env:
 <% end %>
     DB_HOST: encampment_manager-db
     SOLID_QUEUE_IN_PUMA: true
+    WEB_CONCURRENCY: 2
+    RAILS_MAX_THREADS: 5
+    JOB_CONCURRENCY: 1
 
 aliases:
   console: app exec --interactive --reuse "bin/rails console"

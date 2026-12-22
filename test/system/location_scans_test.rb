@@ -55,7 +55,7 @@ class LocationScansTest < ApplicationSystemTestCase
     input.send_keys("05678", :enter)
     assert_text "Saved 01234"
     assert_text "Saved 05678"
-    assert_text "Not scanned (0)"
+    assert_text "Not scanned (0)", wait: 6
     assert_field "scan_code", with: ""
   ensure
     page.current_window.resize_to(1400, 1400)

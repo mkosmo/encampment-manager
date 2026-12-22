@@ -1,3 +1,4 @@
+import { LiveUpdates } from "live_updates"
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
@@ -6,18 +7,11 @@ export default class extends Controller {
 
   connect() {
     if (this.hasFullscreenTarget) this.fullscreenTarget.hidden = !document.fullscreenEnabled
-    this.observer = new MutationObserver(() => {
-      clearTimeout(this.delay)
-      this.delay = setTimeout(() => this.refresh(), 300)
-    })
-    this.observer.observe(this.signalTarget, { childList: true })
-    this.timer = setInterval(() => this.refresh(), 15000)
+    this.live = new LiveUpdates(this)
   }
 
   disconnect() {
-    this.observer.disconnect()
-    clearInterval(this.timer)
-    clearTimeout(this.delay)
+    this.live.stop()
     this.request?.abort()
   }
 
@@ -39,8 +33,7 @@ export default class extends Controller {
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         this.reportTarget.replaceChildren()
         this.connectionTarget.textContent = "Access ended. Reload to sign in."
-        clearInterval(this.timer)
-        this.observer.disconnect()
+        this.live.stop()
         return
       }
       if (!response.ok) throw new Error("Refresh failed")

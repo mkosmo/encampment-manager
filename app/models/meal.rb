@@ -39,6 +39,7 @@ class Meal < ApplicationRecord
 
       Accountability::Operations.new(event, operator).move!(attendee, movement: "relocate", location: location, meal_name: name)
       entries.create!(user: operator, attendee: attendee, quantity: 1, request_id: token)
+      yield attendee if block_given?
       "Counted #{attendee.name}."
     else
       quantity = Integer(fields[:quantity].to_s, 10, exception: false)

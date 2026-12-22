@@ -50,17 +50,11 @@ class MealsController < ApplicationController
   end
 
   def record
+    scanned = nil
     message = change(:count_meals?) do
-      @meal.record!(current_user, params[:token], params.permit(:scan_code, :quantity))
+      @meal.record!(current_user, params[:token], params.permit(:scan_code, :quantity)) { |attendee| scanned = attendee }
     end
-    if params.key?(:scan_code)
-      ActiveRecord.after_all_transactions_commit do
-        Turbo::StreamsChannel.broadcast_update_to(@event, :accountability, target: "accountability-signal",
-          html: '<span data-accountability-target="signal"></span>')
-      rescue StandardError => error
-        Rails.logger.warn("Meal location broadcast failed (#{error.class})")
-      end
-    end
+    Accountability::Updates.publish(@event, attendees: [ scanned ]) if scanned
     respond_to do |format|
       format.json { render json: { message: message } }
       format.html { redirect_to event_meal_path(@event, @meal), notice: message, status: :see_other }

@@ -1,3 +1,5 @@
+import { Turbo } from "@hotwired/turbo-rails"
+import { LiveUpdates, prepareRows, rowHeaders, unchanged } from "live_updates"
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
@@ -5,20 +7,18 @@ export default class extends Controller {
   static values = { url: String }
 
   connect() {
-    this.tick = setInterval(() => this.refresh(), 15000)
+    this.live = new LiveUpdates(this)
     this.stamp()
   }
 
   disconnect() {
-    clearInterval(this.tick)
+    this.live.stop()
     clearTimeout(this.searchTimer)
-    clearTimeout(this.timer)
     this.request?.abort()
   }
 
-  signalTargetConnected() {
-    clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.refresh(), 250)
+  schedule() {
+    this.live.schedule()
   }
 
   stamp() {
@@ -63,7 +63,7 @@ export default class extends Controller {
       }
     }
     try {
-      const response = await fetch(url, { signal: request.signal, headers: this.pendingPage ? {} : { "X-Background-Poll": "1" }, cache: "no-store" })
+      const response = await fetch(url, { signal: request.signal, headers: this.pendingPage ? {} : rowHeaders(this.reportTarget), cache: "no-store" })
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         window.location.reload()
         return
@@ -82,7 +82,10 @@ export default class extends Controller {
       const inputs = Array.from(panel.querySelectorAll("input[type=text],select[data-accountability-target]"))
       const values = inputs.map(input => [input.id || input.dataset.accountabilityTarget, input.value, input === focus])
       const caret = focus?.selectionStart
-      panel.innerHTML = html
+      const next = prepareRows(panel, html)
+      Turbo.morphChildren(panel, next.content, {
+        callbacks: { beforeNodeMorphed: (current, incoming) => !unchanged(current, incoming) }
+      })
       for (const [key, value, focused] of values) {
         const input = panel.querySelector("#" + key) || panel.querySelector('[data-accountability-target="' + key + '"]')
         if (!input) continue

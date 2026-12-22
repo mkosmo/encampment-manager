@@ -15,6 +15,47 @@ class CommandDashboardTest < ActionDispatch::IntegrationTest
     @path = event_command_dashboard_path(@event)
   end
 
+  test "shared command counts refresh after an attendee changes" do
+    cache = ActiveSupport::Cache::MemoryStore.new
+    Accountability::Roster.new(@event).freeze!
+    assert_equal 0, CommandDashboard.new(@event, cache: cache).counts["present"]
+    assert_equal 0, CommandDashboard.new(@event, cache: cache).counts["present"]
+    @event.attendees.first.update!(status: "present")
+    assert_equal 1, CommandDashboard.new(@event, cache: cache).counts["present"]
+  end
+
+  test "roster updates reach the event and ancestors but skip sibling flights" do
+    squadron = @event.event_organizations.create!(name: "Squadron")
+    flight = @event.event_organizations.create!(name: "Alpha", parent: squadron)
+    sibling = @event.event_organizations.create!(name: "Bravo", parent: squadron)
+    @event.staff_assignments.sole.update!(event_organization: flight)
+    Accountability::Roster.new(@event).freeze!
+    streams = []
+    collect = ->(notification) { streams << notification.payload[:broadcasting] }
+    ActiveSupport::Notifications.subscribed(collect, "broadcast.action_cable") do
+      Accountability::Updates.broadcast(@event, attendees: @event.attendees)
+    end
+    prefix = @event.to_gid_param
+    assert_includes streams, "#{prefix}:accountability"
+    assert_includes streams, "#{prefix}:unit_updates:#{flight.id}"
+    assert_includes streams, "#{prefix}:unit_updates:#{squadron.id}"
+    assert_not_includes streams, "#{prefix}:unit_updates:#{sibling.id}"
+    assert_equal 3, streams.size
+  end
+
+  test "live accountability returns only changed rows and keeps aggregate totals" do
+    Accountability::Roster.new(@event).freeze!
+    path = live_event_accountability_path(@event)
+    get path
+    versions = css_select("[data-live-row]").map { |row| row["data-live-row"] }
+    assert_equal 2, versions.size
+    @event.attendees.find_by!(person: @staff).update!(status: "present", location: "Dining hall")
+    get path, headers: { "X-Background-Poll" => "1", "X-Roster-Versions" => versions.join(",") }
+    assert_select "[data-live-row]", count: 1, text: /Dining hall/
+    assert_select "template[data-keep-row]", count: 1
+    assert_not_empty css_select("#attendee-list")
+  end
+
   test "preparation does not imply a zero headcount" do
     get @path
     assert_response :success

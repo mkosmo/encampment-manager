@@ -1,7 +1,7 @@
 <% content_for :title, "Location scans" %>
 <%= event_breadcrumbs(["Accountability", event_accountability_path(@event)]) %>
 <section data-controller="accountability location-scan"
-  data-action="location-scan:saved->accountability#refresh visibilitychange@document->accountability#refresh"
+  data-action="location-scan:saved->accountability#schedule visibilitychange@document->accountability#refresh"
   data-accountability-url-value="<%= event_location_scan_path(@event, @filters.merge(live: 1, view: @view)) %>">
   <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
     <h1 class="page-heading">Location scans</h1>

@@ -48,6 +48,7 @@ class LocationScansController < AccountabilityBaseController
       end
 
       require_permission!("relocate", attendee)
+      @changed_attendees = [ attendee ]
       operations.move!(attendee, movement: "relocate", location: location, location_scan: true)
       name = profile.name
     end

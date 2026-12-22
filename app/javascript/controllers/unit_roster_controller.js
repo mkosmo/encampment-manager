@@ -1,3 +1,4 @@
+import { LiveUpdates, prepareRows, rowHeaders, unchanged } from "live_updates"
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
@@ -6,19 +7,12 @@ export default class extends Controller {
   static values = { url: String }
 
   connect() {
-    this.observer = new MutationObserver(() => {
-      clearTimeout(this.delay)
-      this.delay = setTimeout(() => this.refresh(), 250)
-    })
-    this.observer.observe(this.signalTarget, { childList: true })
-    this.timer = setInterval(() => this.refresh(), 15000)
+    this.live = new LiveUpdates(this)
     this.filter()
   }
 
   disconnect() {
-    this.observer.disconnect()
-    clearInterval(this.timer)
-    clearTimeout(this.delay)
+    this.live.stop()
     this.request?.abort()
   }
 
@@ -33,7 +27,7 @@ export default class extends Controller {
     const timeout = setTimeout(() => request.abort(), 12000)
     try {
       const response = await fetch(this.urlValue, {
-        headers: { "X-Background-Poll": "1" }, cache: "no-store", signal: request.signal
+        headers: rowHeaders(this.reportTarget), cache: "no-store", signal: request.signal
       })
       if (response.redirected || [401, 403, 404].includes(response.status)) {
         this.disconnect()
@@ -60,8 +54,7 @@ export default class extends Controller {
   }
 
   renderReport(html) {
-    const next = document.createElement("template")
-    next.innerHTML = html
+    const next = prepareRows(this.reportTarget, html)
     const selected = this.boxTargets.filter(box => box.checked)
     const checkChanged = this.reportTarget.querySelector("#check_id")?.value !== next.content.querySelector("#check_id")?.value
     // A selection includes the attendee revision. Never carry it onto newer data.
@@ -76,6 +69,7 @@ export default class extends Controller {
     Turbo.morphChildren(this.reportTarget, next.content, {
       callbacks: {
         beforeNodeMorphed: (current, incoming) => {
+          if (unchanged(current, incoming)) return false
           if (!current.id || current.id !== incoming?.id) return true
           return current.id !== "location" && !current.id.startsWith("unit_notes_panel_")
         }

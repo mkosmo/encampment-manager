@@ -107,6 +107,7 @@ class AccountabilitiesController < AccountabilityBaseController
     change do
       person = params[:attendee_id].present? ? @event.attendees.find(params[:attendee_id]) : scanned_attendee
       require_permission!("confirm", person)
+      @changed_attendees = [ person ]
       operations.confirm!(params[:check_id], person, params[:location])
       @confirmed_name = roster.profile(person).name
     end

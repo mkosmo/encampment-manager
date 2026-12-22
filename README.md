@@ -572,3 +572,34 @@ Back up all four databases and uploaded files off-host, protect the encryption
 keys separately, and test restoration before collecting live data.
 Changing password variables alone does not rotate an initialized PostgreSQL
 role. Coordinate database password changes with the application credentials.
+
+## Live dashboard performance
+
+Kamal runs two Puma workers with five request threads each and one Solid Queue worker process.
+Accountability, attendance checks and both command displays receive event-wide notifications.
+My Flight / My Squadron listens for updates to its selected organization or assigned roots and
+for event-wide roster and check changes. Notifications contain no attendee details.
+
+Automatic refreshes during bursts are spaced at least 2.5 seconds apart. Visible dashboards
+poll roughly every minute while connected and every 15 seconds without a live connection.
+Returning to a tab triggers a refresh. Rosters send up to 350 row fingerprints per background
+request. The server recomputes scope, order and totals, and sends placeholders for unchanged
+rows. Command roster counts use a two-second shared cache keyed by event, arrival window
+and roster update time. User-specific controls and rendered pages stay outside this cache.
+
+### Checking production load
+
+From a configured Kamal workstation, inspect recent per-process request summaries with
+
+```sh
+bin/kamal app logs --lines 1000 | grep web_performance
+```
+
+Each worker logs its summary when a request completes at least 60 seconds after the previous
+summary. Compare request counts, p95 and maximum milliseconds, average database time and
+server errors per controller action during a scan rush. The DB waiting count is an instantaneous
+sample of the primary connection pool. RSS includes shared pages. For total container usage,
+run `docker stats --no-stream` on the host and check both the app and PostgreSQL, including
+during a rolling deploy when two app versions can overlap. Request summaries exclude background
+jobs and WebSocket traffic. To reduce web memory pressure, set WEB_CONCURRENCY to 0 for
+single-process Puma and redeploy.
