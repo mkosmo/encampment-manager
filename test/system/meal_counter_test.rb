@@ -23,15 +23,15 @@ class MealCounterTest < ApplicationSystemTestCase
     end
     visit event_meals_path(@event)
     within "#scheduled" do
-      select "Page 3 of 3", from: "Scheduled meals page"
-      click_button "Go"
+      assert_button "Previous", disabled: true
+      select "3", from: "Scheduled meals page"
     end
     assert_text "Upcoming 10"
     within "#closed" do
-      select "Page 2 of 3", from: "Closed meals page"
-      click_button "Go"
+      select "2", from: "Closed meals page"
     end
     assert_text "Past 5"
+    assert_button "Next", disabled: true
     assert_text "Upcoming 10"
   end
 
