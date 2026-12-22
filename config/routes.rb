@@ -107,8 +107,11 @@ Rails.application.routes.draw do
     resource :shirt_sizes, only: %i[show update] do
       patch :lock
     end
+    resource :apparel_plan, only: %i[edit update]
     get "reports", to: "reports/catalog#show", as: :reports
     namespace :reports do
+      get "shirt-order", to: "shirts#order", as: :shirt_order
+      get "shirt-distribution", to: "shirts#distribution", as: :shirt_distribution
       get "dormitory-rosters", to: "housing#rosters", as: :dormitory_rosters
       get "door-cards", to: "housing#cards", as: :door_cards
       resource :flight_rosters, path: "flight-rosters", only: :show

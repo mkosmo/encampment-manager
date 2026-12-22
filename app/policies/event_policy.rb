@@ -50,6 +50,8 @@ class EventPolicy < ApplicationPolicy
   def flight_rosters? = operations.allows?("flight_rosters")
   def dormitory_rosters? = operations.allows?("dormitory_rosters")
   def door_cards? = operations.allows?("door_cards")
+  def shirt_order? = operations.allows?("shirt_order")
+  def shirt_distribution? = operations.allows?("shirt_distribution")
 
   def view_roster?
     manage_roster? || roster_organization_ids.any?

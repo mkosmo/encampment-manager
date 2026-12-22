@@ -6,7 +6,9 @@ class EventPermissionGrant < ApplicationRecord
   REPORTS = {
     "flight_rosters" => "View flight rosters",
     "dormitory_rosters" => "View dormitory rosters",
-    "door_cards" => "View door cards"
+    "door_cards" => "View door cards",
+    "shirt_order" => "View T-shirt order report",
+    "shirt_distribution" => "View T-shirt distribution report"
   }.freeze
   CAPABILITIES = {
     **REPORTS,

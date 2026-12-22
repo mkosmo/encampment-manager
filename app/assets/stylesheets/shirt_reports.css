@@ -1,0 +1,21 @@
+.shirt-sheet + .shirt-sheet { margin-top: 1.25rem; }
+.shirt-sheet table { width: 100%; text-align: left; border-collapse: collapse; }
+.shirt-sheet :is(th, td) { padding: .55rem .4rem; border-bottom: 1px solid #cbd5e1; }
+.shirt-sheet th { background: #f3f6fa; }
+.shirt-sheet thead td { padding-left: 0; }
+.shirt-sheet tfoot td { display: none; }
+.shirt-check { display: block; width: 1em; height: 1em; border: 1.5px solid currentColor; }
+
+@page shirt-letter { size: letter portrait; margin: .45in; }
+@media print {
+  body:has(.shirt-report) { page: shirt-letter; display: block; min-height: 0; background: white; color: black; }
+  body:has(.shirt-report) > :not(main), main:has(.shirt-report) > :not(.shirt-report), .shirt-controls { display: none; }
+  main:has(.shirt-report), .shirt-report, .shirt-report .shirt-sheet {
+    width: 100%; max-width: none; padding: 0; margin: 0; box-shadow: none; border: none; overflow: visible; font: 11pt Arial, sans-serif;
+  }
+  .shirt-sheet + .shirt-sheet { break-before: page; }
+  .shirt-sheet tr { break-inside: avoid; }
+  .shirt-sheet :is(th, td) { padding: 5pt; border-color: #777; }
+  .shirt-sheet tfoot td { display: table-cell; border: none; }
+  .shirt-sheet .disclosure { font: 8pt/1.2 Arial, sans-serif; }
+}

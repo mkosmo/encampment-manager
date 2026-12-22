@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_21_030000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1345,6 +1345,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_21_030000) do
     t.datetime "shirt_sizes_locked_at"
     t.string "slug", null: false
     t.string "custom_slug"
+    t.jsonb "apparel_plan", default: {}, null: false
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.index ["slug"], name: "index_events_on_slug", unique: true

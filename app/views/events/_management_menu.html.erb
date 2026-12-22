@@ -4,6 +4,7 @@
 <% links["Staff accounts"] = accounts_path(event_id: event.to_param) if permissions.update? %>
 <% links["Staff T-shirt sizes"] = event_staff_shirt_sizes_path(event) if permissions.manage_staff? %>
 <% links["Student T-shirt sizes"] = event_shirt_sizes_path(event) if permissions.lock_shirt_sizes? %>
+<% links["Apparel plan"] = edit_event_apparel_plan_path(event) if permissions.manage_roster? %>
 <% links["Permissions"] = event_permissions_path(event) if permissions.manage_permissions? %>
 <% if links.any? %>
   <details class="group relative" data-controller="dropdown"
