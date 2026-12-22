@@ -5,7 +5,7 @@
     <li class="border-b border-slate-200 py-3 last:border-b-0 last:pb-0 <%= "border-l-2 pl-3" if row.depth <= 5 %>">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0 break-words" data-tree-target="label">
-          <p class="font-bold"><%= position.person.staff_name %></p>
+          <p class="font-bold"><%= staff_attendee_link(event, position.person) %></p>
           <% unless position.access_approved? %><p class="text-sm font-bold text-scarlet">Operational access pending</p><% end %>
           <p class="text-sm text-cap">
             <%= [ position.title, row.department, row.organization ].compact.join(" · ").presence || "Staff" %>

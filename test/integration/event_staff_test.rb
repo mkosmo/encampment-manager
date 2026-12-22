@@ -145,6 +145,34 @@ class EventStaffTest < ActionDispatch::IntegrationTest
     assert_nil Person.find_by(capid: "012345")
   end
 
+  test "staff chart and directory link only accessible attendees in this event" do
+    sign_in_as @director
+    @staff.update!(capid: "012345")
+    other = Event.create!(name: "Other", organization: @unit, activity_director: @director)
+    attributes = { name: "Snapshot", assignment: "Staff", student: false, cadet: false, status: "expected" }
+    other.attendees.create!(**attributes, person: @manager)
+    director = @event.attendees.create!(**attributes, person: @director)
+    staff = @event.attendees.create!(**attributes, person: @staff)
+    paths = [ event_path(@event), event_reports_staff_directory_path(@event) ]
+    paths.each do |path|
+      get path
+      assert_response :success
+      assert_select "a[href=?]", event_attendee_path(@event, director), text: "Director"
+      assert_select "a[href=?]", event_attendee_path(@event, staff), text: @staff.staff_name
+      assert_select "a", text: "Morgan", count: 0
+    end
+
+    viewer = Person.create!(local_name: "Viewer")
+    viewer.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
+    sign_in_as viewer
+    paths.each do |path|
+      get path
+      assert_response :success
+      assert_select "a[href=?]", event_attendee_path(@event, staff), count: 0
+      assert_select "a[href=?]", event_attendee_path(@event, director), count: 0
+    end
+  end
+
   private
     def sign_in_as(person)
       users(:one).update!(person: person, otp_required_for_login: true, otp_secret: User.generate_otp_secret)

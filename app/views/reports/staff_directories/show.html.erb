@@ -25,7 +25,7 @@
         <% @entries.each do |entry| %>
           <tr id="<%= dom_id(entry.person) %>" data-roster-target="row" class="border-t border-mist align-top max-md:block">
             <th scope="row" class="pt-3 md:pb-3 md:pr-4 max-md:block">
-              <%= entry.person.staff_name %>
+              <%= staff_attendee_link(@event, entry.person) %>
               <% if policy(@event).edit_staff_contact?(entry.person) %>
                 <%= link_to "Edit contact", edit_event_reports_staff_directory_contact_path(@event, entry.person),
                       aria: { label: "Edit contact for #{entry.person.staff_name}" }, class: "block text-sm font-normal underline print:hidden" %>
