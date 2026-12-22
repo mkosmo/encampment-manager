@@ -54,6 +54,10 @@ Rails.application.routes.draw do
         patch :approve
       end
     end
+    resource :meal_settings, only: %i[edit update]
+    resources :scheduled_meals, except: %i[index show] do
+      post :open, on: :member
+    end
     resources :meals, only: %i[index show create] do
       member do
         post :record

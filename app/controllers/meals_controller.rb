@@ -4,8 +4,12 @@ class MealsController < ApplicationController
 
   def index
     skip_policy_scope # Only meals belonging to the authorized event.
-    @meals = @event.meals.order(created_at: :desc)
-    @totals = @event.meals.totals
+    meals = @event.meals.preload(scheduled_meal: :event)
+    @open = meals.where(closed_at: nil).order(created_at: :desc, id: :desc).to_a
+    @closed_page, @closed = meal_page(meals.where.not(closed_at: nil).order(closed_at: :desc, id: :desc), :closed_page)
+    scheduled = @event.scheduled_meals.where(meal_id: nil).order(:starts_at, :id)
+    @scheduled_page, @scheduled = meal_page(scheduled, :scheduled_page)
+    @totals = @event.meals.where(id: (@open + @closed).map(&:id)).totals
     @present = @event.attendees.where(status: "present").count
   end
 
@@ -20,10 +24,7 @@ class MealsController < ApplicationController
 
   def create
     change(:manage_meals?) do
-      raise Meal::CountError, "Accountability is closed." if @event.accountability_closed?
-
-      @meal = @event.meals.create!(params.expect(meal: %i[name location guests]).merge(
-        user: current_user, on_site: @event.attendees.where(status: "present").count))
+      @meal = Meal.open_for!(@event, current_user, params.expect(meal: %i[name location guests]))
     end
     redirect_to event_meal_path(@event, @meal), status: :see_other
   end
@@ -39,7 +40,11 @@ class MealsController < ApplicationController
     change(:manage_meals?) do
       raise Meal::CountError, "Accountability is closed." if @event.accountability_closed?
 
-      @meal.update!(closed_at: nil) if @meal.closed_at?
+      if @meal.closed_at?
+        schedule = @meal.scheduled_meal
+        schedule.update!(finished_at: Time.current) if schedule && !schedule.finished_at? && schedule.ends_at <= Time.current
+        @meal.update!(closed_at: nil)
+      end
     end
     redirect_to event_meal_path(@event, @meal), notice: "Meal reopened. Previous counts retained.", status: :see_other
   end
@@ -68,6 +73,13 @@ class MealsController < ApplicationController
   end
 
   private
+    def meal_page(scope, key)
+      count = scope.count
+      page = Pagy::Offset.new(count: count, limit: 5, page: [ params[key].to_s.to_i, 1 ].max)
+      page = Pagy::Offset.new(count: count, limit: 5, page: page.last) unless page.in_range?
+      [ page, scope.limit(page.limit).offset(page.offset).to_a ]
+    end
+
     def load_event
       response.headers["Cache-Control"] = "no-store"
       @event = authorize Event.friendly.find(params[:event_id]), :count_meals?

@@ -2,10 +2,15 @@ class Meal < ApplicationRecord
   has_paper_trail
   belongs_to :event
   belongs_to :user
+  has_one :scheduled_meal, dependent: :restrict_with_error
   has_many :entries, class_name: "MealEntry", dependent: :restrict_with_error
-  normalizes :name, :location, with: ->(value) { value.strip.presence }
-  validates :name, :location, presence: true, length: { maximum: 100 }
-  validates :guests, numericality: { only_integer: true, in: 0..9999 }
+  include MealDetails
+
+  def self.open_for!(event, operator, attributes)
+    raise CountError, "Accountability is closed." if event.accountability_closed?
+
+    event.meals.create!(attributes.merge(user: operator, on_site: event.attendees.where(status: "present").count))
+  end
 
   class CountError < StandardError; end
 

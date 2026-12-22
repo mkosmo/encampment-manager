@@ -24,6 +24,13 @@ class Event < ApplicationRecord
   has_many :equipment_issues, dependent: :restrict_with_error
   has_many :arrival_windows, dependent: :restrict_with_error
   has_many :attendees, dependent: :restrict_with_error
+  has_many :scheduled_meals, dependent: :restrict_with_error
+  validates :meal_time_zone, inclusion: { in: ActiveSupport::TimeZone.all.map(&:name) }
+  validate do
+    %i[meal_names meal_locations].each do |field|
+      errors.add(field, "must be at most 100 characters per line") if self[field].any? { |value| value.length > 100 }
+    end
+  end
   has_many :meals, dependent: :restrict_with_error
   has_many :attendance_checks, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error

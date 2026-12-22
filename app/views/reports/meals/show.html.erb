@@ -13,7 +13,7 @@
         <% total, named = @counts.fetch(meal.id, [0, 0]) %>
         <tr class="border-b border-mist">
           <th class="py-3 pr-3 text-left"><%= meal.name %> · <%= meal.location %>
-            <small class="block"><%= meal.created_at.to_fs(:short) %> UTC · <%= meal.closed_at? ? "Closed" : "Open" %></small>
+            <small class="block"><%= meal.created_at.in_time_zone(@event.meal_time_zone).strftime("%d %b %H:%M %Z") %> · <%= meal.closed_at? ? "Closed" : "Open" %></small>
           </th>
           <% [meal.on_site, meal.guests, meal.expected, named, total - named, total, "%+d" % (total - meal.expected)].each do |number| %>
             <td class="px-2"><%= number %></td>

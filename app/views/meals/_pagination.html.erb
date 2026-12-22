@@ -1,0 +1,26 @@
+<div class="flex flex-wrap items-center justify-between gap-3 pb-3">
+  <h2><%= title %></h2>
+  <% if page.last > 1 %>
+    <nav aria-label="<%= title %> pages" class="flex flex-wrap items-center gap-2 text-sm">
+      <span class="mr-1"><%= page.from %>–<%= page.to %> of <%= page.count %></span>
+      <% pages = { scheduled_page: @scheduled_page.page, closed_page: @closed_page.page } %>
+      <%= form_with url: event_meals_path(@event, anchor: anchor), method: :get, class: "flex items-center gap-2" do %>
+        <% pages.except(key).each do |other, number| %>
+          <%= hidden_field_tag other, number, id: nil %>
+        <% end %>
+        <%= label_tag key, "#{title} page", class: "sr-only" %>
+        <%= select_tag key, options_for_select((1..page.last).map { |n| ["Page #{n} of #{page.last}", n] }, page.page),
+              class: "min-h-10 w-auto" %>
+        <%= button_tag "Go", name: nil, class: "rounded-md bg-cap px-3 py-2 font-bold text-white" %>
+      <% end %>
+      <% { "Previous" => page.previous, "Next" => page.next }.each do |label, number| %>
+        <% if number %>
+          <%= link_to label, event_meals_path(@event, pages.merge(key => number, anchor: anchor)),
+                class: "rounded-md border border-mist px-3 py-2 font-bold hover:bg-surface" %>
+        <% else %>
+          <span aria-disabled="true" class="rounded-md border border-mist px-3 py-2 text-ink/60"><%= label %></span>
+        <% end %>
+      <% end %>
+    </nav>
+  <% end %>
+</div>

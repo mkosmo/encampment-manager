@@ -19,6 +19,31 @@ class MealsTest < ActionDispatch::IntegrationTest
     @path = record_event_meal_path(@event, @meal)
   end
 
+  test "scheduled and closed meals page independently while open meals stay visible" do
+    7.times do |i|
+      start = (i + 1).days.from_now
+      @event.scheduled_meals.create!(name: "Upcoming #{i}", location: "Hall", user: @user, starts_at: start, ends_at: start + 1.hour)
+      @event.meals.create!(name: "Past #{i}", location: "Hall", user: @user, on_site: 0, closed_at: i.days.ago)
+    end
+    get event_meals_path(@event)
+    assert_select "#open a", text: /Dinner/
+    assert_select "#scheduled strong", count: 5
+    assert_select "#closed > a", count: 5
+    assert_select "#closed > a", text: /Past 0/
+    get css_select("#scheduled nav a").first["href"]
+    assert_select "#scheduled strong", count: 2
+    assert_select "#scheduled strong", text: /Upcoming 6/
+    assert_select "#closed > a", count: 5
+    get css_select("#closed nav a").first["href"]
+    assert_select "#open a", text: /Dinner/
+    assert_select "#scheduled strong", count: 2
+    assert_select "#closed > a", count: 2
+    assert_select "#closed > a", text: /Past 6/
+    get event_meals_path(@event, closed_page: 999, scheduled_page: -1)
+    assert_select "#closed > a", count: 2
+    assert_select "#scheduled strong", count: 5
+  end
+
   test "opening freezes on-site counts and scans update location once per meal" do
     assert_equal 3, @meal.expected
     get event_meals_path(@event)

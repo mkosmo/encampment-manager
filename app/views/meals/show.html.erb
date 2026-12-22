@@ -3,7 +3,8 @@
 <article class="mx-auto max-w-3xl" data-controller="meal" data-meal-url-value="<%= live_event_meal_path(@event, @meal) %>">
   <%= event_breadcrumbs(["Meals", event_meals_path(@event)]) %>
   <h1 class="page-heading"><%= @meal.name %></h1>
-  <p class="mb-4"><%= @meal.location %> · Opened <%= @meal.created_at.to_fs(:short) %> UTC</p>
+  <p class="mb-4"><%= @meal.location %> · Opened <%= @meal.created_at.in_time_zone(@event.meal_time_zone).strftime("%d %b %H:%M %Z") %></p>
+  <% if @meal.scheduled_meal %><p class="mb-4">Planned · <%= @meal.scheduled_meal.window %></p><% end %>
   <section class="panel" data-meal-target="counts"><%= render "counts" %></section>
   <% unless @meal.closed_at? %>
     <div data-meal-target="controls">

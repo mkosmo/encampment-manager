@@ -14,7 +14,7 @@ class EventPermissionGrant < ApplicationRecord
   CAPABILITIES = {
     **REPORTS,
     "count_meals" => "Count meals and log meal locations",
-    "manage_meals" => "Open, close, reopen and count meals",
+    "manage_meals" => "Configure, schedule, open, close, reopen and count meals",
     "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_020000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_030000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1356,6 +1356,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_020000) do
     t.string "slug", null: false
     t.string "custom_slug"
     t.jsonb "apparel_plan", default: {}, null: false
+    t.string "meal_names", default: ["Breakfast", "Lunch", "Dinner"], null: false, array: true
+    t.string "meal_locations", default: [], null: false, array: true
+    t.string "meal_time_zone", default: "Central Time (US & Canada)", null: false
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.index ["slug"], name: "index_events_on_slug", unique: true
@@ -1453,6 +1456,25 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_020000) do
     t.index ["person_id", "role", "orgid", "event_id"], name: "unique_person_role_per_target", unique: true, nulls_not_distinct: true
     t.index ["person_id"], name: "index_role_assignments_on_person_id"
     t.check_constraint "scope_type::text = 'global'::text AND orgid IS NULL AND event_id IS NULL OR scope_type::text = 'organization'::text AND orgid IS NOT NULL AND event_id IS NULL OR scope_type::text = 'event'::text AND orgid IS NULL AND event_id IS NOT NULL", name: "role_assignment_target"
+  end
+
+  create_table "scheduled_meals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "user_id", null: false
+    t.uuid "meal_id"
+    t.string "name", null: false
+    t.string "location", null: false
+    t.integer "guests", default: 0, null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ends_at"], name: "index_scheduled_meals_on_ends_at", where: "((meal_id IS NOT NULL) AND (finished_at IS NULL))"
+    t.index ["event_id"], name: "index_scheduled_meals_on_event_id"
+    t.index ["meal_id"], name: "index_scheduled_meals_on_meal_id", unique: true
+    t.index ["starts_at"], name: "index_scheduled_meals_on_starts_at", where: "(meal_id IS NULL)"
+    t.index ["user_id"], name: "index_scheduled_meals_on_user_id"
   end
 
   create_table "settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1618,6 +1640,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_020000) do
   add_foreign_key "member_notes", "people"
   add_foreign_key "member_notes", "users", column: "author_id"
   add_foreign_key "people", "users", column: "local_created_by_id"
+  add_foreign_key "scheduled_meals", "events"
+  add_foreign_key "scheduled_meals", "meals"
+  add_foreign_key "scheduled_meals", "users"
   add_foreign_key "staff_assignments", "event_organizations"
   add_foreign_key "staff_assignments", "events"
   add_foreign_key "staff_assignments", "people"

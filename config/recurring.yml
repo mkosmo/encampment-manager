@@ -10,6 +10,9 @@
 #     schedule: at 5am every day
 
 development:
+  scheduled_meals:
+    class: MealScheduleJob
+    schedule: every minute
   capwatch_sync:
     class: CAPWATCH::SyncJob
     schedule: every day at 1am
@@ -18,6 +21,9 @@ production:
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
+  scheduled_meals:
+    class: MealScheduleJob
+    schedule: every minute
   capwatch_sync:
     class: CAPWATCH::SyncJob
     schedule: every day at 2am
