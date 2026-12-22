@@ -34,15 +34,31 @@ class MemberNotesController < ApplicationController
 
   def update
     change do |classification|
-      note = visible_notes.find_by(id: params.expect(:id))
-      raise Pundit::NotAuthorizedError unless note
-      raise ActiveRecord::StaleObjectError.new(note, "update") unless params[:revision].to_s == note.lock_version.to_s
+      current_note.update!(classification: classification)
+    end
+  end
 
-      note.update!(classification: classification)
+  def revise
+    change do
+      raise Pundit::NotAuthorizedError unless policy(@event).operations.allows?("edit_notes", @person.id)
+
+      note = current_note
+      raise Pundit::NotAuthorizedError if note.classification == "privileged" && redact_privileged?
+
+      text = params.expect(:note_text).strip
+      note.update!(note_text: text, edited_by: current_user, edited_at: Time.current) unless text == note.note_text
     end
   end
 
   private
+    def current_note
+      note = visible_notes.find_by(id: params.expect(:id))
+      raise Pundit::NotAuthorizedError unless note
+      raise ActiveRecord::StaleObjectError.new(note, "update") unless params[:revision].to_s == note.lock_version.to_s
+
+      note
+    end
+
     def load_event
       response.headers["Cache-Control"] = "no-store"
       @event = Event.friendly.find(params.expect(:event_id))
@@ -64,14 +80,16 @@ class MemberNotesController < ApplicationController
     def change
       @event.with_lock do
         load_member
-        classification = params.expect(:classification)
-        raise Pundit::NotAuthorizedError unless @classes.include?(classification)
+        unless action_name == "revise"
+          classification = params.expect(:classification)
+          raise Pundit::NotAuthorizedError unless @classes.include?(classification)
+        end
 
         yield classification
       end
       redirect_to event_member_notes_path(@event, @person), notice: "Note saved.", status: :see_other
     rescue ActiveRecord::StaleObjectError
-      redirect_to event_member_notes_path(@event, @person), alert: "Classification changed. Review the note again.", status: :see_other
+      redirect_to event_member_notes_path(@event, @person), alert: "This note changed. Review it again before saving.", status: :see_other
     rescue ActiveRecord::RecordInvalid
       redirect_to event_member_notes_path(@event, @person), alert: "Enter a note of up to 4,000 characters.", status: :see_other
     end

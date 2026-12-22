@@ -50,6 +50,31 @@ class EventPolicy < ApplicationPolicy
   def manage_safety? = operations.allows?("manage_safety")
   def audit_log? = operations.allows?("audit_log")
   def command_dashboard? = operations.allows?("command_dashboard")
+  def my_unit? = my_unit_roots.any?
+
+  # Unit and tree grants already fall within approved assignments. Event-wide
+  # delegation expands the picker without expanding attendance authority.
+  def view_all_units?
+    operations.sources["view_unit_rosters"].any? { |source| source.units.nil? }
+  end
+
+  def my_unit_roots
+    return [] unless user&.active_for_authentication? && user.person_id.present?
+
+    return record.event_organizations.where(parent_id: nil).pluck(:id) if view_all_units?
+
+    attendance_roots
+  end
+
+  def attendance_roots
+    @attendance_roots ||= if user.person_id == record.activity_director_id
+      record.event_organizations.where(parent_id: nil).pluck(:id)
+    else
+      record.staff_assignments.where(person_id: user.person_id, access_approved: true)
+        .where.not(event_organization_id: nil).distinct.pluck(:event_organization_id)
+    end
+  end
+
   def accountability? = operations.allows?("dashboard")
   def lock_shirt_sizes? = operations.allows?("lock_shirt_sizes")
   def manage_meals? = operations.allows?("manage_meals")
@@ -80,7 +105,7 @@ class EventPolicy < ApplicationPolicy
   end
 
   def staff_notes?(person_id, manager_id)
-    manage_reports?(manager_id) || operations.allows?("details", person_id)
+    manage_reports?(manager_id) || operations.allows?("details", person_id) || operations.allows?("member_notes", person_id)
   end
 
   def notes_summary?
@@ -91,6 +116,10 @@ class EventPolicy < ApplicationPolicy
   def note_member_ids
     @note_member_ids ||= begin
       ids = visible_students.pluck(:person_id).to_set
+      if operations.allows?("member_notes")
+        candidates = record.students.pluck(:person_id) + record.attendees.pluck(:person_id) + [ record.activity_director_id ]
+        candidates.compact.uniq.each { |id| ids.add(id) if operations.allows?("member_notes", id) }
+      end
       if operations.allows?("details")
         candidates = record.attendees.pluck(:person_id) << record.activity_director_id
         candidates.compact.each { |id| ids.add(id) if operations.allows?("details", id) }

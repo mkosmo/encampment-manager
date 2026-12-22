@@ -10,6 +10,14 @@
       Accountability
     <% end %>
   <% end %>
+  <% if permissions.my_unit? %>
+    <%= link_to event_my_unit_path(event), class: secondary do %>
+      <svg aria-hidden="true" class="size-5 shrink-0 max-[380px]:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5" />
+      </svg>
+      My Flight / My Squadron
+    <% end %>
+  <% end %>
   <% if permissions.command_dashboard? %>
     <%= link_to event_command_dashboard_path(event), class: secondary do %>
       <svg aria-hidden="true" class="size-5 shrink-0 max-[380px]:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">

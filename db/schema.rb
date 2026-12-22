@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1435,7 +1435,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_120000) do
     t.integer "lock_version", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "edited_by_id"
+    t.datetime "edited_at"
     t.index ["author_id"], name: "index_member_notes_on_author_id"
+    t.index ["edited_by_id"], name: "index_member_notes_on_edited_by_id"
     t.index ["event_id", "person_id", "created_at"], name: "index_member_notes_on_event_id_and_person_id_and_created_at"
     t.index ["person_id"], name: "index_member_notes_on_person_id"
     t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying]::text[])"

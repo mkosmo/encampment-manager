@@ -119,10 +119,15 @@ module Accountability
         raise ArgumentError, "This attendee is not awaiting confirmation."
       end
 
-      movement = person.movements.create!(user: @user, action: "attendance", location: location)
-      now = Time.current
-      entry.update!(user: @user, status: "confirmed", confirmed_at: now)
-      person.update!(last_seen_at: now, location: movement.location)
+      record_presence!(person, location, entry)
+    end
+
+    def mark_present!(person, location)
+      unless person.status == "present" && person.actions.include?("relocate")
+        raise ArgumentError, "Attendance requires a signed-in attendee on site."
+      end
+
+      record_presence!(person, location)
     end
 
     def close!(id)
@@ -130,6 +135,12 @@ module Accountability
     end
 
     private
+      def record_presence!(person, location, entry = nil)
+        movement = person.movements.create!(user: @user, action: "attendance", location: location)
+        entry&.update!(user: @user, status: "confirmed", confirmed_at: movement.created_at)
+        person.update!(last_seen_at: movement.created_at, location: movement.location)
+      end
+
       def sign_in_exception_note(person, fields)
         case fields[:exception]
         when "approved"

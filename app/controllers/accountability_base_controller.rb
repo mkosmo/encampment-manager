@@ -21,12 +21,14 @@ class AccountabilityBaseController < ApplicationController
       raise Pundit::NotAuthorizedError unless permitted?(key, attendee)
     end
 
+    def access_rule = :accountability?
+
     def load_event
       response.headers["Cache-Control"] = "no-store"
-      @event = authorize Event.friendly.find(params[:event_id]), :accountability?
+      @event = authorize Event.friendly.find(params[:event_id]), access_rule
     end
 
-    def change(permission = :accountability?)
+    def change(permission = access_rule)
       @event.with_lock do
         # Re-evaluate after waiting for concurrent roster or grant edits.
         current = EventPolicy.new(current_user, @event)
@@ -34,7 +36,7 @@ class AccountabilityBaseController < ApplicationController
 
         @permissions = current.operations
 
-        yield
+        yield current
       end
       # Only broadcast an invalidation. Every dashboard refresh rechecks access.
       ActiveRecord.after_all_transactions_commit do

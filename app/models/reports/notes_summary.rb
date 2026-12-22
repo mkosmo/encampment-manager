@@ -54,7 +54,7 @@ class Reports::NotesSummary
     page = filters[:page].to_i.clamp(1, [ 1, count.ceildiv(limit) ].max)
     @pagy = Pagy::Offset.new(count: count, limit: limit, page: page)
     @notes = scope.order(created_at: direction, id: direction).offset(pagy.offset).limit(limit)
-      .includes(author: { person: :capwatch_member }).to_a
+      .includes(author: { person: :capwatch_member }, edited_by: { person: :capwatch_member }).to_a
     @members = member_labels(notes.map(&:person_id))
   end
 

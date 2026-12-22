@@ -21,6 +21,7 @@ class EventPermissionGrant < ApplicationRecord
     "manage_meals" => "Configure, schedule, open, close, reopen and count meals",
     "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
+    "view_unit_rosters" => "View unit rosters (My Flight / My Squadron)",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",
     "relocate" => "Update locations", "confirm" => "Confirm attendance",
     "checks" => "Start and close checks", "delete_checks" => "Delete checks",
@@ -29,6 +30,8 @@ class EventPermissionGrant < ApplicationRecord
     "override_sign_in" => "Override sign-in or approve one exception (individuals only)",
     "print" => "Print checklists and tags", "windows" => "Manage arrival windows and in-processing",
     "leave" => "Temporary sign-out", "return" => "Return from trip", "sign_out" => "Final sign-out",
+    "member_notes" => "View and add member notes",
+    "edit_notes" => "Edit notes",
     "health_services" => "Health Services Restricted notes",
     "privileged_notes" => "Privileged notes (individuals only)",
     "equipment_directory" => "Logistics · Full person directory (individuals only)",
@@ -36,7 +39,7 @@ class EventPermissionGrant < ApplicationRecord
   }.freeze
   SECTIONS = {
     "Command" => %w[manage_safety audit_log command_dashboard manage_training],
-    "Accountability" => %w[dashboard details relocate confirm checks delete_checks export],
+    "Accountability" => %w[view_unit_rosters dashboard details relocate confirm checks delete_checks export],
     "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
     "Meals" => %w[count_meals manage_meals],
@@ -44,10 +47,10 @@ class EventPermissionGrant < ApplicationRecord
     "Reports" => REPORTS.keys,
     "Logistics" => %w[equipment issue receive equipment_directory],
     "T-shirts" => %w[lock_shirt_sizes],
-    "Restricted notes" => %w[health_services privileged_notes]
+    "Member notes" => %w[member_notes edit_notes health_services privileged_notes]
   }.freeze
   INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes override_sign_in].freeze
-  EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
+  EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services view_unit_rosters member_notes edit_notes]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
   EVENT_ONLY = (INDIVIDUAL_ONLY + %w[manage_safety audit_log manage_training command_dashboard count_meals manage_meals meal_headcounts housing windows checks delete_checks lock_shirt_sizes]).freeze

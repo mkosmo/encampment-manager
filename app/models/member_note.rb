@@ -7,6 +7,7 @@ class MemberNote < ApplicationRecord
   belongs_to :event
   belongs_to :person
   belongs_to :author, class_name: "User"
+  belongs_to :edited_by, class_name: "User", optional: true
   encrypts :note_text
   self.filter_attributes += [ :note_text ]
   has_paper_trail skip: [ :note_text ]

@@ -26,6 +26,146 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "unit roster sorts no-shows below all other units" do
+    @event.attendees.find_by!(person: @operator).update!(status: "absent")
+    get event_my_unit_path(@event, unit: @squadron.id)
+    assert_response :success
+    assert_includes response.body, "1 member · 0 signed in on site · 1 no-show"
+    rows = css_select("article[data-unit-roster-target=row]")
+    assert_equal 2, rows.size
+    assert_includes rows.first.text, "Example Cadet"
+    assert_includes rows.last.text, "Operator"
+    assert_includes rows.last.text, "No Show"
+    get event_my_unit_path(@event, unit: @flight.id)
+    assert_includes response.body, "1 member · 0 signed in on site · 0 no-shows"
+  end
+
+  test "unit view honors separate event-wide attendance grants" do
+    @event.event_permission_grants.destroy_all
+    @position.update!(access_approved: true, event_organization: nil)
+    @event.update!(accountability_phase: "active")
+    @attendee.update!(status: "present")
+    grant("view_unit_rosters", @recipient)
+    grant("confirm", @recipient)
+    sign_in @staff
+    path = event_my_unit_path(@event)
+    data = { selected: [ "#{@attendee.id}:#{@attendee.lock_version}" ], location: "Gym" }
+    post path, params: data
+    assert_response :forbidden
+    Accountability::Operations.new(@event, @admin).start_check!("Dinner")
+    check = @event.attendance_checks.sole
+    post path, params: data.merge(check_id: check.id)
+    assert_equal "confirmed", check.entries.sole.status
+    grant("relocate", @recipient)
+    post path, params: data.merge(check_id: check.id, location: "Field", selected: [ "#{@attendee.id}:#{@attendee.reload.lock_version}" ])
+    assert_equal "Field", @attendee.reload.location
+  end
+
+  test "view unit rosters expands visibility without giving attendance or notes outside assigned units" do
+    @event.event_permission_grants.destroy_all
+    @position.update!(access_approved: true)
+    @event.update!(accountability_phase: "active")
+    other = @event.event_organizations.create!(name: "Other Squadron")
+    @lead.update!(event_organization: other)
+    @outside.update!(status: "present")
+    @attendee.update!(status: "present")
+    grant("view_unit_rosters", @recipient)
+    sign_in @staff
+    path = event_my_unit_path(@event)
+    get path, params: { unit: other.id }
+    assert_response :success
+    assert_includes response.body, "Director"
+    assert_select "form#unit-attendance", count: 0
+    assert_select "turbo-frame", count: 0
+    get path
+    assert_select "input[name=?]", "selected[]", count: 1
+    post path, params: { selected: [ "#{@outside.id}:#{@outside.lock_version}" ], location: "Hall" }
+    assert_response :forbidden
+    assert_empty @outside.movements
+    get event_accountability_path(@event)
+    assert_response :forbidden
+    @position.update!(event_organization: nil)
+    get path
+    assert_response :success
+    assert_select "form#unit-attendance", count: 0
+  end
+
+  test "director can select any event unit without a unit assignment while staff stay in their branch" do
+    other = @event.event_organizations.create!(name: "Second Squadron")
+    @position.update!(access_approved: true)
+    path = event_my_unit_path(@event)
+    get event_path(@event)
+    assert_select "nav[aria-label='Event tools'] a[href=?]", path, text: "My Flight / My Squadron"
+    get path
+    assert_select "select#unit option", text: "Second Squadron"
+    assert_select "select#unit option", text: "Training Squadron › Alpha"
+    get path, params: { unit: @squadron.id }
+    assert_includes response.body, "Example Cadet"
+    assert_includes response.body, "Operator"
+    get path, params: { unit: @flight.id }
+    assert_includes response.body, "Example Cadet"
+    assert_not_includes response.body, "Operator"
+    sign_in @staff
+    get path
+    assert_select "select#unit option", text: "Second Squadron", count: 0
+    get path, params: { unit: other.id }
+    assert_response :forbidden
+  end
+
+  test "unit attendance is automatic for approved positions and limited to their subtree" do
+    @event.event_permission_grants.destroy_all
+    @event.update!(accountability_phase: "active")
+    @position.update!(access_approved: true)
+    @attendee.update!(status: "present", location: "Private place")
+    @outside.update!(status: "present")
+    sign_in @staff
+    path = event_my_unit_path(@event)
+    get path
+    assert_response :success
+    assert_includes response.body, "Example Cadet"
+    assert_not_includes response.body, "Private place"
+    assert_select "input[name=?]", "selected[]", count: 1
+    get path, params: { unit: @other.event_organizations.create!(name: "Other").id }
+    assert_response :forbidden
+    data = { selected: [ "#{@attendee.id}:#{@attendee.lock_version}" ], location: "Field" }
+    post path, params: data.merge(selected: data[:selected] + [ "#{@outside.id}:#{@outside.lock_version}" ])
+    assert_response :forbidden
+    assert_empty @attendee.movements
+    post path, params: data.merge(unit: @flight.id)
+    assert_redirected_to event_my_unit_path(@event, unit: @flight.id)
+    assert_equal "Field", @attendee.reload.location
+    assert_equal @staff, @attendee.movements.sole.user
+    assert_equal "attendance", @attendee.movements.sole.action
+    post path, params: data
+    assert_equal 1, @attendee.movements.count
+    @position.update!(access_approved: false)
+    get path
+    assert_response :forbidden
+    post path, params: data
+    assert_response :forbidden
+  end
+
+  test "unit attendance only confirms the current check with matching permission" do
+    @event.event_permission_grants.destroy_all
+    @position.update!(access_approved: true)
+    @event.update!(accountability_phase: "active")
+    @attendee.update!(status: "present")
+    Accountability::Operations.new(@event, @admin).start_check!("Dinner")
+    check = @event.attendance_checks.sole
+    sign_in @staff
+    path = event_my_unit_path(@event)
+    data = { selected: [ "#{@attendee.id}:#{@attendee.lock_version}" ], location: "Hall" }
+    post path, params: data
+    assert_empty @attendee.movements
+    post path, params: data.merge(check_id: check.id)
+    assert_equal "pending", check.entries.sole.status
+    assert_equal 1, @attendee.movements.count
+    grant("confirm", @recipient, "tree")
+    post path, params: data.merge(check_id: check.id, selected: [ "#{@attendee.id}:#{@attendee.reload.lock_version}" ])
+    assert_equal "confirmed", check.entries.sole.status
+    assert_equal 2, @attendee.movements.count
+  end
+
   test "pickup departments include inherited assignments and combine with a flight without duplicates" do
     @event.update!(accountability_phase: "active")
     @event.attendees.each { |a| a.update!(status: "present") }

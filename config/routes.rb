@@ -92,6 +92,7 @@ Rails.application.routes.draw do
       get :live
       get :display
     end
+    resource :my_unit, path: "my-unit", only: %i[show create]
     resource :location_scan, path: "accountability/locations", only: %i[show create]
     resource :accountability, only: :show do
       get :live
@@ -116,6 +117,7 @@ Rails.application.routes.draw do
     end
     resources :members, only: [] do
       resources :notes, controller: "member_notes", only: %i[index create update] do
+        patch :revise, on: :member
         patch :redaction, on: :collection
       end
     end

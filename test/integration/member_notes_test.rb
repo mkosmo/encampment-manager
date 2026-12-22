@@ -22,6 +22,55 @@ class MemberNotesTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "editing requires a grant and current visibility and records the editor without changing the author" do
+    @event.event_permission_grants.destroy_all
+    note = @event.member_notes.create!(person: @student, author: @admin, classification: "general", note_text: "Original")
+    path = revise_event_member_note_path(@event, @student, note)
+    sign_in @operator
+    data = { note_text: "Corrected", revision: note.lock_version, classification: "privileged", edited_by_id: @admin.id }
+    patch path, params: data
+    assert_response :forbidden
+    @event.event_permission_grants.create!(recipient: "person:#{@staff.id}", capability: "edit_notes", coverage: "unit")
+    patch path, params: data
+    assert_redirected_to @path
+    assert_equal "Corrected", note.reload.note_text
+    assert_equal @operator, note.edited_by
+    assert_equal @admin, note.author
+    assert_equal "general", note.classification
+    assert_not_nil note.edited_at
+    assert_equal @operator.id, note.versions.last.whodunnit
+    assert_not_includes note.versions.last.changeset.keys, "note_text"
+    get @path
+    assert_includes response.body, "Edited by"
+    patch path, params: data.merge(note_text: "Stale")
+    assert_equal "Corrected", note.reload.note_text
+    note.update!(classification: "privileged")
+    patch path, params: data.merge(revision: note.lock_version)
+    assert_response :forbidden
+    @event.event_permission_grants.create!(recipient: "person:#{@staff.id}", capability: "privileged_notes", coverage: "event")
+    patch path, params: data.merge(revision: note.lock_version)
+    assert_response :forbidden
+    get @path
+    assert_not_includes response.body, "Corrected"
+    assert_not_includes response.body, "Edited by"
+  end
+
+  test "event-wide notes access includes other units without exposing restricted notes or attendance" do
+    @event.event_permission_grants.destroy_all
+    @event.event_permission_grants.create!(recipient: "person:#{@staff.id}", capability: "member_notes", coverage: "event")
+    @event.member_notes.create!(person: @director, author: @admin, classification: "senior", note_text: "Restricted text")
+    sign_in @operator
+    path = event_member_notes_path(@event, @director)
+    post path, params: { note_text: "General text", classification: "general" }
+    assert_redirected_to path
+    get path
+    assert_includes response.body, "General text"
+    assert_not_includes response.body, "Restricted text"
+    assert_not_includes response.body, "Edit note"
+    get event_accountability_path(@event)
+    assert_response :forbidden
+  end
+
   test "summary limits records and classes before filtering and pagination" do
     report = event_reports_notes_path(@event)
     add = ->(person, classification, text) do
