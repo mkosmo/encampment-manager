@@ -85,6 +85,10 @@ class EventsTest < ActionDispatch::IntegrationTest
     event = Event.find_by!(name: @details[:name])
     assert_redirected_to event_path(event)
     follow_redirect!
+    assert_select "nav[aria-label='Event tools'] a" do |links|
+      assert_equal [ "Accountability", "Command dashboard", "Student roster", "Reports", "Meals",
+        "Logistics", "Housing", "Schedule", "Safety" ], links.map { |link| link.text.strip }
+    end
     assert_select "time[datetime='2027-06-10']"
     assert_select "time[datetime='2027-06-17']"
     assert_select ".event-details strong", text: "Bring your ID"

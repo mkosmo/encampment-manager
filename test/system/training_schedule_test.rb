@@ -43,7 +43,7 @@ class TrainingScheduleSystemTest < ApplicationSystemTestCase
     unit = CAPWATCH::Organization.create!(orgid: "101", name: "Wing")
     event = Event.create!(name: "Camp", organization: unit, activity_director: person)
     visit event_path(event)
-    click_link "Training schedule"
+    click_link "Schedule"
     accept_confirm { click_button "Start draft" }
     click_link "Add session"
     %w[L8A L8D L3].each do |key|
