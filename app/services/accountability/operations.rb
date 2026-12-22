@@ -30,7 +30,7 @@ module Accountability
         raise ArgumentError, "Enter a trip duration from 1 to 10,080 minutes." unless minutes&.between?(1, 10_080)
         due = now + minutes.minutes
       end
-      location = action == "no_show" ? "Did not arrive" : fields[:location]
+      location = action == "no_show" ? "No show" : fields[:location]
       location = "Drop-off" if action == "drop_off" && location.blank?
       location = "Destination not provided" if action == "sign_out" && location.blank?
       if %w[drop_off sign_in].include?(action) && %w[expected absent].include?(person.status)
@@ -46,8 +46,9 @@ module Accountability
         notes << [ "Expected late", person.late_note ].compact.join(" · ") if person.expected_late?
         person.assign_attributes(expected_late: false, late_note: nil)
         arrival_note = notes.join(" · ").presence
-      elsif action == "no_show" && (window = @event.current_arrival_window) && person.arrival_window_id != window.id
-        raise ArgumentError, "Not expected in this window."
+      elsif action == "no_show"
+        arrival_note = [ "Expected late", person.late_note ].compact.join(" · ") if person.expected_late?
+        person.assign_attributes(expected_late: false, late_note: nil, arrived_window: nil)
       end
       arrival_note = [ exception_note, arrival_note ].compact.join(" · ").presence
       movement = person.movements.create!(user: @user, action: action, location: location, arrival_note: arrival_note,
@@ -158,9 +159,11 @@ module Accountability
         return unless check
 
         entry = check.entries.find_or_initialize_by(attendee: person)
-        if %w[away departed].include?(person.status)
+        if person.status == "absent"
+          entry.update!(status: "absent") if entry.persisted? && !entry.confirmed_at
+        elsif %w[away departed].include?(person.status)
           entry.update!(status: person.status) unless entry.confirmed_at
-        elsif Attendee::ACTIVE.include?(person.status) && (entry.new_record? || returning)
+        elsif Attendee::ACTIVE.include?(person.status) && (entry.new_record? || returning || entry.status == "absent")
           entry.update!(status: "pending", confirmed_at: nil, user: nil)
         end
       end

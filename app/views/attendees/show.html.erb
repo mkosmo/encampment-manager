@@ -52,7 +52,6 @@
       <% end %>
     </section>
     <% actions = @attendee.actions.excluding("sign_in", "drop_off").select { |action| permitted?(action, @attendee) } %>
-    <% actions.delete("no_show") if @window && @attendee.arrival_window_id != @window.id %>
     <% if actions.any? || @attendee.status == "departed" %>
     <section class="panel">
       <h2>Movement</h2>

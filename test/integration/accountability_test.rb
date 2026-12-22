@@ -116,6 +116,46 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_select "li[data-attendee] a", "Maj Taylor Smith"
   end
 
+  test "individual no-show supersedes a late flag outside the assigned window" do
+    @event.arrival_windows.create!(name: "Staff", opened_at: Time.current)
+    @event.update!(accountability_phase: "in_processing")
+    @person.update!(expected_late: true, late_note: "Delayed", arrival_window: @event.arrival_windows.create!(name: "Students"))
+    get event_attendee_path(@event, @person)
+    assert_select "input[name=movement][value=no_show]"
+    move("no_show")
+    assert_equal "absent", @person.reload.status
+    refute @person.expected_late?
+    assert_nil @person.late_note
+    assert_includes @person.movements.sole.arrival_note, "Delayed"
+    assert_no_difference "AttendeeMovement.count" do
+      move("no_show")
+    end
+  end
+
+  test "no-show after drop-off updates an open check and later sign-in prevents another no-show" do
+    post start_event_accountability_path(@event)
+    move("drop_off")
+    Accountability::Operations.new(@event.reload, @user).start_check!("Dinner")
+    entry = @person.attendance_entries.sole
+    @event.update!(accountability_phase: "active")
+    move("no_show")
+    assert_equal "absent", @person.reload.status
+    assert_equal "absent", entry.reload.status
+    get checks_event_accountability_path(@event)
+    assert_select "p", text: /1 no-show/
+    assert @person.movements.exists?(action: "drop_off")
+    @event.update!(accountability_phase: "in_processing")
+    move("sign_in", verified: "1")
+    assert_equal "pending", entry.reload.status
+    assert_equal "present", @person.reload.status
+    get event_attendee_path(@event, @person)
+    assert_select "input[name=movement][value=no_show]", count: 0
+    assert_no_difference "AttendeeMovement.count" do
+      move("no_show")
+    end
+    assert_equal "present", @person.reload.status
+  end
+
   test "dashboard and filters agree on outstanding sign-ins and exclude no-shows and departures" do
     lead = @event.attendees.find_by!(person: @lead)
     director = @event.attendees.find_by!(person: @operator)

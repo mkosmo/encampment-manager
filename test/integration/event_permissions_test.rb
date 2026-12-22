@@ -26,6 +26,22 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "no-show permission works before opening, within the granted branch only" do
+    @position.update!(access_approved: true)
+    sign_in @staff
+    path = move_event_attendee_path(@event, @attendee.id)
+    post path, params: { movement: "no_show", revision: @attendee.lock_version }
+    assert_response :forbidden
+    grant("no_show", @recipient, "tree")
+    get event_attendee_path(@event, @attendee)
+    assert_select "input[name=movement][value=no_show]"
+    post move_event_attendee_path(@event, @outside.id), params: { movement: "no_show", revision: @outside.lock_version }
+    assert_response :forbidden
+    post path, params: { movement: "no_show", revision: @attendee.lock_version }
+    assert_equal "absent", @attendee.reload.status
+    assert_equal @staff, @attendee.movements.sole.user
+  end
+
   test "group grants cross departments, preserve coverage and remain distinct from direct grants" do
     post save_group_event_permissions_path(@event), params: { name: " Senior Executive ", description: "Leadership" }
     group = @event.event_permission_groups.sole

@@ -79,17 +79,19 @@ class Attendee < ApplicationRecord
   end
 
   def actions
-    return [] if event.accountability_closed? || event.accountability_phase == "preparation"
+    no_show = not_signed_in_yet? && signed_in_at.nil?
+    if event.accountability_closed? || event.accountability_phase == "preparation"
+      return no_show ? %w[no_show] : []
+    end
 
     options = case report_status
-    when "expected" then event.in_processing? ? %w[drop_off no_show] : []
-    when "absent" then event.in_processing? ? %w[drop_off] : []
+    when "expected", "absent" then event.in_processing? ? %w[drop_off] : []
     when "arrived" then %w[relocate sign_out]
     when "present" then %w[relocate leave sign_out]
     when "away" then %w[return]
     else []
     end
-    options.delete("no_show") if expected_late?
+    options << "no_show" if no_show
     options.unshift("sign_in") if awaiting_sign_in? && (event.in_processing? || report_status == "arrived")
     options
   end

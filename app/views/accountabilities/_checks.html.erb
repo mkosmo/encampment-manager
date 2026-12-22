@@ -11,7 +11,11 @@
     <div class="my-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <p class="font-bold"><%= @check.name %> · <%= @check.closed_at ? "Closed" : "Open" %></p>
-        <p class="text-sm"><%= @entries.values.count(&:confirmed_at) %> confirmed · <%= @entries.values.count { |e| e.status == "away" } %> away · <%= @entries.values.count { |e| e.status == "departed" } %> departed</p>
+        <% counts = @entries.values.map(&:status).tally %>
+        <p class="text-sm">
+          <%= @entries.values.count(&:confirmed_at) %> confirmed · <%= counts.fetch("away", 0) %> away · <%= counts.fetch("departed", 0) %> departed
+          <% if counts["absent"] %> · <%= pluralize(counts["absent"], "no-show") %><% end %>
+        </p>
       </div>
       <button type="button" class="font-bold underline <%= 'text-scarlet' if @pending.positive? %>" data-filter="pending" data-action="accountability#select">
         <%= @pending %> unconfirmed
