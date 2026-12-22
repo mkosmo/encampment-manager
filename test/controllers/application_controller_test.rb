@@ -24,7 +24,8 @@ class ApplicationControllerTest < ActionController::TestCase
   end
 
   test "authenticated requests attribute changes to the current user" do
-    sign_in users(:one)
+    # Run the Warden callbacks that initialize the absolute session lifetime.
+    warden.set_user(users(:one), scope: :user)
     get :index
     assert_response :success
     assert_equal users(:one).id, response.body
