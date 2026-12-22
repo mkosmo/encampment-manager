@@ -3,7 +3,20 @@ image: mkosmo/encampment-manager
 
 servers:
   web:
-    - <%= ENV.fetch("KAMAL_HOST") { ENV.fetch("APP_HOST") }.inspect %>
+    hosts:
+      - <%= ENV.fetch("KAMAL_HOST") { ENV.fetch("APP_HOST") }.inspect %>
+    env:
+      clear:
+        SOLID_QUEUE_IN_PUMA: false
+        WEB_CONCURRENCY: 2
+  jobs:
+    hosts:
+      - <%= ENV.fetch("KAMAL_HOST") { ENV.fetch("APP_HOST") }.inspect %>
+    proxy: false
+    cmd: ./bin/jobs
+    env:
+      clear:
+        JOB_CONCURRENCY: 1
 
 ssh:
   user: <%= ENV.fetch("KAMAL_SSH_USER", "root").inspect %>
@@ -53,16 +66,14 @@ env:
     MAIL_FROM: <%= ENV.fetch("MAIL_FROM").inspect %>
 <% end %>
     DB_HOST: encampment_manager-db
-    SOLID_QUEUE_IN_PUMA: true
-    WEB_CONCURRENCY: 2
     RAILS_MAX_THREADS: 5
-    JOB_CONCURRENCY: 1
 
 aliases:
-  console: app exec --interactive --reuse "bin/rails console"
-  shell: app exec --interactive --reuse "bash"
-  logs: app logs -f
-  dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
+  console: app exec -r web --interactive --reuse "bin/rails console"
+  shell: app exec -r web --interactive --reuse "bash"
+  logs: app logs -f -r web
+  jobs-logs: app logs -f -r jobs
+  dbc: app exec -r web --interactive --reuse "bin/rails dbconsole --include-password"
 
 volumes:
   - "encampment_manager_storage:/rails/storage"

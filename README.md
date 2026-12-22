@@ -363,8 +363,7 @@ Setting.put("capwatch.enabled", true)
 
 In development, run `bin/dev` to start the web server and Solid Queue together.
 If running Rails separately, start `ruby bin/jobs` alongside it.
-In production, run `ruby bin/jobs` or enable
-`SOLID_QUEUE_IN_PUMA`. Solid Queue schedules CAPWATCH in `config/recurring.yml` for 1am daily in development and 2am daily in production. Set `capwatch.enabled` to false to pause scheduled downloads. On-demand syncs leave the next scheduled run unchanged.
+Kamal runs `./bin/jobs` in the production `jobs` container. Keep `SOLID_QUEUE_IN_PUMA` disabled to avoid a second supervisor. Solid Queue schedules CAPWATCH in `config/recurring.yml` for 1am daily in development and 2am daily in production. Set `capwatch.enabled` to false to pause scheduled downloads. On-demand syncs leave the next scheduled run unchanged.
 
 
 ## Container publishing
@@ -509,7 +508,8 @@ Before redeploying an older version, check database compatibility.
 
 Use the Linux dev container or a Linux deploy machine with SSH and the project
 bundle installed. Kamal runs the Rails image behind kamal-proxy on an amd64
-host. Solid Queue runs in Puma. The private PostgreSQL 19 accessory owns the
+host. The web and jobs containers share the release image, application secrets,
+database configuration and storage volume. Only web receives proxy traffic. The private PostgreSQL 19 accessory owns the
 `encampment_manager_postgres` volume. Uploads use `encampment_manager_storage`.
 
 1. Point the public hostname at the server. Allow inbound TCP 80 and 443 for
@@ -554,6 +554,13 @@ bin/kamal accessory details db
 The PostgreSQL image runs `config/deploy/init.sql` only on an empty volume.
 It creates a non-superuser role and the primary, cache, queue and cable
 databases. The web entrypoint waits for PostgreSQL and runs `db:prepare`.
+Kamal waits for the first healthy web container before booting the jobs role.
+The normal deploy creates both roles. No separate setup or new secrets are needed.
+Use `bin/kamal logs` for web and `bin/kamal jobs-logs` for Solid Queue. Check
+Mission Control for the worker, dispatcher and recurring scheduler after deployment.
+When rolling back across the container split, use a release with the jobs role
+or stop the standalone jobs container before re-enabling the Puma plugin.
+
 CAPWATCH stays disabled until configured through `bin/kamal console`.
 The console runs remotely, so local CAPWATCH environment variables are
 not forwarded automatically. Use the existing Settings model with credentials
@@ -575,7 +582,8 @@ role. Coordinate database password changes with the application credentials.
 
 ## Live dashboard performance
 
-Kamal runs two Puma workers with five request threads each and one Solid Queue worker process.
+Kamal runs two Puma workers with five request threads each in web. The separate jobs
+container runs one Solid Queue worker process with three threads.
 Accountability, attendance checks and both command displays receive event-wide notifications.
 My Flight / My Squadron listens for updates to its selected organization or assigned roots and
 for event-wide roster and check changes. Notifications contain no attendee details.
@@ -592,14 +600,14 @@ and roster update time. User-specific controls and rendered pages stay outside t
 From a configured Kamal workstation, inspect recent per-process request summaries with
 
 ```sh
-bin/kamal app logs --lines 1000 | grep web_performance
+bin/kamal app logs -r web --lines 1000 | grep web_performance
 ```
 
 Each worker logs its summary when a request completes at least 60 seconds after the previous
 summary. Compare request counts, p95 and maximum milliseconds, average database time and
 server errors per controller action during a scan rush. The DB waiting count is an instantaneous
 sample of the primary connection pool. RSS includes shared pages. For total container usage,
-run `docker stats --no-stream` on the host and check both the app and PostgreSQL, including
+run `docker stats --no-stream` on the host and check web, jobs and PostgreSQL, including
 during a rolling deploy when two app versions can overlap. Request summaries exclude background
 jobs and WebSocket traffic. To reduce web memory pressure, set WEB_CONCURRENCY to 0 for
 single-process Puma and redeploy.
