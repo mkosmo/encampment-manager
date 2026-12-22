@@ -597,6 +597,22 @@ and roster update time. User-specific controls and rendered pages stay outside t
 
 ### Checking production load
 
+Open **Admin → Performance** with an MFA-enrolled global sysop account.
+Filter the last 15 minutes, hour, six hours or day by worker or controller action.
+Click an action or process to isolate it. The view refreshes every minute while visible.
+Total time sums request durations across concurrent requests, so it can exceed wall time.
+The monitor stores counts of response durations in tenths of a millisecond in each
+action summary. The report merges these counts and uses the nearest rank for p50,
+p90, p95 and p99. Each request has equal weight. Time filters use sample completion
+times. A dash means the selection includes samples without complete histograms.
+Memory and database waits are snapshots taken when a worker reports.
+
+The production monitor writes one aggregate per active worker roughly every minute.
+An idle worker reports when its next request finishes. The dashboard excludes its own
+requests and shows the latest sample time. No past logs are imported. An hourly Solid
+Queue task removes samples older than 24 hours. Use Mission Control for job activity.
+
+
 From a configured Kamal workstation, inspect recent per-process request summaries with
 
 ```sh

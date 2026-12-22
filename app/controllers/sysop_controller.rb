@@ -5,7 +5,7 @@ class SysopController < ApplicationController
     def authorize_sysop
       no_store
       authorize :sysop, :access?
-      # The queue backend is global and has no per-event Pundit scope.
+      # Operational views are global and have no per-event Pundit scope.
       skip_policy_scope
     end
 end

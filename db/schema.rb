@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_130000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1663,6 +1663,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_130000) do
     t.index ["created_at", "id"], name: "index_versions_on_created_at_and_id"
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
     t.index ["transaction_id"], name: "index_versions_on_transaction_id"
+  end
+
+  create_table "web_performance_samples", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "recorded_at", null: false
+    t.string "worker", null: false
+    t.integer "seconds", null: false
+    t.integer "rss_kib"
+    t.integer "db_waiting", null: false
+    t.jsonb "routes", null: false
+    t.index ["recorded_at"], name: "index_web_performance_samples_on_recorded_at"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
