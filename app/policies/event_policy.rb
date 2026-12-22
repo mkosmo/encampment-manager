@@ -41,6 +41,7 @@ class EventPolicy < ApplicationPolicy
     @operations ||= EventAccess.new(record, user&.active_for_authentication? ? user.person : nil, full: manage_roster?)
   end
 
+  def command_dashboard? = operations.allows?("command_dashboard")
   def accountability? = operations.allows?("dashboard")
   def lock_shirt_sizes? = operations.allows?("lock_shirt_sizes")
   def manage_meals? = operations.allows?("manage_meals")

@@ -9,6 +9,14 @@
     <% end %>
   <% end %>
   <% secondary = "flex min-h-12 grow items-center justify-center gap-1 rounded-md border border-mist px-1 hover:bg-surface sm:grow-0 sm:gap-2 sm:px-3" %>
+  <% if permissions.command_dashboard? %>
+    <%= link_to event_command_dashboard_path(event), class: secondary do %>
+      <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z" />
+      </svg>
+      Command dashboard
+    <% end %>
+  <% end %>
   <% if permissions.view_roster? %>
     <%= link_to event_roster_path(event), class: secondary do %>
       <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">

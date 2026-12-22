@@ -72,6 +72,10 @@ Rails.application.routes.draw do
       post :open, on: :member
       patch :assign, on: :collection
     end
+    resource :command_dashboard, path: "command", only: :show do
+      get :live
+      get :display
+    end
     resource :accountability, only: :show do
       get :live
       get :report
