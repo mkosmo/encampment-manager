@@ -42,10 +42,12 @@
             <%= link_to_if permitted?("details", person), profile.name, event_attendee_path(@event, person), class: "text-base font-bold underline" %>
             <p><%= [ profile.capid, ("Cadet" if profile.cadet?), profile.assignment ].compact.join(" · ") %></p>
             <p><%= profile.organization %></p>
-            <% if person.arrival_window %><p>Expected · <%= person.arrival_window.name %></p><% end %>
-            <% if person.expected_late? %><p class="font-bold text-scarlet">Expected Late <%= person.late_note %></p><% end %>
-            <% if person.arrived_window_id && person.arrived_window_id != person.arrival_window_id %>
-              <p class="font-bold text-scarlet">Arrived during <%= person.arrived_window.name %> · outside assigned window</p>
+            <% if person.awaiting_sign_in? %>
+              <% if person.arrival_window %><p>Expected · <%= person.arrival_window.name %></p><% end %>
+              <% if person.expected_late? %><p class="font-bold text-scarlet">Expected Late <%= person.late_note %></p><% end %>
+              <% if person.arrived_window_id && person.arrived_window_id != person.arrival_window_id %>
+                <p class="font-bold text-scarlet">Arrived during <%= person.arrived_window.name %> · outside assigned window</p>
+              <% end %>
             <% end %>
             <% if profile.warning %><p class="font-bold text-scarlet"><%= profile.warning %></p><% end %>
           </div>

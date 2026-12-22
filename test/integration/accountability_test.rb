@@ -237,12 +237,16 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     move("drop_off")
     assert_equal staff, @person.reload.arrived_window
     assert_match(/Wrong window.*Students/, @person.movements.sole.arrival_note)
+    get event_accountability_path(@event), params: { window: "all" }
+    assert_select "li[data-attendee] p", text: "Expected · Students", count: 1
+    assert_select "li[data-attendee] p", text: /outside assigned window/, count: 1
     move("sign_in", verified: "1")
     assert_equal "present", @person.reload.status
     assert_equal students, @person.arrival_window
     get live_event_accountability_path(@event), params: { window: "all", status: "wrong_window" }
     assert_select "li[data-attendee]", count: 3
-    assert_select "li[data-attendee] p", text: /outside assigned window/, count: 1
+    assert_select "li[data-attendee] p", text: /outside assigned window/, count: 0
+    assert_select "li[data-attendee] p", text: "Expected · Students", count: 0
     assert_select "[data-filter=wrong_window], option[value=wrong_window]", count: 0
     post finish_event_accountability_path(@event), params: { review_revision: @event.arrival_revision, no_show_ids: [ lead.id ] }
     assert_equal "absent", lead.reload.status
