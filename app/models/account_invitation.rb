@@ -1,4 +1,5 @@
 class AccountInvitation < ApplicationRecord
+  belongs_to :director_event, class_name: "Event", optional: true
   belongs_to :person
   belongs_to :inviter, class_name: "User"
   has_paper_trail
@@ -25,7 +26,13 @@ class AccountInvitation < ApplicationRecord
     status.in?(%w[queued sent]) && expires_at.future? &&
       !User.exists?(person_id: person_id) &&
       InvitationAddress.lookup([ person.capid ])[person.capid] == email &&
-      AccountPolicy.new(inviter, person).manage?
+      inviter_authorized?
+  end
+
+  def inviter_authorized?
+    return AccountPolicy.new(inviter, person).manage? unless director_event_id
+
+    director_event && AccountPolicy::DirectorScope.new(inviter, director_event).resolve.exists?(id: person_id)
   end
 
   def accept!(token, password, confirmation)

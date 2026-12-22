@@ -20,6 +20,95 @@ class AccountManagementTest < ActionDispatch::IntegrationTest
     sign_in @actor
   end
 
+  test "activity directors invite, resend and revoke from their event without administrator access" do
+    @actor.person.role_assignments.destroy_all
+    get event_path(@event)
+    assert_select "a[href=?]", accounts_path(event_id: @event.to_param), text: "Staff accounts"
+    get accounts_path(event_id: @event.to_param)
+    assert_response :success
+    assert_select "select[name=operation] option[value=invite]"
+    assert_select "select[name=operation] option[value=disable]", count: 0
+    assert_select "form[action=?]", invite_accounts_path, count: 0
+    args = { event_id: @event.to_param, person_ids: [ @person.id ] }
+    post accounts_path, params: args.merge(operation: "invite")
+    assert_response :see_other
+    invitation = @person.reload.account_invitation
+    assert_equal @event, invitation.director_event
+    assert_equal @actor.id, invitation.versions.last.whodunnit
+    assert invitation.available?
+    AccountInvitationJob.perform_now(invitation.id, invitation.generation)
+    assert_equal "sent", invitation.reload.status
+    post accounts_path, params: args.merge(operation: "resend")
+    assert_equal 2, invitation.reload.generation
+    post accounts_path, params: args.merge(operation: "revoke")
+    assert_equal "revoked", invitation.reload.status
+  end
+
+  test "director provisioning checks credentials, preserves event context and audits the actor" do
+    @actor.person.role_assignments.destroy_all
+    @actor.update!(password: "director-passphrase")
+    sign_in @actor
+    get accounts_path(event_id: @event.to_param)
+    path = new_account_provision_path(event_id: @event.to_param, person_id: @person.id)
+    assert_select "a[href=?]", path
+    get path
+    assert_select "input[name=event_id][value=?]", @event.to_param
+    args = { event_id: @event.to_param, capid: @person.capid, email: @contact.contact, current_password: "director-passphrase" }
+    post account_provisions_path, params: args
+    assert_response :unprocessable_content
+    assert_no_enqueued_jobs do
+      post account_provisions_path, params: args.merge(current_otp: @actor.current_otp)
+    end
+    assert_response :created
+    assert_select "a[href=?]", accounts_path(event_id: @event.to_param), text: "Done"
+    account = @person.reload.user
+    assert account.valid_password?(css_select("#temporary-password").first.text)
+    assert_equal @actor.id, account.versions.first.whodunnit
+    assert account.temporary_password_expires_at.future?
+    %w[disable archive restore].each do |operation|
+      post accounts_path, params: { event_id: @event.id, person_ids: [ @person.id ], operation: operation }
+      assert_response :forbidden
+    end
+    assert_equal "enabled", account.reload.account_state
+  end
+
+  test "director access cannot extend to other events, nonstaff or broader privileges" do
+    @actor.person.role_assignments.destroy_all
+    other = Event.create!(organization: @unit, name: "Other", activity_director: Person.create!(local_name: "Other"))
+    outsider = Person.create!(capid: "00881")
+    get accounts_path(event_id: other.to_param)
+    assert_response :forbidden
+    post invite_accounts_path, params: { event_id: @event.id, capid: @person.capid }
+    assert_response :forbidden
+    post account_provisions_path, params: { event_id: @event.id, capid: outsider.capid }
+    assert_response :forbidden
+    post accounts_path, params: { event_id: @event.id, person_ids: [ @person.id, outsider.id ], operation: "invite" }
+    assert_response :forbidden
+    assert_empty AccountInvitation.all
+    @person.role_assignments.create!(scope_type: "global", role: "admin")
+    post account_provisions_path, params: { event_id: @event.id, capid: @person.capid }
+    assert_response :forbidden
+    @person.role_assignments.destroy_all
+    other.staff_assignments.create!(person: @person)
+    post account_provisions_path, params: { event_id: @event.id, capid: @person.capid }
+    assert_response :forbidden
+  end
+
+  test "a director cannot revoke another sender's invitation and access is rechecked before delivery" do
+    post invite_accounts_path, params: { capid: @person.capid }
+    invitation = @person.reload.account_invitation
+    @actor.person.role_assignments.destroy_all
+    args = { event_id: @event.id, person_ids: [ @person.id ] }
+    post accounts_path, params: args.merge(operation: "revoke")
+    assert_response :forbidden
+    post accounts_path, params: args.merge(operation: "resend")
+    assert invitation.reload.available?
+    @event.staff_assignments.destroy_all
+    assert_not invitation.reload.available?
+    AccountInvitationJob.perform_now(invitation.id, invitation.generation)
+    assert_equal "blocked", invitation.reload.status
+  end
+
   test "manual provisioning revokes invitations, audits the actor and requires a private password first" do
     post invite_accounts_path, params: { capid: @person.capid }
     invitation = @person.reload.account_invitation

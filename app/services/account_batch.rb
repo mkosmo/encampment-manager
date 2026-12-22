@@ -1,7 +1,8 @@
 class AccountBatch
   class Invalid < StandardError; end
   TRANSITIONS = { "disable" => "disabled", "archive" => "archived", "restore" => "enabled" }.freeze
-  ACTIONS = %w[invite resend revoke disable archive restore].freeze
+  INVITATION_ACTIONS = %w[invite resend revoke].freeze
+  ACTIONS = (INVITATION_ACTIONS + TRANSITIONS.keys).freeze
 
   def initialize(actor, operation, ids, event: nil)
     @actor = actor
@@ -33,6 +34,9 @@ class AccountBatch
             invitation = invitations[person.id]
             if @operation == "revoke"
               raise Invalid, "Select pending invitations." unless invitation&.pending?
+              if @director_event && (invitation.inviter_id != @actor.id || invitation.director_event_id != @director_event.id)
+                raise Pundit::NotAuthorizedError
+              end
               invitation.update!(status: "revoked", generation: invitation.generation + 1)
             else
               invitation = issue(person, invitation, addresses[person.capid])
@@ -52,10 +56,13 @@ class AccountBatch
     def authorized_targets
       @actor.reload
       raise Pundit::NotAuthorizedError if @actor.needs_two_factor_setup?
-      scope = AccountPolicy::Scope.new(@actor, Person.all).resolve
-      if @event
-        raise Pundit::NotAuthorizedError unless RoleAccess.new(@actor).events(:admin).exists?(@event.id)
-        scope = scope.where(id: self.class.staff(@event).select(:id))
+      @director_event = @event if @event && !RoleAccess.new(@actor).events(:admin).exists?(@event.id)
+      if @director_event
+        raise Pundit::NotAuthorizedError unless INVITATION_ACTIONS.include?(@operation)
+        scope = AccountPolicy::DirectorScope.new(@actor, @director_event).resolve
+      else
+        scope = AccountPolicy::Scope.new(@actor, Person.all).resolve
+        scope = scope.where(id: self.class.staff(@event).select(:id)) if @event
       end
       targets = scope.where(id: @ids).order(:id).lock.preload(:user).to_a
       raise Pundit::NotAuthorizedError unless targets.map(&:id).sort == @ids
@@ -68,7 +75,7 @@ class AccountBatch
         raise Invalid, "Check primary emails and invitation status. No invitations were sent."
       end
       invitation ||= AccountInvitation.new(person: person)
-      invitation.update!(inviter: @actor, email: address, status: "queued",
+      invitation.update!(inviter: @actor, director_event: @director_event, email: address, status: "queued",
         generation: invitation.generation + 1, expires_at: 72.hours.from_now)
       invitation
     end

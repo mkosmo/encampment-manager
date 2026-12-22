@@ -87,6 +87,13 @@ Open **Accounts** or **Staff accounts** from an event. The directory lists
 existing people under your authority. Organization and global admins can also
 invite a CAPWATCH member by CAPID before a local Person exists. Event admins
 can invite their director and staff by selecting rows in the event directory.
+Activity directors can open **Manage event → Staff accounts** to invite, resend,
+revoke their own event invitations or manually provision eligible staff. Manual
+provisioning requires the director’s current credentials and shows a temporary
+password once. Directors cannot disable, archive or restore accounts. Staff
+with positions outside their directed events, directorships or roles beyond
+event viewer require an administrator. Delivery and activation recheck the
+director and staff assignment for the original event.
 No role is granted by sending an invitation.
 
 The scope excludes yourself and anyone with an explicit grant, staff position

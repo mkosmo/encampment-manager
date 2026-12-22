@@ -4,9 +4,13 @@ class AccountsController < ApplicationController
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, with: :conflict
 
   def index
-    @can_invite_by_capid = RoleAccess.new(current_user).organizations(:admin).exists?
-    people = policy_scope(Person, policy_scope_class: AccountPolicy::Scope)
-    people = people.where(id: AccountBatch.staff(@event).select(:id)) if @event
+    if @director_only
+      people = policy_scope(@event, policy_scope_class: AccountPolicy::DirectorScope)
+    else
+      @can_invite_by_capid = RoleAccess.new(current_user).organizations(:admin).exists?
+      people = policy_scope(Person, policy_scope_class: AccountPolicy::Scope)
+      people = people.where(id: AccountBatch.staff(@event).select(:id)) if @event
+    end
     people = filtered(people.left_joins(:capwatch_member, :user, :account_invitation))
     limit = params[:limit].to_s.to_i.presence_in([ 25, 50, 100 ]) || 25
     count = people.count
@@ -37,9 +41,13 @@ class AccountsController < ApplicationController
   private
     def load_context
       response.headers["Cache-Control"] = "no-store"
-      authorize Person, :index?, policy_class: AccountPolicy
       @events = RoleAccess.new(current_user).events(:admin).order(:name)
-      @event = @events.friendly.find(params[:event_id]) if params[:event_id].present?
+      if params[:event_id].present? && action_name != "invite"
+        @event = authorize Event.friendly.find(params.expect(:event_id)), :manage_roster?
+        @director_only = !policy(@event).update?
+      else
+        authorize Person, :index?, policy_class: AccountPolicy
+      end
     end
 
     def filtered(people)
