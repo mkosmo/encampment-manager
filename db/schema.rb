@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_050000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1359,9 +1359,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_050000) do
     t.string "meal_names", default: ["Breakfast", "Lunch", "Dinner"], null: false, array: true
     t.string "meal_locations", default: [], null: false, array: true
     t.string "meal_time_zone", default: "Central Time (US & Canada)", null: false
+    t.uuid "training_edition_id"
+    t.datetime "training_published_at"
+    t.string "training_mode", default: "organization", null: false
+    t.string "published_training_mode", default: "organization", null: false
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.index ["slug"], name: "index_events_on_slug", unique: true
+    t.index ["training_edition_id"], name: "index_events_on_training_edition_id"
     t.check_constraint "start_date IS NULL AND end_date IS NULL OR start_date IS NOT NULL AND end_date IS NOT NULL AND end_date >= start_date", name: "events_valid_dates"
   end
 
@@ -1559,6 +1564,36 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_050000) do
     t.index ["person_id"], name: "index_students_on_person_id"
   end
 
+  create_table "training_editions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.jsonb "minimums", null: false
+    t.jsonb "lessons", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "graduation_hours", default: 34, null: false
+    t.index ["name"], name: "index_training_editions_on_name", unique: true
+  end
+
+  create_table "training_sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "event_organization_id"
+    t.boolean "published", default: false, null: false
+    t.string "code", null: false
+    t.string "title", null: false
+    t.string "location"
+    t.string "uniform"
+    t.string "instructor"
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.integer "credit_minutes"
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "additional_codes", default: [], null: false, array: true
+    t.index ["event_id", "published", "starts_at"], name: "idx_on_event_id_published_starts_at_d2835bd2ec"
+    t.index ["event_organization_id"], name: "index_training_sessions_on_event_organization_id"
+  end
+
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -1651,6 +1686,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_050000) do
   add_foreign_key "event_permission_group_memberships", "people"
   add_foreign_key "event_permission_groups", "events"
   add_foreign_key "events", "people", column: "activity_director_id"
+  add_foreign_key "events", "training_editions"
   add_foreign_key "meal_entries", "attendees"
   add_foreign_key "meal_entries", "meals"
   add_foreign_key "meal_entries", "users"
@@ -1675,4 +1711,6 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_050000) do
   add_foreign_key "students", "event_organizations"
   add_foreign_key "students", "events"
   add_foreign_key "students", "people"
+  add_foreign_key "training_sessions", "event_organizations"
+  add_foreign_key "training_sessions", "events"
 end

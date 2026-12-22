@@ -41,6 +41,7 @@ Rails.application.routes.draw do
   resource :user_security, controller: "user_security", only: %i[show edit update]
   resource :two_factor, only: %i[show new create destroy]
   resource :two_factor_rules, only: %i[show update]
+  resources :training_editions, only: %i[new create]
   resources :events, only: %i[index show new create edit update] do
     resources :permissions, controller: "event_permissions", only: %i[index create update] do
       collection do
@@ -72,6 +73,13 @@ Rails.application.routes.draw do
       post :open, on: :member
       patch :assign, on: :collection
     end
+    resource :training_schedule, only: :show, path: "training" do
+      post :configure
+      patch :mode
+      post :copy
+      post :publish
+    end
+    resources :training_sessions, except: %i[index show], path: "training/sessions"
     resource :command_dashboard, path: "command", only: :show do
       get :live
       get :display

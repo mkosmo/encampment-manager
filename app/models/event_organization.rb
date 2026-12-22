@@ -5,6 +5,7 @@ class EventOrganization < ApplicationRecord
   belongs_to :parent, class_name: "EventOrganization", optional: true, inverse_of: :children
   has_many :children, class_name: "EventOrganization", foreign_key: :parent_id,
     inverse_of: :parent, dependent: :restrict_with_error
+  has_many :training_sessions, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :staff_assignments, dependent: :restrict_with_error
 

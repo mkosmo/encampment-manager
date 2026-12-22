@@ -24,6 +24,18 @@ class Event < ApplicationRecord
   has_many :equipment_issues, dependent: :restrict_with_error
   has_many :arrival_windows, dependent: :restrict_with_error
   has_many :attendees, dependent: :restrict_with_error
+  TRAINING_MODES = { "all" => "All students", "organization" => "Per organization" }.freeze
+  validates :training_mode, :published_training_mode, inclusion: { in: TRAINING_MODES.keys }
+  validate :training_audiences, if: :will_save_change_to_training_mode?
+
+  def training_audiences
+    if training_mode == "all" && training_sessions.where(published: false).where.not(event_organization_id: nil).exists?
+      errors.add(:training_mode, "requires reassigning or removing organization-specific draft sessions first.")
+    end
+  end
+
+  belongs_to :training_edition, optional: true
+  has_many :training_sessions, dependent: :destroy
   has_many :scheduled_meals, dependent: :restrict_with_error
   validates :meal_time_zone, inclusion: { in: ActiveSupport::TimeZone.all.map(&:name) }
   validate do

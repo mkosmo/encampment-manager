@@ -13,6 +13,7 @@ class EventPermissionGrant < ApplicationRecord
   }.freeze
   CAPABILITIES = {
     **REPORTS,
+    "manage_training" => "Edit and publish the master training schedule",
     "command_dashboard" => "View command dashboard and command post display",
     "count_meals" => "Count meals and log meal locations",
     "manage_meals" => "Configure, schedule, open, close, reopen and count meals",
@@ -32,7 +33,7 @@ class EventPermissionGrant < ApplicationRecord
     "equipment" => "View equipment", "issue" => "Issue equipment", "receive" => "Receive equipment"
   }.freeze
   SECTIONS = {
-    "Command" => %w[command_dashboard],
+    "Command" => %w[command_dashboard manage_training],
     "Accountability" => %w[dashboard details relocate confirm checks delete_checks export],
     "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
@@ -47,7 +48,7 @@ class EventPermissionGrant < ApplicationRecord
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[command_dashboard count_meals manage_meals meal_headcounts housing windows checks delete_checks lock_shirt_sizes]).freeze
+  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[manage_training command_dashboard count_meals manage_meals meal_headcounts housing windows checks delete_checks lock_shirt_sizes]).freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze

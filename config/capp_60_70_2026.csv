@@ -1,0 +1,72 @@
+code,block,category,title,minutes,maximum,rule
+L1A,L,Arrival,Join flights,30,,once
+L1B,L,Arrival,Baseline skills check,30,,once
+L1C,L,Arrival,Dorm setup and orientation,90,,once
+L2A,L,Drill,Reveille,15,,daily
+L2B,L,Drill,Retreat,15,,daily
+L2C,L,Drill,Daily drill practice,45,,daily
+L2D,L,Drill,Final drill assessment,30,,once
+L2E,L,Drill,Graduation parade,30,,once
+L3,L,Leadership,Wingmen and warrior spirit,30,,once
+L4,L,Leadership,Cadet commander teamwork lesson,30,,once
+L5,L,Leadership,Leadership keynote,45,,once
+L6,L,Leadership,Military leadership talk,45,,once
+L7,L,Leadership,Post-encampment cadre panel,45,,once
+L8A,L,Inspection,Dorm inspection 1 and coaching,60,,once
+L8B,L,Inspection,Dorm inspection 2,30,,once
+L8C,L,Inspection,Dorm inspection 3,30,,once
+L8D,L,Inspection,Uniform inspection 1 and coaching,60,,once
+L8E,L,Inspection,Uniform inspection 2,30,,once
+L8F,L,Inspection,Uniform inspection 3,30,,once
+L9A,L,Team leadership,Team challenge 1,30,,once
+L9B,L,Team leadership,Team challenge 2,30,,once
+L9C,L,Team leadership,Team challenge 3,30,,once
+L9D,L,Team leadership,Flight commander period,45,,daily
+L9E,L,Team leadership,Flight or squadron debrief,45,,once
+L10,L,Electives,Leadership elective,180,,optional
+A1,A,Careers,Military aviation talk,30,45,once
+A2,A,Careers,Civilian STEM careers,30,45,once
+A3,A,Opportunities,Aerospace and STEM special activities,20,30,once
+A4,A,Opportunities,Aerospace and STEM competitions,20,30,once
+A5,A,Opportunities,Flying opportunities for cadets,30,45,once
+A6,A,Practical,Hands-on aerospace or STEM,60,180,once
+A7,A,Practical,Elective tours and flights,240,360,once
+A8,A,Explore,Cyber domain,30,45,once
+A9,A,Explore,Space domain,30,45,once
+F1,F,Safety,Day two PT safety,15,,once
+F2,F,Safety,Day two sports safety,15,,once
+F3,F,Exercise,PT and stretching,30,,daily
+F4,F,Exercise,Sports,60,,daily
+F5,F,Education,Nutrition and hydration,30,,once
+F6,F,Education,Lifelong fitness,30,,once
+F7,F,Team,Group fitness challenge,90,,once
+C1,C,Character,Honor agreement,15,,once
+C2,C,Character,Encampment core values,30,,once
+C3,C,Character,Core values keynote,45,,once
+C4,C,Character,Drug-free living,45,,once
+C5,C,Character,Graduation and cadet commander charge,60,,once
+C6A,C,Advisory,Student individual feedback,15,,once
+C6B,C,Advisory,Cadre individual feedback,30,,staff
+C6C,C,Advisory,Flight advisory,15,,once
+X1,X,Arrival,Student reception,,,once
+X2,X,Arrival,Welcome and safety orientation,45,,once
+X3,X,Arrival,Parent orientation,,,optional
+X4,X,Arrival,Contraband screening,,,once
+X5,X,Personal care,First call,15,,minimum
+X6,X,Personal care,Morning preparation,30,,minimum
+X7,X,Personal care,Protected personal time,30,,minimum
+X8,X,Personal care,Evening showers and blister checks,30,,minimum
+X9,X,Meals,Breakfast,15,,minimum
+X10,X,Meals,Lunch,15,,minimum
+X11,X,Meals,Dinner,15,,minimum
+X12,X,Sleep,Student sleep,510,,minimum
+X13,X,Sleep,Cadre sleep,480,,staff_minimum
+X14,X,Staff,Squadron meeting,30,,staff
+X15,X,Staff,Daily command meeting,30,,staff
+X16,X,Staff,Training officer check-in,30,,staff
+X17,X,Closing,Graduation social,,,once
+X18,X,Closing,Packing and checkout,,,once
+X19,X,Closing,Departure,,,once
+X20,X,Closing,After-action review,,,staff
+OTHER,X,Other,Travel or transition,,,optional
+STAFF,X,Staff,Staff preparation,,,staff_optional
