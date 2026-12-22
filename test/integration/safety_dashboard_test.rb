@@ -15,6 +15,10 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
 
   test "director can set station and site together or clear them" do
     get @path
+    assert_select "input[name='event[metar_station]']", count: 0
+    get event_path(@event)
+    assert_select "a[href=?]", edit_event_safety_dashboard_path(@event), text: "Weather settings"
+    get edit_event_safety_dashboard_path(@event)
     assert_select "input[name='event[metar_station]']"
     patch @path, params: { event: { forecast_days_before: -1, forecast_days_after: 15 } }
     assert_response :unprocessable_content
@@ -42,9 +46,15 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
     get @path
     assert_response :success
     assert_select "input[name='event[metar_station]']", count: 0
+    get edit_event_safety_dashboard_path(@event)
+    assert_response :forbidden
     patch @path, params: { event: { metar_station: "KSPS" } }
     assert_response :forbidden
     grant = @event.event_permission_grants.create!(recipient: "person:#{staff.id}", capability: "manage_safety", coverage: "event")
+    get event_path(@event)
+    assert_select "a[href=?]", edit_event_safety_dashboard_path(@event)
+    get edit_event_safety_dashboard_path(@event)
+    assert_response :success
     patch @path, params: { event: { metar_station: "KSPS", name: "Other" } }
     assert_redirected_to @path
     assert_equal "Camp", @event.reload.name
@@ -68,11 +78,16 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
   test "command screens share conditions and safety shows CAP actions" do
     @event.update!(metar_station: "KSPS")
     key = [ "weather-v1", Weather::Report::METAR, { ids: "KSPS", format: "json" } ]
-    row = { "icaoId" => "KSPS", "obsTime" => Time.current.to_i, "temp" => -25, "wspd" => 15 }
+    row = { "icaoId" => "KSPS", "obsTime" => Time.current.to_i, "temp" => -25, "wspd" => 15,
+      "dewp" => -30, "rawOb" => "METAR KSPS 221652Z AUTO 20015KT <script>unexpected</script>" }
     Weather::Report.cache.write(key, [ row ])
     get @path
     assert_response :success
     assert_select "button", text: "Refresh weather"
+    assert_select "code", text: row["rawOb"]
+    assert_select "code script", count: 0
+    assert_select "section[aria-label='Station observation'] dt", count: 4
+    assert_select "dd span", text: "15 kt"
     assert_includes response.body, "Keep cadets indoors"
     assert_includes response.body, "preliminary heat index reaches 80°F"
     assert_includes response.body, "50°F or colder with wind above 3 mph"

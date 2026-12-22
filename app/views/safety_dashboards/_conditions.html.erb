@@ -42,13 +42,7 @@
       </div>
     <% end %>
   </dl>
-  <p class="my-2 text-sm">
-    <b><%= weather.station %></b> · METAR issued for observation at <%= weather.observed_at.strftime("%d %b %Y %H:%M UTC") %>
-    <% if weather.received_at %> · Received by Aviation Weather Center <%= weather.received_at.strftime("%d %b %H:%M UTC") %><% end %>
-    · Air <%= weather.air.round(1) %>°F · Wind <%= weather.mph ? "#{weather.mph.round(1)} mph" : "unknown" %>
-    · Humidity <%= weather.humidity ? "#{weather.humidity.round}%" : "unknown" %>
-    · Verify conditions on site.
-  </p>
+  <%= render "safety_dashboards/observation", weather: weather %>
   <%= render "safety_dashboards/guidance", heat: heat, cold: cold %>
   <div class="mt-4 space-y-2 text-sm">
     <p>Use an on-site WBGT meter for activity decisions. The estimate combines

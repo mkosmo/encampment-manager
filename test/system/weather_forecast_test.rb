@@ -32,7 +32,8 @@ class WeatherForecastTest < ApplicationSystemTestCase
     period = { "startTime" => start.iso8601, "endTime" => (start + 12.hours).iso8601, "detailedForecast" => "Cold morning" }
     Weather::Report.cache.write(outlook, { "properties" => { "updateTime" => Time.current.iso8601, "periods" => [ period ] } })
     visit event_safety_dashboard_path(event)
-    assert_text "METAR issued for observation at"
+    assert_text "KXYZ · METAR"
+    assert_text "Observed"
     assert_text "Received by Aviation Weather Center"
     assert_text "Hourly model data retrieved"
     assert_text "NWS local forecast · Updated"
@@ -41,6 +42,10 @@ class WeatherForecastTest < ApplicationSystemTestCase
     assert_selector "rect[data-risk=Heat][height='58']", count: 1
     assert_selector "rect[data-risk=WBGT][height='58']", count: 1
     assert_text "upper half shows the WBGT flag"
+    summary = find("summary", text: "Temperature concerns (2)")
+    assert_no_selector "button[data-action='forecast#inspectRisk']"
+    summary.click
+    assert_selector "button[data-action='forecast#inspectRisk']", count: 2
     click_button "CAP cold", exact: false
     assert_equal day.iso8601, find("[data-forecast-target=day]").value
     assert_selector "[data-forecast-target=stamp]", text: "00:00"
@@ -50,6 +55,8 @@ class WeatherForecastTest < ApplicationSystemTestCase
     assert_no_selector "rect[data-risk=Heat]"
     find("[data-forecast-target=slider]").send_keys(:right)
     assert_selector "[data-forecast-target=stamp]", text: "01:00"
+    summary.click
+    assert_no_selector "button[data-action='forecast#inspectRisk']"
   ensure
     [ key, metar, alerts, location, outlook ].compact.each { |cache_key| Weather::Report.cache.delete(cache_key) }
   end

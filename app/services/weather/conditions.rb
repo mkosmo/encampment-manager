@@ -5,7 +5,7 @@ module Weather
     CAP = "https://www.gocivilairpatrol.com/programs/cadets/library/cadet-weather"
     FLAGS = { 78 => "White", 82 => "Green", 85 => "Yellow", 88 => "Red", 90 => "Black" }.freeze
     attr_accessor :alerts
-    attr_reader :station, :received_at, :observed_at, :solar_at, :air, :humidity, :mph, :wbgt, :error, :latitude, :longitude
+    attr_reader :station, :raw_metar, :dew_point, :wind_knots, :received_at, :observed_at, :solar_at, :air, :humidity, :mph, :wbgt, :error, :latitude, :longitude
 
     def initialize(event, metar, solar = nil, now: Time.current)
       @station = event.metar_station
@@ -27,10 +27,13 @@ module Weather
       raise ArgumentError unless temp
 
       @air = temp * 1.8 + 32
-      @mph = number(metar["wspd"], 0..250)&.*(1.15077945)
+      @raw_metar = metar["rawOb"].presence if metar["rawOb"].is_a?(String)
+      @wind_knots = number(metar["wspd"], 0..250)
+      @mph = wind_knots * 1.15077945 if wind_knots
       dew = number(metar["dewp"], -100..temp)
       return unless dew
 
+      @dew_point = dew * 1.8 + 32
       @humidity = 100 * Wbgt.vapor(dew) / Wbgt.vapor(temp)
       return unless solar && mph && number(solar["time"], 0..4_000_000_000)
 

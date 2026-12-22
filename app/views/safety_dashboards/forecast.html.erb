@@ -28,9 +28,9 @@
         <% end %>
       </div>
       <div data-controller="forecast" data-forecast-hours-value="<%= hours.map(&:chart).to_json %>" class="space-y-4">
-        <div class="rounded-lg bg-surface p-4">
-          <h3 class="font-bold">Temperature concerns</h3>
+        <details class="rounded-lg bg-surface p-4">
           <% risks = forecast.risks %>
+          <summary class="cursor-pointer font-bold text-cap">Temperature concerns (<%= risks.size %>)</summary>
           <% if risks.empty? %>
             <p>No thresholds crossed in the available estimates.</p>
           <% else %>
@@ -45,7 +45,7 @@
             </div>
           <% end %>
           <p class="mt-2 text-xs">Times identify hourly samples. Missing values are excluded. Use current conditions and a local WBGT meter for decisions.</p>
-        </div>
+        </details>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="font-semibold">Plot range
             <select data-forecast-target="day" data-action="forecast#filter" class="rounded border p-2">

@@ -5,6 +5,9 @@ class SafetyDashboardsController < ApplicationController
     @weather = Weather::Report.for(@event)
   end
 
+  def edit
+  end
+
   def conditions
     render partial: "conditions", locals: { weather: Weather::Report.for(@event), compact: params[:compact] == "1" }
   end
@@ -22,9 +25,9 @@ class SafetyDashboardsController < ApplicationController
 
   def update
     if @event.update(params.expect(event: %i[metar_station weather_latitude weather_longitude forecast_days_before forecast_days_after]))
-      redirect_to event_safety_dashboard_path(@event), notice: "Weather location saved.", status: :see_other
+      redirect_to event_safety_dashboard_path(@event), notice: "Weather settings saved.", status: :see_other
     else
-      render :show, status: :unprocessable_content
+      render :edit, status: :unprocessable_content
     end
   end
 
@@ -32,6 +35,6 @@ class SafetyDashboardsController < ApplicationController
     def load_event
       no_store
       @event = authorize Event.friendly.find(params[:event_id]), :show?
-      authorize @event, :manage_safety? if %w[update refresh].include?(action_name)
+      authorize @event, :manage_safety? if %w[edit update refresh].include?(action_name)
     end
 end
