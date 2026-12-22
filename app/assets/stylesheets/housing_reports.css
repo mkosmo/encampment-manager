@@ -1,0 +1,109 @@
+.dorm-roster table { width: 100%; min-width: 42rem; border-collapse: collapse; font-size: .875rem; }
+.dorm-roster :is(td, th) { border: 1px solid #ccd1e3; padding: .35rem .5rem; text-align: left; overflow-wrap: anywhere; }
+.dorm-roster .dorm-heading { border: none; padding: 0 0 .75rem; color: #001871; }
+.dorm-roster .dorm-heading p { font-weight: normal; }
+.dorm-roster tbody + tbody tr:first-child > * { border-top: 2px solid #687184; }
+.dorm-roster tfoot { display: none; }
+
+.door-sheet {
+  position: relative;
+  margin: 0 auto 1.5rem;
+  width: 100%;
+  max-width: 8.5in;
+  aspect-ratio: 8.5 / 11;
+  background: white;
+  box-shadow: 0 1px 5px #00187135;
+  color: #001871;
+}
+.door-landscape .door-sheet { aspect-ratio: 11 / 8.5; max-width: 11in; }
+.door-label .door-sheet { aspect-ratio: 2 / 3; max-width: 100mm; color: black; }
+.door-half .door-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px dashed #555;
+}
+.door-card {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  padding: 4%;
+  display: flex;
+  flex-direction: column;
+  font-family: Arial, sans-serif;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  --scale: 1;
+}
+.door-half .door-card { height: 50%; padding: 3% 5%; }
+.door-card header {
+  text-align: center;
+  border-bottom: .55cqw solid currentColor;
+  padding-bottom: 1.4cqh;
+  font-size: calc(3.1cqmin * var(--scale));
+  font-weight: bold;
+}
+.door-card header p { margin-top: 1cqh; font-size: 1.4em; }
+.door-card h2 { color: inherit; font: bold 3.25em/1 Arial, sans-serif; margin: .5cqh 0; }
+.door-card header strong { text-transform: uppercase; letter-spacing: .08em; }
+.door-card small { display: block; }
+.door-card ol { margin-block: 1cqh; }
+.door-card li {
+  display: grid;
+  grid-template-columns: 17% 1fr;
+  align-items: baseline;
+  padding: 1.15cqh 0;
+  font-size: calc(4.3cqmin * var(--scale));
+}
+.door-card li + li { border-top: 1px solid #8b909a; }
+.door-card li span, .door-card li p { font-size: .7em; }
+.door-card li span {
+  justify-self: start;
+  font-weight: bold;
+  font-size: .55em;
+  padding: .24em .38em;
+  border: .06em solid currentColor;
+  border-radius: .2em;
+}
+.door-card li p { margin-top: .25em; }
+.door-card ol:has(> :last-child:nth-child(-n+3)) { margin-block: 3cqh; }
+.door-card ol:has(> :last-child:nth-child(-n+3)) li {
+  padding-block: 2.5cqh;
+  font-size: calc(6.2cqmin * var(--scale));
+  grid-template-columns: 21% 1fr;
+}
+.door-portrait .door-card header, .door-label .door-card header {
+  padding-block: 2cqh;
+  font-size: calc(4cqmin * var(--scale));
+}
+.door-label .door-card li span, .door-portrait .door-card li span { font-size: .5em; }
+.door-card .disclosure { margin-top: auto; font-size: 1.28cqw; color: black; }
+.door-label .disclosure { font-size: 2.12cqw; }
+.door-label li { font-size: calc(5.4cqmin * var(--scale)); }
+.door-half li { font-size: calc(5.7cqmin * var(--scale)); }
+
+@page dorm-letter { size: letter portrait; margin: .45in; }
+@page door-letter { size: letter portrait; margin: 0; }
+@page door-wide { size: letter landscape; margin: 0; }
+@page door-thermal { size: 100mm 150mm; margin: 0; }
+@media print {
+  body:has(.housing-report) { display: block; background: white; color: black; min-height: 0; page: dorm-letter; }
+  body:has(.door-pages) { page: door-letter; }
+  body:has(.door-landscape) { page: door-wide; }
+  body:has(.door-label) { page: door-thermal; }
+  body:has(.housing-report) > :not(main), main:has(.housing-report) > :not(.housing-report),
+  .housing-controls { display: none; }
+  main:has(.housing-report), .housing-report, .dorm-roster, .door-sheet {
+    width: 100%; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none;
+  }
+  .door-sheet { height: 10.99in; }
+  .door-landscape .door-sheet { height: 8.49in; }
+  .door-label .door-sheet { height: 149.8mm; }
+  .door-sheet + .door-sheet, .dorm-roster + .dorm-roster { break-before: page; }
+  .dorm-roster > div { overflow: visible; }
+  .dorm-roster table { min-width: 0; font: 10pt/1.2 Arial, sans-serif; }
+  .dorm-roster :is(th, td) { padding: 4pt; border-color: #555; }
+  .dorm-roster tr { break-inside: avoid; }
+  .dorm-roster tfoot { display: table-footer-group; }
+  .dorm-roster tfoot td { padding: 8pt 0 0; border: 0; font-size: 8pt; }
+}

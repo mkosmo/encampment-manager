@@ -1,6 +1,9 @@
 <% content_for :title, "Housing" %>
 <article class="mx-auto max-w-4xl">
-  <%= event_breadcrumbs %>
+  <%= event_breadcrumbs do %>
+    <%= link_to "Dormitory rosters", event_reports_dormitory_rosters_path(@event) %>
+    <%= link_to "Door cards", event_reports_door_cards_path(@event) %>
+  <% end %>
   <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <h1 class="page-heading">Housing</h1>
     <p class="font-bold"><%= @beds.size - @vacancies.size %> occupied · <%= @vacancies.size %> open · <%= @people.size %> unassigned</p>

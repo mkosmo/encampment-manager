@@ -109,6 +109,8 @@ Rails.application.routes.draw do
     end
     get "reports", to: "reports/catalog#show", as: :reports
     namespace :reports do
+      get "dormitory-rosters", to: "housing#rosters", as: :dormitory_rosters
+      get "door-cards", to: "housing#cards", as: :door_cards
       resource :flight_rosters, path: "flight-rosters", only: :show
     end
     resource :roster, only: :show do

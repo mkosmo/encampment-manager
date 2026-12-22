@@ -1,0 +1,91 @@
+require "test_helper"
+
+class HousingReportsTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  setup do
+    @director = Person.create!(local_name: "Director")
+    user = users(:one)
+    user.update!(person: @director)
+    sign_in user
+    wing = CAPWATCH::Organization.create!(orgid: "101", name: "Wing")
+    @event = Event.create!(name: "Camp", organization: wing, activity_director: @director)
+    @building = @event.dorm_buildings.create!(name: "North")
+    @room = @building.dorm_rooms.build
+    @room.configure!({ name: "102", suite: "A", status: "spare" }, 2)
+    @building.dorm_rooms.build.configure!({ name: "99", status: "maintenance" }, 1)
+    flight = @event.event_organizations.create!(name: "Alpha Flight", student_assignable: true)
+    student = Person.create!(capid: "012345")
+    @event.students.create!(person: student, registration_id: "1", registration_status: "Slotted",
+      slotted: true, first_name: "Alex", last_name: "Example", grade: "C/Amn", event_organization: flight,
+      registration_data: "{}", registration_digest: "sample")
+    @staff = Person.create!(local_name: "Sam Jones", local_rank: "Capt")
+    @event.staff_assignments.create!(person: @staff, event_organization: flight)
+    @room.dorm_beds.first.update!(person: student)
+    @room.dorm_beds.last.update!(person: @staff)
+    @cards = event_reports_door_cards_path(@event)
+    @rosters = event_reports_dormitory_rosters_path(@event)
+  end
+
+  test "building roster includes vacancies, status and suite in natural room order" do
+    get @rosters, params: { selection: @building.id }
+    assert_response :success
+    assert_includes response.headers["Cache-Control"], "no-store"
+    assert_select "tbody tr", count: 3
+    assert_select "tbody:first-of-type", text: /99.*Maintenance.*Vacant/m
+    assert_select "tbody tr", text: /102.*A.*Spare.*C\/Amn Alex Example.*012345.*Alpha Flight/m
+    assert_select "tfoot .disclosure"
+    get @rosters, params: { occupied: "1" }
+    assert_select "tbody tr", count: 2
+  end
+
+  test "cards are refreshed, filtered and omit CAPIDs in every format" do
+    Reports::Housing::FORMATS.each_key do |format|
+      get @cards, params: { selection: @room.id, size: format }
+      assert_response :success
+      assert_select ".door-#{format} .door-card", count: 1
+      assert_select ".door-card li", text: /Bed 1.*C\/Amn Alex Example.*Alpha Flight/m
+      assert_select ".door-card li", text: /Bed 2.*Capt Sam Jones.*Alpha Flight/m
+      assert_select ".door-card .disclosure"
+      assert_not_includes response.body, "012345"
+    end
+    @room.dorm_beds.last.update!(person: nil)
+    get @cards, params: { size: "half", print: "1" }
+    assert_select ".door-sheet", count: 1
+    assert_select ".door-card", count: 2
+    assert_not_includes response.body, "Sam Jones"
+  end
+
+  test "numbered continuation cards include each bed once" do
+    @room.configure!({}, 9)
+    get @cards, params: { size: "half", selection: @room.id }
+    assert_select ".door-sheet", count: 2
+    assert_select ".door-card", count: 3
+    assert_select ".door-card small", text: "Card 3 of 3"
+    assert_equal (1..9).map { |n| "Bed #{n}" }, css_select(".door-card li span").map(&:text)
+  end
+
+  test "reports require housing access and cannot select another event's rooms" do
+    other = Event.create!(name: "Another", organization: @event.organization, activity_director: @director)
+    foreign = other.dorm_buildings.create!(name: "South")
+    foreign.dorm_rooms.build.configure!({ name: "101" }, 1)
+    get @cards, params: { selection: foreign.dorm_rooms.sole.id }
+    assert_response :not_found
+    sign_in users(:one)
+    get @rosters, params: { selection: foreign.id }
+    assert_response :not_found
+    sign_in users(:one)
+    @event.update!(activity_director: @staff)
+    @event.staff_assignments.create!(person: @director, access_approved: true)
+    get @cards
+    assert_response :forbidden
+    get @rosters
+    assert_response :forbidden
+    @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "housing", coverage: "event")
+    get event_reports_path(@event)
+    assert_select "a[href=?]", @cards
+    assert_select "a[href=?]", @rosters
+    get @cards
+    assert_response :success
+  end
+end
