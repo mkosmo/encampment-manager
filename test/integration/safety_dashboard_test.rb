@@ -16,6 +16,11 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
   test "director can set station and site together or clear them" do
     get @path
     assert_select "input[name='event[metar_station]']"
+    patch @path, params: { event: { forecast_days_before: -1, forecast_days_after: 15 } }
+    assert_response :unprocessable_content
+    patch @path, params: { event: { forecast_days_before: 0, forecast_days_after: 2 } }
+    assert_redirected_to @path
+    assert_equal [ 0, 2 ], [ @event.reload.forecast_days_before, @event.forecast_days_after ]
     patch @path, params: { event: { metar_station: "ksps", weather_latitude: 34 } }
     assert_response :unprocessable_content
     patch @path, params: { event: { metar_station: "ksps", weather_latitude: 34, weather_longitude: -98 } }
@@ -29,6 +34,8 @@ class SafetyDashboardTest < ActionDispatch::IntegrationTest
     @event.event_permission_grants.destroy_all
     staff = Person.create!(local_name: "Staff")
     @user.update!(person: staff)
+    get forecast_event_safety_dashboard_path(@event)
+    assert_response :forbidden
     get conditions_event_safety_dashboard_path(@event)
     assert_response :forbidden
     @event.staff_assignments.create!(person: staff, access_approved: true)

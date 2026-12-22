@@ -12,17 +12,26 @@
 <% end %>
 <% if policy(@event).manage_safety? %>
   <details class="panel mt-5" <%= "open" if @event.errors.any? || @event.metar_station.blank? %>>
-    <summary class="font-bold text-cap cursor-pointer">Weather location</summary>
+    <summary class="font-bold text-cap cursor-pointer">Weather location and forecast window</summary>
     <%= form_with model: @event, url: event_safety_dashboard_path(@event), method: :patch, class: "mt-4 grid gap-4" do |f| %>
       <% @event.errors.full_messages.each do |message| %><p role="alert" class="text-scarlet"><%= message %></p><% end %>
-      <p>Enter the nearest reporting station. Leave coordinates blank to use the station location, or enter both for the training site’s NWS alerts and solar estimate. Air temperature, humidity and wind always come from the station.</p>
+      <p>Enter the nearest reporting station. Leave coordinates blank to use the station location, or enter both for the training site’s NWS alerts, forecast and solar estimate. Observed air temperature, humidity and wind always come from the station.</p>
       <div class="grid gap-3 md:grid-cols-3">
         <label>METAR station (ICAO)<%= f.text_field :metar_station, maxlength: 4, placeholder: "KSPS", class: "uppercase" %></label>
         <label>Latitude<%= f.number_field :weather_latitude, min: -90, max: 90, step: "any", placeholder: "33.98", class: "block w-full rounded-md border p-3" %></label>
         <label>Longitude<%= f.number_field :weather_longitude, min: -180, max: 180, step: "any", placeholder: "-98.49", class: "block w-full rounded-md border p-3" %></label>
       </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label>Forecast days before the event<%= f.number_field :forecast_days_before, required: true, min: 0, max: 14, class: "block w-full rounded-md border p-3" %></label>
+        <label>Forecast days after the event<%= f.number_field :forecast_days_after, required: true, min: 0, max: 14, class: "block w-full rounded-md border p-3" %></label>
+      </div>
       <p class="text-sm">West and south are negative. Clear all fields to disable weather. NWS receives coordinates rounded to 0.0001° and Open-Meteo to 0.01°.</p>
-      <div><%= f.submit "Save weather location" %></div>
+      <div><%= f.submit "Save weather settings" %></div>
     <% end %>
   </details>
+<% end %>
+<% if @weather && @event.metar_station.present? %>
+  <%= turbo_frame_tag "event_forecast", src: forecast_event_safety_dashboard_path(@event), class: "mt-5 block" do %>
+    <p role="status">Loading event forecast…</p>
+  <% end %>
 <% end %>

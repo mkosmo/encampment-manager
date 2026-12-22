@@ -20,10 +20,7 @@ module Weather
       station = event.metar_station
       return Conditions.new(event, nil) unless station
 
-      observations = fetch(METAR, force, ids: station, format: "json")
-      metar = Array(observations).select do |row|
-        row.is_a?(Hash) && row["icaoId"] == station && row["obsTime"].is_a?(Numeric)
-      end.max_by { |row| row["obsTime"] }
+      metar = observation(station, force)
       report = temperatures(event, metar, force)
       point = Alerts.point(event.weather_latitude || metar&.dig("lat"), event.weather_longitude || metar&.dig("lon"))
       if point
@@ -33,7 +30,40 @@ module Weather
       report
     end
 
+    def forecast(event, force: false)
+      point = nil
+      forecast = Forecast.new(event) do
+        station = observation(event.metar_station, false) unless event.weather_latitude
+        lat = event.weather_latitude || station&.dig("lat")
+        lon = event.weather_longitude || station&.dig("lon")
+        point = Alerts.point(lat, lon)
+        fetch(FORECAST, force, Forecast.params(lat, lon)) if point
+      end
+      if point && forecast.first <= forecast.zone.today + 7
+        forecast.add_outlook(outlook(point, force))
+      end
+      forecast
+    end
+
     private
+      def outlook(point, force)
+        location = fetch("https://api.weather.gov/points/#{point}", false, {})
+        grid = location["properties"] if location.is_a?(Hash)
+        return unless grid.is_a?(Hash) && grid["gridId"].to_s.match?(/\A[A-Z]{3}\z/)
+        return unless %w[gridX gridY].all? { |key| grid[key].is_a?(Integer) }
+
+        path = "#{grid["gridId"]}/#{grid["gridX"]},#{grid["gridY"]}"
+        data = fetch("https://api.weather.gov/gridpoints/#{path}/forecast", force, {})
+        data["properties"] if data.is_a?(Hash)
+      end
+
+      def observation(station, force)
+        observations = fetch(METAR, force, ids: station, format: "json")
+        Array(observations).select do |row|
+          row.is_a?(Hash) && row["icaoId"] == station && row["obsTime"].is_a?(Numeric)
+        end.max_by { |row| row["obsTime"] }
+      end
+
       def temperatures(event, metar, force)
         report = Conditions.new(event, metar)
         return report if report.error || !report.humidity || !report.mph || report.air < 32
@@ -59,7 +89,7 @@ module Weather
           # Cache failures too, so an outage cannot trigger a retry per viewer.
           self.class.cache.fetch(key, force: force, expires_at: 5.minutes.from_now) do
             result = request(endpoint, params)
-            result["checked_at"] = Time.current.to_i if endpoint == NWS && result.is_a?(Hash)
+            result["checked_at"] = Time.current.to_i if (endpoint == NWS || params[:hourly]) && result.is_a?(Hash)
             result
           end
         end
@@ -67,15 +97,17 @@ module Weather
 
       def request(endpoint, params)
         uri = URI(endpoint)
-        uri.query = URI.encode_www_form(params)
+        uri.query = URI.encode_www_form(params) unless params.empty?
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = true
         http.open_timeout = 2
         http.read_timeout = 3
         http.max_retries = 0
-        accept = endpoint == NWS ? "application/geo+json" : "application/json"
+        accept = uri.host == "api.weather.gov" ? "application/geo+json" : "application/json"
         response = http.get(uri.request_uri, "User-Agent" => "EncampmentManager/1.0 safety dashboard", "Accept" => accept)
-        JSON.parse(response.body) if response.code == "200"
+        return unless response.code == "200"
+
+        JSON.parse(response.body)
       rescue JSON::ParserError, SocketError, IOError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse
         nil
       end

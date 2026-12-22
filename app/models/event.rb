@@ -5,6 +5,7 @@ class Event < ApplicationRecord
   has_paper_trail
   has_rich_text :description
 
+  validates :forecast_days_before, :forecast_days_after, numericality: { only_integer: true, in: 0..14 }
   normalizes :metar_station, with: ->(value) { value.strip.upcase.presence }
   validates :metar_station, format: { with: /\A[A-Z][A-Z0-9]{3}\z/, message: "must be a four-character ICAO identifier" }, allow_nil: true
   validates :weather_latitude, numericality: { in: -90..90 }, allow_nil: true

@@ -83,6 +83,7 @@ Rails.application.routes.draw do
     end
     resources :training_sessions, except: %i[index show], path: "training/sessions"
     resource :safety_dashboard, path: "safety", only: %i[show update] do
+      get :forecast
       get :conditions
       post :refresh
     end
