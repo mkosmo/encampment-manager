@@ -4,6 +4,7 @@
 <% links << ["Manage roles", role_assignments_path, "role_assignments"] if policy(RoleAssignment).index? %>
 <% links << ["Security", two_factor_rules_path, "two_factor_rules"] if policy(TwoFactorRules).show? %>
 <% if policy(:sysop).access? %>
+  <% links << ["CAPWATCH", admin_capwatch_path, "directory_refreshes"] %>
   <% links << ["Performance", admin_performance_path, "performance"] %>
   <% links << ["Mission Control", mission_control_jobs_path, "mission_control_jobs"] %>
 <% end %>

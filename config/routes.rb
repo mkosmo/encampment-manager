@@ -3,6 +3,8 @@ Rails.application.routes.draw do
     sessions: "users/sessions", passwords: "users/passwords",
     confirmations: "users/confirmations", unlocks: "users/unlocks"
   }
+  get "admin/capwatch", to: "directory_refreshes#show", as: :admin_capwatch
+  post "admin/capwatch", to: "directory_refreshes#create"
   get "admin/performance", to: "performance#show", as: :admin_performance
   mount MissionControl::Jobs::Engine, at: "/admin/jobs", as: :mission_control_jobs
 

@@ -362,6 +362,12 @@ Setting.put("capwatch.enabled", true)
 ```
 
 In development, run `bin/dev` to start the web server and Solid Queue together.
+MFA-enrolled sysops can use **Admin → CAPWATCH → Refresh CAPWATCH now** for a
+one-time download, even while scheduled downloads are paused. The page shows
+the latest successful snapshot and links to Mission Control. Refreshes use the
+existing import lock. If the daily run overlaps a manual download it skips that
+run and resumes at the next scheduled time.
+
 If running Rails separately, start `ruby bin/jobs` alongside it.
 Kamal runs `./bin/jobs` in the production `jobs` container. Keep `SOLID_QUEUE_IN_PUMA` disabled to avoid a second supervisor. Solid Queue schedules CAPWATCH in `config/recurring.yml` for 1am daily in development and 2am daily in production. Set `capwatch.enabled` to false to pause scheduled downloads. On-demand syncs leave the next scheduled run unchanged.
 
