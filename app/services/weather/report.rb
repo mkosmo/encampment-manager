@@ -6,7 +6,12 @@ module Weather
     NWS = "https://api.weather.gov/alerts/active"
     FORECAST = "https://api.open-meteo.com/v1/forecast"
     VARIABLES = "shortwave_radiation,diffuse_radiation,direct_normal_irradiance,surface_pressure"
+    CURRENT_TTL = 5.minutes
+    HOURLY_FORECAST_TTL = 1.hour
+    MANUAL_COOLDOWN = 60.seconds
     LOCAL_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 2.megabytes)
+
+    def refresh_limited? = !!@refresh_limited
 
     def self.cache
       Rails.cache.is_a?(ActiveSupport::Cache::NullStore) ? LOCAL_CACHE : Rails.cache
@@ -86,10 +91,20 @@ module Weather
           ApplicationRecord.connection_pool.with_connection do |connection|
             connection.select_value("SELECT pg_advisory_xact_lock($1::bigint)::text", "Weather lock", [ lock_id ])
           end
-          # Cache failures too, so an outage cannot trigger a retry per viewer.
-          self.class.cache.fetch(key, force: force, expires_at: 5.minutes.from_now) do
+          # Share the manual cooldown by upstream request, even across events and operators.
+          cache = self.class.cache
+          cooldown = [ "manual-refresh", *key ]
+          if force && cache.exist?(cooldown)
+            @refresh_limited = true
+            next cache.read(key)
+          end
+
+          ttl = params[:hourly] ? HOURLY_FORECAST_TTL : CURRENT_TTL
+          cache.fetch(key, force: force, expires_at: ttl.from_now) do
             result = request(endpoint, params)
             result["checked_at"] = Time.current.to_i if (endpoint == NWS || params[:hourly]) && result.is_a?(Hash)
+            # Failed manual attempts also count, so an outage cannot trigger rapid retries.
+            cache.write(cooldown, true, expires_in: MANUAL_COOLDOWN) if force
             result
           end
         end

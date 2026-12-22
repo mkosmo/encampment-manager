@@ -20,6 +20,9 @@ class SafetyDashboardsController < ApplicationController
     report = Weather::Report.new
     report.call(@event, force: true)
     report.forecast(@event, force: true)
+    if report.refresh_limited?
+      flash[:notice] = "Some weather requests were already made in the last minute. Showing the latest available data."
+    end
     redirect_to event_safety_dashboard_path(@event), status: :see_other
   end
 
