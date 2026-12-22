@@ -92,6 +92,7 @@ Rails.application.routes.draw do
       get :live
       get :display
     end
+    resource :location_scan, path: "accountability/locations", only: %i[show create]
     resource :accountability, only: :show do
       get :live
       get :report

@@ -26,6 +26,56 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     sign_in @admin
   end
 
+  test "pickup departments include inherited assignments and combine with a flight without duplicates" do
+    @event.update!(accountability_phase: "active")
+    @event.attendees.each { |a| a.update!(status: "present") }
+    @cadet.update!(capid: "01234")
+    path = event_location_scan_path(@event)
+    filters = { location: "Bus", departments: [ @lead.event_department_id ] }
+    get path, params: filters
+    assert_response :success
+    assert_select "input[type=hidden][name=?]", "departments[]", count: 1
+    assert_includes response.body, "All on site (2)"
+    post path, params: filters.merge(scan_code: "01234"), as: :json
+    assert_response :unprocessable_entity
+    get path, params: filters.merge(organization: @squadron.id)
+    assert_includes response.body, "All on site (3)"
+    @position.update!(department: "Operations")
+    get path, params: filters
+    assert_includes response.body, "All on site (1)"
+    post path, params: filters.merge(scan_code: "01234", organization: @flight.id), as: :json
+    assert_response :success
+  end
+
+  test "scanning respects grant coverage and the selected organization tree" do
+    @position.update!(access_approved: true)
+    @event.event_permission_grants.destroy_all
+    @event.update!(accountability_phase: "active")
+    @cadet.update!(capid: "01234")
+    CAPWATCH::Member.create!(capid: "56789", orgid: "123", name_first: "Example", name_last: "Director")
+    @director.update!(capid: "56789")
+    @attendee.update!(status: "present")
+    @outside.update!(status: "present")
+    grant = @event.event_permission_grants.create!(recipient: @recipient, capability: "dashboard", coverage: "tree")
+    sign_in @staff
+    path = event_location_scan_path(@event)
+    get path, params: { location: "Career fair" }
+    assert_response :success
+    assert_select "input[name=scan_code]", count: 0
+    assert_includes response.body, "01234"
+    assert_not_includes response.body, "56789"
+    post path, params: { location: "Career fair", scan_code: "01234" }, as: :json
+    assert_response :forbidden
+    grant.update!(capability: "relocate")
+    post path, params: { location: "Career fair", scan_code: "56789" }, as: :json
+    assert_response :unprocessable_entity
+    assert_empty @outside.movements
+    post path, params: { location: "Career fair", scan_code: "01234", organization: @squadron.id }, as: :json
+    assert_response :success
+    assert_equal "Career fair", @attendee.reload.location
+    assert_equal @staff, @attendee.movements.last.user
+  end
+
   test "no-show permission works before opening, within the granted branch only" do
     @position.update!(access_approved: true)
     sign_in @staff

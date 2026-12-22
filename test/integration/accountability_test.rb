@@ -20,6 +20,59 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @person = @event.attendees.find_by!(person: @student.person)
   end
 
+  test "location scans narrow both the live report and writes by attendee type" do
+    @event.update!(accountability_phase: "active")
+    @person.update!(status: "present")
+    @event.attendees.find_by!(person: @lead).update!(status: "present")
+    path = event_location_scan_path(@event)
+    filters = { location: "Pickup", groups: %w[cadre] }
+    get path, params: filters.merge(live: 1)
+    assert_includes response.body, "01234"
+    assert_not_includes response.body, "002"
+    post path, params: filters.merge(scan_code: "002"), as: :json
+    assert_response :unprocessable_entity
+    assert_empty @person.movements
+    get path, params: filters.merge(groups: %w[student], live: 1)
+    assert_includes response.body, "002"
+    assert_not_includes response.body, "01234"
+    get path, params: filters.merge(groups: %w[student cadre])
+    assert_includes response.body, "All on site (2)"
+    get path, params: filters.merge(groups: %w[senior])
+    assert_includes response.body, "All on site (0)"
+  end
+
+  test "pickup report distinguishes earlier scans and manual moves from this pickup" do
+    @event.update!(accountability_phase: "active")
+    path = event_location_scan_path(@event)
+    scan = { location: "Career fair", scan_code: "002" }
+    post path, params: scan, as: :json
+    assert_response :unprocessable_entity
+    @person.update!(status: "present")
+    @event.attendees.find_by!(person: @lead).update!(status: "away")
+    travel_to 2.hours.ago do
+      post path, params: scan, as: :json
+      assert_response :success
+    end
+    filters = { location: "Career Fair", since: 1.hour.ago.in_time_zone(@event.meal_time_zone).strftime("%Y-%m-%dT%H:%M"), view: "missing" }
+    operations = Accountability::Operations.new(@event, @user)
+    operations.move!(@person.reload, movement: "relocate", location: "Career Fair")
+    get path, params: filters
+    assert_response :success
+    assert_includes response.body, "Not scanned (1)"
+    assert_includes response.body, "All on site (1)"
+    2.times do
+      post path, params: scan, as: :json
+      assert_response :success
+    end
+    operations.move!(@person.reload, movement: "relocate", location: "Bus 2")
+    get path, params: filters
+    assert_includes response.body, "Not scanned (0)"
+    assert_includes response.body, "No attendees match"
+    get path, params: filters.merge(view: "scanned", live: 1)
+    assert_includes response.body, "Scanned (1)"
+    assert_includes response.body, "Bus 2"
+  end
+
   test "attendee breadcrumb includes the event and accountability dashboard" do
     get event_attendee_path(@event, @person)
     assert_select "nav[aria-label=Breadcrumb] ol" do

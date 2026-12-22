@@ -52,7 +52,8 @@ module Accountability
       end
       arrival_note = "Meal · #{fields[:meal_name]}" if action == "relocate" && fields[:meal_name].present?
       arrival_note = [ exception_note, arrival_note ].compact.join(" · ").presence
-      movement = person.movements.create!(user: @user, action: action, location: location, arrival_note: arrival_note,
+      history_action = action == "relocate" && fields[:location_scan] ? "location_scan" : action
+      movement = person.movements.create!(user: @user, action: history_action, location: location, arrival_note: arrival_note,
         responsible_party: fields[:responsible_party], return_due_at: due)
       reentry = person.status == "departed" && action == "sign_in"
       person.status = DESTINATIONS.fetch(action) { person.status == "present" ? "present" : "arrived" }
