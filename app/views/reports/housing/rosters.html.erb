@@ -16,6 +16,7 @@
                     <span>Dormitory roster · <%= Time.current.utc.strftime("%d %b %Y %H:%M UTC") %></span>
                   </div>
                   <h2>Building <%= building.name %></h2>
+                  <% if @report.scoped? %><p>Only rooms with an occupant in your assigned scope are included.</p><% end %>
                   <p><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> vacant · <%= beds.size %> beds</p>
                 </th></tr>
                 <tr>

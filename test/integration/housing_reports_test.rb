@@ -65,7 +65,65 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_equal (1..9).map { |n| "Bed #{n}" }, css_select(".door-card li span").map(&:text)
   end
 
-  test "reports require housing access and cannot select another event's rooms" do
+  test "report grants are independent from each other and housing management" do
+    @event.update!(activity_director: @staff)
+    @event.staff_assignments.create!(person: @director, access_approved: true)
+    recipient = "person:#{@director.id}"
+    housing = @event.event_permission_grants.create!(recipient: recipient, capability: "housing", coverage: "event")
+    get @cards
+    assert_response :forbidden
+    get @rosters
+    assert_response :forbidden
+    housing.destroy!
+    grant = @event.event_permission_grants.create!(recipient: recipient, capability: "door_cards", coverage: "event")
+    get event_reports_path(@event)
+    assert_select "a[href=?]", @cards
+    assert_select "a[href=?]", @rosters, count: 0
+    get @cards
+    assert_response :success
+    assert_select "a[href=?]", event_housing_path(@event), count: 0
+    get @rosters
+    assert_response :forbidden
+    get event_housing_path(@event)
+    assert_response :forbidden
+    grant.update!(capability: "dormitory_rosters")
+    get @cards
+    assert_response :forbidden
+    get @rosters
+    assert_response :success
+    assert_select "tbody tr", count: 3
+  end
+
+  test "scoped housing reports show all roommates but no other rooms in the same suite" do
+    @event.update!(activity_director: @staff)
+    squadron = @event.event_organizations.create!(name: "Squadron")
+    @event.event_organizations.find_by!(name: "Alpha Flight").update!(parent: squadron)
+    @event.staff_assignments.find_by!(person: @staff).update!(event_organization: nil)
+    @event.staff_assignments.create!(person: @director, event_organization: squadron, access_approved: true)
+    outside = @building.dorm_rooms.find_by!(name: "99")
+    outside.update!(suite: "A")
+    outsider = Person.create!(local_name: "Other Occupant")
+    @event.staff_assignments.create!(person: outsider)
+    outside.dorm_beds.first.update!(person: outsider)
+    grant = @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "door_cards", coverage: "unit")
+    get @cards
+    assert_select ".door-card", count: 0
+    grant.update!(coverage: "tree")
+    @event.event_permission_grants.create!(recipient: grant.recipient, capability: "dormitory_rosters", coverage: "tree")
+    [ @cards, @rosters ].each do |path|
+      get path, params: { selection: @building.id, print: "1" }
+      assert_response :success
+      assert_includes response.body, "Alex Example"
+      assert_includes response.body, "Sam Jones"
+      assert_not_includes response.body, "Other Occupant"
+      assert_not_includes response.body, outside.id
+      get path, params: { selection: outside.id }
+      assert_response :not_found
+      sign_in users(:one)
+    end
+  end
+
+  test "cannot select another event's rooms" do
     other = Event.create!(name: "Another", organization: @event.organization, activity_director: @director)
     foreign = other.dorm_buildings.create!(name: "South")
     foreign.dorm_rooms.build.configure!({ name: "101" }, 1)
@@ -74,18 +132,5 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     sign_in users(:one)
     get @rosters, params: { selection: foreign.id }
     assert_response :not_found
-    sign_in users(:one)
-    @event.update!(activity_director: @staff)
-    @event.staff_assignments.create!(person: @director, access_approved: true)
-    get @cards
-    assert_response :forbidden
-    get @rosters
-    assert_response :forbidden
-    @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "housing", coverage: "event")
-    get event_reports_path(@event)
-    assert_select "a[href=?]", @cards
-    assert_select "a[href=?]", @rosters
-    get @cards
-    assert_response :success
   end
 end

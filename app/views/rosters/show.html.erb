@@ -1,7 +1,7 @@
 <% content_for :title, "Student roster" %>
 <% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
 <%= event_breadcrumbs do %>
-  <%= link_to "Flight rosters", event_reports_flight_rosters_path(@event) %>
+  <%= link_to "Flight rosters", event_reports_flight_rosters_path(@event) if policy(@event).flight_rosters? %>
   <%= link_to "Event organizations", new_event_organization_path(@event) if @manage %>
 <% end %>
 <h1 class="page-heading">Student roster</h1>

@@ -10,14 +10,22 @@ class Reports::Housing
   Occupant = Data.define(:name, :capid, :assignment, :off_roster)
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
 
-  def initialize(event, selection, occupied_only:)
+  def initialize(event, selection, occupied_only:, units:)
     @event = event
+    @scoped = !units.nil?
     @selection = selection
     @occupied_only = occupied_only
     @options = {}
     @buildings = {}
+    # A scoped viewer needs the complete room, including roommates outside
+    # their organization. Never expand access to a suite or an entire building.
+    people = assigned_people(units) if units
     event.dorm_buildings.includes(dorm_rooms: :dorm_beds).sort_by { |b| sort_key(b.name) }.each do |building|
       rooms = building.dorm_rooms.sort_by { |room| sort_key(room.name) }
+      if people
+        rooms.select! { |room| room.dorm_beds.any? { |bed| people.include?(bed.person_id) } }
+        next if rooms.empty?
+      end
       @options[building.id] = "Building #{building.name}"
       rooms.each { |room| @options[room.id] = "#{building.name} › Room #{room.name}" }
       rooms.select! { |room| room.id == selection } if selection && selection != building.id
@@ -30,6 +38,8 @@ class Reports::Housing
     @occupants = ids.empty? ? {} : load_occupants(ids)
   end
 
+  def scoped? = @scoped
+
   def cards(format)
     buildings.flat_map do |building, rooms|
       rooms.flat_map do |room|
@@ -40,6 +50,12 @@ class Reports::Housing
   end
 
   private
+    def assigned_people(units)
+      staff = @event.staff_assignments.where(event_organization_id: units.to_a).pluck(:person_id)
+      students = @event.students.where(event_organization_id: units.to_a, slotted: [ true, nil ]).pluck(:person_id)
+      (staff + students).compact.to_set
+    end
+
     def sort_key(name)
       name.downcase.gsub(/\d+/) { |number| number.rjust(40, "0") }
     end

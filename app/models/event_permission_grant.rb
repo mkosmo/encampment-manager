@@ -3,7 +3,13 @@ class EventPermissionGrant < ApplicationRecord
   belongs_to :event
   belongs_to :event_permission_set, optional: true
 
+  REPORTS = {
+    "flight_rosters" => "View flight rosters",
+    "dormitory_rosters" => "View dormitory rosters",
+    "door_cards" => "View door cards"
+  }.freeze
   CAPABILITIES = {
+    **REPORTS,
     "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "dashboard" => "View accountability dashboard", "details" => "View attendee details",
@@ -24,6 +30,7 @@ class EventPermissionGrant < ApplicationRecord
     "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
     "Housing" => %w[housing],
+    "Reports" => REPORTS.keys,
     "Logistics" => %w[equipment issue receive equipment_directory],
     "T-shirts" => %w[lock_shirt_sizes],
     "Restricted notes" => %w[health_services privileged_notes]

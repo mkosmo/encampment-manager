@@ -18,7 +18,8 @@ class Reports::FlightRoster
     def flight_paths
       paths = @event.event_organizations.paths
       units = @event.event_organizations
-      units = units.where(id: @policy.roster_organization_ids) unless @policy.manage_roster?
+      coverage = @policy.operations.report_units("flight_rosters")
+      units = units.where(id: coverage.to_a) if coverage
       parents = units.pluck(:id, :parent_id).to_h
       branches = Hash.new { |hash, key| hash[key] = [] }
       flights = units.where(student_assignable: true).ids
@@ -37,7 +38,7 @@ class Reports::FlightRoster
     end
 
     def build_flights(paths)
-      students = @policy.visible_students.where(event_organization_id: paths.keys, slotted: [ true, nil ])
+      students = @event.students.where(event_organization_id: paths.keys, slotted: [ true, nil ])
       staff = @event.staff_assignments.where(event_organization_id: paths.keys)
       if signed_in
         ids = @event.attendees.where(status: %w[present away]).select(:person_id)

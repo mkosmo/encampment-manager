@@ -38,7 +38,7 @@ class EventAccess
       end
       keys.add("equipment") if keys.include?("equipment_directory") || keys.intersect?(Grant::EQUIPMENT.to_set)
       keys.add("details") if keys.include?("override_sign_in")
-      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - %w[lock_shirt_sizes housing]
+      operational = keys.to_a - Grant::EQUIPMENT - Grant::EXPLICIT - Grant::REPORTS.keys - %w[lock_shirt_sizes housing]
       keys.add("dashboard") if operational.any?
       keys.add("details") if (operational - %w[dashboard export checks delete_checks]).any?
       keys.each { |key| @sources[key] << source }
@@ -62,6 +62,14 @@ class EventAccess
     return true if full? && !Grant::EXPLICIT.include?(key)
 
     sources[key].any? { |source| !person_id || !source.units || source.units.intersect?(memberships[person_id]) }
+  end
+
+  # Reports use their own grant coverage, independent of operational access.
+  def report_units(key)
+    Grant::REPORTS.fetch(key)
+    return nil if full? || sources[key].any? { |source| source.units.nil? }
+
+    sources[key].each_with_object(Set.new) { |source, ids| ids.merge(source.units) }
   end
 
   # nil means unrestricted within the caller's base scope. Logistics starts

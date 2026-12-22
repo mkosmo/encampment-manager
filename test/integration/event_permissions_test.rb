@@ -42,6 +42,24 @@ class EventPermissionsTest < ActionDispatch::IntegrationTest
     assert_equal @staff, @attendee.movements.sole.user
   end
 
+  test "report sets use approved positions without implying operational permissions" do
+    @position.update!(access_approved: true)
+    @event.event_permission_grants.destroy_all
+    set = @event.event_permission_sets.new
+    set.configure!("Flight paperwork", %w[flight_rosters door_cards])
+    @event.event_permission_grants.create!(recipient: @recipient, event_permission_set: set, coverage: "tree")
+    permissions = access
+    assert_equal Set[@squadron.id, @flight.id], permissions.report_units("flight_rosters")
+    assert permissions.allows?("door_cards")
+    %w[dormitory_rosters dashboard details housing].each { |key| refute permissions.allows?(key) }
+    grant("door_cards", @recipient)
+    assert_nil access.report_units("door_cards")
+    assert_equal Set[@squadron.id, @flight.id], access.report_units("flight_rosters")
+    @position.update!(access_approved: false)
+    refute access.allows?("door_cards")
+    refute access.allows?("flight_rosters")
+  end
+
   test "group grants cross departments, preserve coverage and remain distinct from direct grants" do
     post save_group_event_permissions_path(@event), params: { name: " Senior Executive ", description: "Leadership" }
     group = @event.event_permission_groups.sole

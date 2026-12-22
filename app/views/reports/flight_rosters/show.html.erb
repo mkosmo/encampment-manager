@@ -3,7 +3,7 @@
      data-action="beforeprint@window->flight-print#paginate afterprint@window->flight-print#reset">
   <div class="flight-controls">
     <%= event_breadcrumbs(["Reports", event_reports_path(@event)]) do %>
-      <%= link_to "Student roster", event_roster_path(@event) %>
+      <%= link_to "Student roster", event_roster_path(@event) if policy(@event).view_roster? %>
     <% end %>
     <h1 class="page-heading">Flight rosters</h1>
     <%= form_with url: event_reports_flight_rosters_path(@event), method: :get, class: "panel mb-5 grid gap-4", data: { turbo: false } do |form| %>

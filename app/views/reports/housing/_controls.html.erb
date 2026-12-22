@@ -1,13 +1,13 @@
 <div class="housing-controls">
   <%= event_breadcrumbs(["Reports", event_reports_path(@event)]) do %>
-    <%= link_to "Housing", event_housing_path(@event) %>
+    <%= link_to "Housing", event_housing_path(@event) if policy(@event).housing? %>
   <% end %>
   <h1 class="page-heading"><%= content_for(:title) %></h1>
   <%= form_with url: path, method: :get, class: "panel mb-5 grid gap-4", data: { turbo: false } do |form| %>
     <div class="grid gap-4 <%= "sm:grid-cols-2" if @format %>">
       <div class="grid min-w-0 gap-1">
         <%= form.label :selection, "Building or room" %>
-        <%= form.select :selection, @report.options.map { |id, label| [ label, id ] }, include_blank: "All buildings", selected: @report.selection %>
+        <%= form.select :selection, @report.options.map { |id, label| [ label, id ] }, include_blank: "All accessible buildings", selected: @report.selection %>
       </div>
       <% if @format %>
         <div class="grid min-w-0 gap-1">

@@ -46,8 +46,10 @@ class EventPolicy < ApplicationPolicy
   def delete_checks? = operations.allows?("delete_checks")
   def export? = operations.allows?("export")
 
-  def reports? = flight_rosters? || housing?
-  def flight_rosters? = view_roster?
+  def reports? = EventPermissionGrant::REPORTS.keys.any? { |key| operations.allows?(key) }
+  def flight_rosters? = operations.allows?("flight_rosters")
+  def dormitory_rosters? = operations.allows?("dormitory_rosters")
+  def door_cards? = operations.allows?("door_cards")
 
   def view_roster?
     manage_roster? || roster_organization_ids.any?

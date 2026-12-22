@@ -57,6 +57,13 @@ class FlightRostersTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     @event.staff_assignments.create!(person: @actor, event_organization: @squadron, access_approved: true)
     get @path
+    assert_response :forbidden
+    grant = @event.event_permission_grants.create!(recipient: "person:#{@actor.id}", capability: "flight_rosters", coverage: "unit")
+    get @path
+    assert_response :success
+    assert_select ".flight-sheet", count: 0
+    grant.update!(coverage: "tree")
+    get @path
     assert_response :success
     assert_select "tbody tr", text: /Adams/
     assert_not_includes response.body, "Smith"
