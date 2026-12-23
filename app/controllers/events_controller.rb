@@ -47,8 +47,8 @@ class EventsController < ApplicationController
     end
 
     def event_params
-      params.expect(event: %i[name custom_slug orgid activity_director_identifier start_date end_date description registration_zone_url
-        checklist_barcode_type luggage_barcode_type])
+      params.expect(event: %i[name custom_slug orgid activity_director_identifier start_date end_date description registration_zone_url] +
+        Event::BARCODE_FIELDS)
     end
 
     def load_hosts

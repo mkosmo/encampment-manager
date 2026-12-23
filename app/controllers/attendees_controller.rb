@@ -65,7 +65,6 @@ class AttendeesController < AccountabilityBaseController
     raise ActiveRecord::RecordNotFound unless %w[checklist luggage].include?(params[:kind])
 
     @checklist = params[:kind] == "checklist"
-    @barcode_type = @checklist ? @event.checklist_barcode_type : @event.luggage_barcode_type
     @profile = roster.profile(@attendee)
     @label = Accountability::Label.new(@profile)
     render layout: false

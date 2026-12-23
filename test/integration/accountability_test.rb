@@ -499,16 +499,48 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     assert_select "canvas[data-format=datamatrix][data-capid=?]", @person.capid
   end
 
+  test "sample labels use only fictional attendee details and require current print access" do
+    get test_print_path
+    assert_response :success
+    assert_select "a[href=?]", test_print_path
+    get test_label_path(@event, :luggage)
+    assert_response :success
+    assert_select "canvas[data-capid='123456'][data-format=datamatrix]"
+    assert_select ".name", "Sample, Alex"
+    assert_select "strong", "TEST"
+    assert_not_includes response.body, @lead.capid
+
+    @event.update!(activity_director: @lead)
+    @event.event_permission_grants.destroy_all
+    @event.staff_assignments.create!(person: @operator, title: "Helper", access_approved: true)
+    get test_print_path
+    assert_response :forbidden
+    grant = @event.event_permission_grants.create!(recipient: "person:#{@operator.id}", capability: "print", coverage: "event")
+    get test_print_path
+    assert_response :success
+    get test_label_path(@event, :checklist)
+    assert_response :success
+    grant.destroy!
+    get test_label_path(@event, :checklist)
+    assert_response :forbidden
+  end
+
   test "event admins can configure the two barcode types independently" do
     @operator.role_assignments.create!(role: "admin", scope_type: "global")
     get edit_event_path(@event)
     assert_select "legend", "Barcode types"
     assert_select "#event_checklist_barcode_type option", count: 5
     assert_select "#event_luggage_barcode_type option", count: 5
-    patch event_path(@event), params: { event: { checklist_barcode_type: "code39", luggage_barcode_type: "code93" } }
+    patch event_path(@event), params: { event: { checklist_barcode_type: "code39", luggage_barcode_type: "code93",
+      luggage_bar_height_mm: 14, checklist_matrix_version: "18x18", checklist_qr_level: "Q" } }
     assert_redirected_to event_path(@event)
     assert_equal "code39", @event.reload.checklist_barcode_type
     assert_equal "code93", @event.luggage_barcode_type
+    assert_equal 14, @event.luggage_bar_height_mm
+    assert_equal 9, @event.checklist_bar_height_mm
+    assert_equal "18x18", @event.checklist_matrix_version
+    assert_equal "Q", @event.checklist_qr_level
+    assert_not @event.update(checklist_square_mm: 100, luggage_qr_level: "X")
   end
 
   test "cadet cadre labels prefer assigned organizations and otherwise show distinct departments" do

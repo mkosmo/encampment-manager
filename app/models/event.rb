@@ -21,7 +21,26 @@ class Event < ApplicationRecord
     "Code 93" => "code93", "Code 39" => "code39", "Data Matrix" => "datamatrix",
     "QR" => "qrcode", "Code 128" => "code128"
   }.freeze
-  validates :checklist_barcode_type, :luggage_barcode_type, inclusion: { in: BARCODE_TYPES.values }
+  LABELS = { checklist: "Sign-in checklist", luggage: "Luggage tag" }.freeze
+  BARCODE_OPTIONS = {
+    barcode_type: BARCODE_TYPES.values,
+    matrix_version: %w[auto 12x12 14x14 16x16 18x18],
+    qr_level: %w[L M Q H],
+    square_mm: (12..20).to_a,
+    bar_width_mm: (36..54).step(2).to_a,
+    bar_height_mm: (8..15).to_a
+  }.freeze
+  BARCODE_FIELDS = LABELS.keys.flat_map do |kind|
+    BARCODE_OPTIONS.map do |option, choices|
+      field = :"#{kind}_#{option}"
+      validates field, inclusion: { in: choices }
+      field
+    end
+  end.freeze
+
+  def barcode_settings(kind)
+    BARCODE_OPTIONS.keys.index_with { |option| self["#{kind}_#{option}"] }
+  end
 
   belongs_to :activity_director, class_name: "Person", optional: true
   validates :activity_director, presence: { message: "must be a CAPWATCH member or a local person" }

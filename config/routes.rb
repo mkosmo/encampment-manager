@@ -3,6 +3,8 @@ Rails.application.routes.draw do
     sessions: "users/sessions", passwords: "users/passwords",
     confirmations: "users/confirmations", unlocks: "users/unlocks"
   }
+  get "test-print", to: "test_prints#show", as: :test_print
+  get "test-print/:event_id/:kind/label", to: "test_prints#label", as: :test_label, constraints: { kind: /checklist|luggage/ }
   get "admin/capwatch", to: "directory_refreshes#show", as: :admin_capwatch
   post "admin/capwatch", to: "directory_refreshes#create"
   get "admin/performance", to: "performance#show", as: :admin_performance

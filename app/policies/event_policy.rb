@@ -37,6 +37,8 @@ class EventPolicy < ApplicationPolicy
 
   def manage_permissions? = manage_roster?
 
+  def test_print? = operations.allows?("print")
+
   def operations
     @operations ||= EventAccess.new(record, user&.active_for_authentication? ? user.person : nil, full: manage_roster?)
   end

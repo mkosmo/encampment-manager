@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_150000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_22_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1369,6 +1369,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_150000) do
     t.decimal "weather_longitude", precision: 9, scale: 6
     t.integer "forecast_days_before", default: 1, null: false
     t.integer "forecast_days_after", default: 1, null: false
+    t.string "checklist_matrix_version", default: "14x14", null: false
+    t.string "checklist_qr_level", default: "H", null: false
+    t.integer "checklist_square_mm", default: 13, null: false
+    t.integer "checklist_bar_width_mm", default: 44, null: false
+    t.integer "checklist_bar_height_mm", default: 9, null: false
+    t.string "luggage_matrix_version", default: "16x16", null: false
+    t.string "luggage_qr_level", default: "H", null: false
+    t.integer "luggage_square_mm", default: 18, null: false
+    t.integer "luggage_bar_width_mm", default: 44, null: false
+    t.integer "luggage_bar_height_mm", default: 12, null: false
     t.index ["activity_director_id"], name: "index_events_on_activity_director_id"
     t.index ["orgid"], name: "index_events_on_orgid"
     t.index ["slug"], name: "index_events_on_slug", unique: true
