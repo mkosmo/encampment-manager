@@ -16,6 +16,152 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     @fields = { code: "L3", date: "2026-12-27", start_time: "08:00", end_time: "09:00", title: "Team talk" }
   end
 
+  test "event viewers can open only the published calendar with no editor payload" do
+    @event.update!(training_edition: @edition, training_mode: "all")
+    post event_training_sessions_path(@event), params: { training_session: @fields }
+    post publish_event_training_schedule_path(@event), params: { revision: TrainingReview.new(@event.reload).revision, acknowledge: "1" }
+    @event.training_sessions.find_by!(published: false).update!(title: "Private change", location: "Private room")
+    viewer = Person.create!(local_name: "Viewer")
+    viewer.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
+    @user.update!(person: viewer)
+
+    get @path
+    assert_select "a", text: "Calendar"
+    get @path, params: { view: "calendar" }
+    assert_response :success
+    assert_select ".planner-published", count: 1
+    assert_select ".planner form, .planner aside, [data-training-calendar-url-value]", count: 0
+    data = JSON.parse(css_select(".planner").first["data-training-calendar-snapshot-value"])
+    assert_equal [ "sessions" ], data.keys
+    row = data.fetch("sessions").sole
+    assert_equal "Team talk", row["title"]
+    assert_equal 60, row["contact"]
+    assert_not row.key?("lock_version")
+    assert_not_includes response.body, "Private change"
+    assert_not_includes response.body, "Private room"
+    get @path, params: { draft: 1, view: "calendar" }
+    assert_response :forbidden
+    @event.reload.update!(training_published_at: nil)
+    get @path, params: { view: "calendar" }
+    assert_select ".planner", count: 0
+    assert_not_includes response.body, "Team talk"
+  end
+
+  test "revert respects the selected organization, local start day and duplicate counts" do
+    @event.update!(training_edition: @edition, training_mode: "organization")
+    alpha, bravo = %w[Alpha Bravo].map { |name| @event.event_organizations.create!(name: name, student_assignable: true) }
+    [ nil, bravo, alpha, alpha ].each do |unit|
+      post event_training_sessions_path(@event), params: { training_session: @fields.merge(event_organization_id: unit&.id,
+        codes: %w[L8A L8D], credit_minutes: 45, start_time: "23:30", end_time: "00:30", instructor: "Lead") }
+    end
+    post publish_event_training_schedule_path(@event), params: { revision: TrainingReview.new(@event.reload).revision, acknowledge: "1" }
+    @event.reload
+    drafts = @event.training_sessions.where(published: false)
+    published = @event.training_sessions.where(published: true)
+    original = published.order(:id).map(&:attributes)
+    preserved, changed = drafts.where(event_organization: alpha).to_a
+    changed.update!(title: "Changed")
+    drafts.where.not(id: [ preserved.id, changed.id ]).each { |row| row.update!(title: "Leave alone") }
+    post event_training_sessions_path(@event), params: { training_session: @fields.merge(event_organization_id: alpha.id,
+      date: "2026-12-28", start_time: "00:00", end_time: "01:00", title: "Tomorrow") }
+    path = revert_event_training_schedule_path(@event)
+    Time.use_zone(@event.meal_time_zone) do
+      scope = { day: "2026-12-27", view: "day", audience: alpha.id, publication: @event.training_published_at.in_time_zone.iso8601(6),
+        revision: TrainingReview.new(@event).revision }
+      post path, params: scope, as: :json
+      assert_equal({ "remove" => 1, "restore" => 1 }, response.parsed_body)
+      assert_equal "Changed", changed.reload.title
+      post path, params: scope.merge(confirmed: true), as: :json
+      assert_response :success
+      assert_equal 2, drafts.where(title: "Team talk").count
+      assert_equal 2, drafts.where(title: "Leave alone").count
+      assert drafts.exists?(title: "Tomorrow")
+      assert drafts.exists?(preserved.id)
+      restored = drafts.where(title: "Team talk").where.not(id: preserved.id).sole
+      assert_equal %w[L8A L8D], restored.codes
+      assert_equal 45, restored.credit_minutes
+      assert_equal "Lead", restored.instructor
+      assert_equal "28 00:30", restored.ends_at.strftime("%d %R")
+      assert_equal original, published.order(:id).map(&:attributes)
+      post path, params: scope.merge(confirmed: true), as: :json
+      assert_response :conflict
+    end
+  end
+
+  test "revert rejects missing publication, invalid scopes, stale publication and viewers" do
+    @event.update!(training_edition: @edition)
+    post event_training_sessions_path(@event), params: { training_session: @fields }
+    path = revert_event_training_schedule_path(@event)
+    params = { day: "2026-12-27", view: "week", audience: "all", confirmed: true, revision: TrainingReview.new(@event.reload).revision }
+    post path, params: params, as: :json
+    assert_response :not_found
+    post publish_event_training_schedule_path(@event), params: { revision: params[:revision], acknowledge: "1" }
+    get @path, params: { draft: 1 }
+    params[:publication] = css_select("[data-publication]").first["data-publication"]
+    post path, params: params.merge(view: "month"), as: :json
+    assert_response :bad_request
+    post path, params: params.merge(audience: "unknown"), as: :json
+    assert_response :not_found
+    @event.reload.update!(training_published_at: 1.hour.from_now)
+    post path, params: params, as: :json
+    assert_response :conflict
+    viewer = Person.create!(local_name: "Viewer")
+    viewer.role_assignments.create!(role: "viewer", scope_type: "event", event: @event)
+    @user.update!(person: viewer)
+    post path, params: params, as: :json
+    assert_response :forbidden
+    assert_equal 1, @event.training_sessions.where(published: false).count
+  end
+
+  test "copy day preserves local overnight times, assignments and existing sessions" do
+    @event.update!(training_edition: @edition, training_mode: "organization")
+    flight = @event.event_organizations.create!(name: "Alpha", student_assignable: true)
+    post event_training_sessions_path(@event), params: { training_session: @fields }
+    post event_training_sessions_path(@event), params: { training_session: @fields.merge(code: "X12",
+      start_time: "21:00", end_time: "06:00", event_organization_id: flight.id) }
+    Time.use_zone(@event.meal_time_zone) do
+      params = { source_day: "2026-12-27", target_day: "2026-12-28" }
+      2.times do
+        post copy_event_training_schedule_path(@event), params: params.merge(revision: TrainingReview.new(@event).revision)
+        assert_response :redirect
+        assert_equal 4, @event.training_sessions.count
+      end
+      night = @event.training_sessions.where(event_organization: flight).order(:starts_at).last
+      assert_equal "2026-12-28 21:00", night.starts_at.strftime("%F %R")
+      assert_equal "2026-12-29 06:00", night.ends_at.strftime("%F %R")
+    end
+  end
+
+  test "calendar returns event-local draft blocks, live credit and conflicts with optimistic locking" do
+    @event.update!(training_edition: @edition)
+    get @path
+    assert_select "[data-controller='training-calendar']"
+    post event_training_sessions_path(@event), params: { training_session: @fields }, as: :json
+    assert_response :success
+    body = response.parsed_body
+    row = body["sessions"].sole
+    assert_equal row["id"], body["saved_id"]
+    assert_equal "08:00", row["start_time"]
+    assert_equal 60, body["totals"].sole["minutes"]
+    path = event_training_session_path(@event, row["id"])
+    patch path, params: { lock_version: 0, training_session: @fields.merge(end_time: "08:30") }, as: :json
+    assert_response :success
+    assert_equal 30, response.parsed_body["totals"].sole["minutes"]
+    patch path, params: { lock_version: 0, training_session: @fields }, as: :json
+    assert_response :conflict
+    assert response.parsed_body["error"].present?
+    patch path, params: { lock_version: 1, training_session: @fields.merge(credit_minutes: 70) }, as: :json
+    assert_response :unprocessable_content
+    assert_match(/cannot exceed/, response.parsed_body["error"])
+    post event_training_sessions_path(@event), params: { training_session: @fields }, as: :json
+    assert response.parsed_body["sessions"].all? { |item| item["conflict"] }
+    assert_equal 0, response.parsed_body["totals"].sole["minutes"]
+    delete path, params: { lock_version: 1 }, as: :json
+    assert_response :success
+    assert_equal 60, response.parsed_body["totals"].sole["minutes"]
+    assert_not response.parsed_body["sessions"].sole["conflict"]
+  end
+
   test "draft and published sessions remain independent and warnings require confirmation" do
     get @path
     assert_response :success
@@ -25,7 +171,7 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     assert_select "option[value=L3]"
     post event_training_sessions_path(@event), params: { training_session: @fields }
     assert_response :redirect
-    get @path
+    get @path, params: { view: "list" }
     assert_select "article", text: /Team talk/
     token = css_select("input[name=revision]").first["value"]
     post publish_event_training_schedule_path(@event), params: { revision: token }
@@ -36,7 +182,7 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     patch event_training_session_path(@event, draft), params: { lock_version: 0, training_session: @fields.merge(title: "Draft only") }
     get @path
     assert_select "article", text: /Team talk/
-    get @path, params: { draft: 1 }
+    get @path, params: { draft: 1, view: "list" }
     assert_select "article", text: /Draft only/
     post publish_event_training_schedule_path(@event), params: { revision: token, acknowledge: "1" }
     assert_equal "Team talk", @event.training_sessions.find_by!(published: true).title
@@ -55,6 +201,10 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     @event.staff_assignments.create!(person: staff, access_approved: true)
     get @path
     assert_includes response.body, "Team talk"
+    assert_select "[data-controller='training-calendar']", count: 0
+    post event_training_sessions_path(@event), params: { training_session: @fields }, as: :json
+    assert_response :forbidden
+    assert_equal 1, @event.training_sessions.count
     get new_event_training_session_path(@event)
     assert_response :forbidden
     @event.event_permission_grants.create!(recipient: "person:#{staff.id}", capability: "manage_training", coverage: "event")
@@ -112,7 +262,7 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     post event_training_sessions_path(@event), params: { training_session: @fields.merge(event_organization_id: unit.id) }
     assert_response :unprocessable_content
     post event_training_sessions_path(@event), params: { training_session: @fields }
-    get @path
+    get @path, params: { view: "list" }
     assert_select "th", text: "All students"
     assert_select "select[name=unit]", count: 0
     token = css_select("input[name=revision]").first["value"]
@@ -122,7 +272,7 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     assert_equal "all", @event.published_training_mode
     get @path
     assert_select "th", text: "All students"
-    get @path, params: { draft: 1 }
+    get @path, params: { draft: 1, view: "list" }
     assert_select "th", text: "Alpha"
   end
 
@@ -133,7 +283,7 @@ class TrainingScheduleTest < ActionDispatch::IntegrationTest
     [ nil, squadron, a, b ].each_with_index do |unit, index|
       post event_training_sessions_path(@event), params: { training_session: @fields.merge(event_organization_id: unit&.id, title: "Lesson #{index}") }
     end
-    get @path
+    get @path, params: { view: "list" }
     assert_select "select[name=source_id]"
     path = copy_event_training_schedule_path(@event)
     2.times { post path, params: { source_id: a.id, target_id: b.id } }

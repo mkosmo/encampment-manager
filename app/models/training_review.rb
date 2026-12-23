@@ -18,7 +18,13 @@ class TrainingReview
     end
     groups = paths.select { |id, _| @units.fetch(id).student_assignable? }
     groups = { nil => "All students" } if groups.empty?
-    @results = groups.to_h { |id, label| [ id, evaluate(label, for_unit(id)) ] }
+    # Many flights share the entire program. Evaluate each distinct schedule once per review.
+    schedules = {}
+    @results = groups.to_h do |id, label|
+      rows = for_unit(id)
+      result = schedules[rows] ||= evaluate(label, rows)
+      [ id, result.with(label: label) ]
+    end
   end
 
   def revision
@@ -27,11 +33,13 @@ class TrainingReview
 
   def issues? = results.values.any?(&:issues?)
 
+  def parent_id(id) = @units.fetch(id).parent_id
+
   def for_unit(id)
     ids = [ nil ]
     while id && !ids.include?(id)
       ids << id
-      id = @units.fetch(id).parent_id
+      id = parent_id(id)
     end
     sessions.select { |s| ids.include?(s.event_organization_id) }
   end
@@ -45,6 +53,20 @@ class TrainingReview
 
       copy = row.dup
       copy.event_organization = target
+      copy.save!
+    end
+  end
+
+  def copy_day(source, target)
+    fields = %w[event_organization_id code additional_codes title location uniform instructor starts_at ends_at credit_minutes]
+    existing = sessions.select { |row| row.starts_at.to_date == target }.map { |row| row.attributes.slice(*fields) }.to_set
+    sessions.count do |row|
+      next false if row.published? || row.starts_at.to_date != source
+
+      copy = row.dup
+      copy.set_times(target.iso8601, row.starts_at.strftime("%H:%M"), row.ends_at.strftime("%H:%M"))
+      next false unless existing.add?(copy.attributes.slice(*fields))
+
       copy.save!
     end
   end

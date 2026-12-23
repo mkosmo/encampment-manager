@@ -10,6 +10,12 @@ export default class extends Controller {
     this.render()
   }
 
+  reset() {
+    this.queryTarget.value = ""
+    this.menuTarget.open = false
+    this.render()
+  }
+
   focus() {
     if (this.menuTarget.open) this.queryTarget.focus()
   }

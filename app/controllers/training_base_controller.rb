@@ -2,7 +2,12 @@ class TrainingBaseController < ApplicationController
   before_action :load_event
   around_action :event_time
   rescue_from ActiveRecord::StaleObjectError do
-    redirect_to event_training_schedule_path(@event, draft: 1), alert: "The schedule changed. Review it and try again."
+    message = "The schedule changed. Reload the draft and try again."
+    if request.format.json?
+      render json: { error: message }, status: :conflict
+    else
+      redirect_to event_training_schedule_path(@event, draft: 1), alert: message
+    end
   end
 
   private

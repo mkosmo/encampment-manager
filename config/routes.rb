@@ -84,6 +84,7 @@ Rails.application.routes.draw do
       post :configure
       patch :mode
       post :copy
+      post :revert
       post :publish
     end
     resources :training_sessions, except: %i[index show], path: "training/sessions"

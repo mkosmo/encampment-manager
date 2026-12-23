@@ -25,12 +25,14 @@ class TrainingSessionsController < TrainingBaseController
       row.lock_version = params.expect(:lock_version)
       row.destroy!
     end
-    redirect_to event_training_schedule_path(@event, draft: 1), status: :see_other
+    saved
   end
 
   private
     def prepare_form
       raise ActiveRecord::RecordNotFound unless @edition
+
+      return if request.format.json? && action_name.in?(%w[create update])
 
       @units = @event.training_mode == "organization" ? @event.event_organizations.paths : {}
     end
@@ -75,8 +77,22 @@ class TrainingSessionsController < TrainingBaseController
         @session.save!
         repeat_sessions if view == :new && params[:repeat_until].present?
       end
-      redirect_to event_training_schedule_path(@event, draft: 1, anchor: helpers.dom_id(@session)), status: :see_other
+      saved
     rescue ActiveRecord::RecordInvalid
-      render view, status: :unprocessable_content
+      if request.format.json?
+        render json: { error: @session.errors.full_messages.to_sentence }, status: :unprocessable_content
+      else
+        render view, status: :unprocessable_content
+      end
+    end
+
+    def saved
+      if request.format.json?
+        calendar = TrainingCalendar.new(TrainingReview.new(@event))
+        render json: calendar.snapshot.merge(saved_id: @session&.id)
+      else
+        redirect_to event_training_schedule_path(@event, draft: 1, view: "list",
+          anchor: @session && helpers.dom_id(@session)), status: :see_other
+      end
     end
 end
