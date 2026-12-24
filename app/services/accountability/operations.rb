@@ -24,6 +24,13 @@ module Accountability
         person.assign_attributes(sign_in_approved_by: nil, sign_in_approval_reason: nil, signed_out_at: nil)
       end
 
+      if action == "sign_out"
+        loans = @event.room_key_loans.where(person_id: person.person_id)
+        if confirm_keys!(loans, fields[:keys_confirmation])
+          exception_note = "Final sign-out authorized with outstanding room keys."
+        end
+      end
+
       now = Time.current
       if action == "leave"
         minutes = Integer(fields[:minutes], exception: false)
@@ -86,7 +93,7 @@ module Accountability
       "closed" => %w[out_processing]
     }.freeze
 
-    def transition!(from, to)
+    def transition!(from, to, keys_confirmation: nil)
       unless @event.accountability_phase == from && TRANSITIONS.fetch(from, []).include?(to)
         raise ArgumentError, "This phase change is no longer available."
       end
@@ -97,6 +104,7 @@ module Accountability
         raise ArgumentError, "Close the open attendance check first."
       end
 
+      confirm_keys!(@event.room_key_loans, keys_confirmation) if to == "closed"
       @event.update!(accountability_phase: to)
     end
 
@@ -135,6 +143,16 @@ module Accountability
     end
 
     private
+      def confirm_keys!(loans, confirmation)
+        revision = loans.outstanding_revision
+        return false unless revision
+        unless revision == confirmation
+          raise ArgumentError, "Room keys are still checked out. Review the outstanding keys and confirm before proceeding."
+        end
+
+        true
+      end
+
       def record_presence!(person, location, entry = nil)
         movement = person.movements.create!(user: @user, action: "attendance", location: location)
         entry&.update!(user: @user, status: "confirmed", confirmed_at: movement.created_at)

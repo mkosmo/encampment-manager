@@ -20,6 +20,53 @@ class AccountabilityTest < ActionDispatch::IntegrationTest
     @person = @event.attendees.find_by!(person: @student.person)
   end
 
+  test "final sign-out acknowledges the current loans and links to just this holder" do
+    sign_in_student
+    room = @event.dorm_buildings.create!(name: "691").dorm_rooms.create!(name: "101")
+    key = room.room_keys.create!(event: @event, number: 1)
+    loan = key.loans.create!(event: @event, person: @person.person, user: @user)
+    other = room.room_keys.create!(event: @event, number: 2)
+    other.loans.create!(event: @event, person: @lead, user: @user)
+    get event_attendee_path(@event, @person)
+    link = event_room_keys_path(@event, tab: "returns", capid: "002")
+    assert_select "a[href=?]", link, text: "Check in keys"
+    confirmation = css_select("input[name=keys_confirmation][required]").first["value"]
+    get link
+    assert_select "input[name='selected[]']", count: 1
+    assert_includes response.body, key.label
+    assert_not_includes response.body, other.label
+
+    move("sign_out", responsible_party: "Guardian")
+    assert_equal "present", @person.reload.status
+    loan.update!(returned_at: Time.current, returned_by: @user)
+    key.loans.create!(event: @event, person: @person.person, user: @user)
+    move("sign_out", responsible_party: "Guardian", keys_confirmation: confirmation)
+    assert_equal "present", @person.reload.status
+    @event.update!(accountability_phase: "out_processing")
+    get event_attendee_path(@event, @person)
+    move("sign_out", responsible_party: "Guardian", keys_confirmation: css_select("input[name=keys_confirmation]").first["value"])
+    assert_equal "departed", @person.reload.status
+    assert_includes @person.movements.find_by!(action: "sign_out").arrival_note, "outstanding room keys"
+    assert_equal 2, @event.room_key_loans.where(returned_at: nil).count
+  end
+
+  test "closing accountability requires confirmation even for keys held outside the roster" do
+    @event.update!(accountability_phase: "active")
+    room = @event.dorm_buildings.create!(name: "691").dorm_rooms.create!(name: "101")
+    key = room.room_keys.create!(event: @event, number: 1)
+    key.loans.create!(event: @event, person: Person.create!(local_name: "Visitor"), user: @user)
+    path = transition_event_accountability_path(@event)
+    post path, params: { from: "active", to: "out_processing" }
+    assert_equal "out_processing", @event.reload.accountability_phase
+    close = { from: "out_processing", to: "closed" }
+    post path, params: close
+    assert_equal "out_processing", @event.reload.accountability_phase
+    get event_accountability_path(@event)
+    confirmation = css_select("input[name=keys_confirmation][required]").first["value"]
+    post path, params: close.merge(keys_confirmation: confirmation)
+    assert_equal "closed", @event.reload.accountability_phase
+  end
+
   test "location scans narrow both the live report and writes by attendee type" do
     @event.update!(accountability_phase: "active")
     @person.update!(status: "present")

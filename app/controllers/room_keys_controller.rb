@@ -13,11 +13,18 @@ class RoomKeysController < ApplicationController
 
     @inventory = RoomKeyInventory.new(@event, policy(@event).visible_rooms)
     @out, @available = @inventory.keys.partition(&:current_loan)
+    @outstanding_count = @out.size
     @tab = params[:tab].presence_in(%w[inventory issue returns history]) || (@inventory.keys.empty? ? "inventory" : "issue")
     case @tab
     when "issue"
       load_recipients
     when "returns"
+      if params[:capid].present? || params[:person_id].present?
+        holders = Person.where(id: @out.map { |key| key.current_loan.person_id })
+        holder = params[:capid].present? ? holders.find_by(capid: params.expect(:capid)) : holders.find_by(id: params.expect(:person_id))
+        @filtered_returns = true
+        @out = @out.select { |key| key.current_loan.person_id == holder&.id }
+      end
       @names = DormBed.occupant_names(@event, @out.map { |key| key.current_loan.person_id })
     when "history"
       loans = history_scope.order(created_at: :desc, id: :desc)

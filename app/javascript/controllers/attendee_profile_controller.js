@@ -30,7 +30,19 @@ export default class extends Controller {
       template.innerHTML = html
       const revision = template.content.firstElementChild?.dataset.revision
       if (!revision) throw new Error()
-      if (revision !== panel.firstElementChild.dataset.revision) {
+      const keys = template.content.firstElementChild.dataset.keys
+      const keysChanged = keys !== panel.firstElementChild.dataset.keys
+      if (keysChanged) {
+        const checkbox = document.getElementById("keys_confirmation")
+        if (checkbox) {
+          checkbox.checked = false
+          checkbox.value = keys || ""
+          checkbox.required = Boolean(keys)
+          checkbox.disabled = !keys
+          checkbox.closest("label").hidden = !keys
+        }
+      }
+      if (keysChanged || revision !== panel.firstElementChild.dataset.revision) {
         panel.replaceChildren(template.content)
         const form = this.element.querySelector("#sign-in")
         if (form) {

@@ -78,6 +78,7 @@ export default class extends Controller {
         return
       }
       const checkId = panel.querySelector("#presence-form [name=check_id]")?.value
+      const confirmedKeys = panel.querySelector("#keys_confirmation:checked")?.value
       const focus = document.activeElement
       const inputs = Array.from(panel.querySelectorAll("input[type=text],select[data-accountability-target]"))
       const values = inputs.map(input => [input.id || input.dataset.accountabilityTarget, input.value, input === focus])
@@ -86,6 +87,8 @@ export default class extends Controller {
       Turbo.morphChildren(panel, next.content, {
         callbacks: { beforeNodeMorphed: (current, incoming) => !unchanged(current, incoming) }
       })
+      const keyConfirmation = panel.querySelector("#keys_confirmation")
+      if (keyConfirmation) keyConfirmation.checked = keyConfirmation.value === confirmedKeys
       for (const [key, value, focused] of values) {
         const input = panel.querySelector("#" + key) || panel.querySelector('[data-accountability-target="' + key + '"]')
         if (!input) continue

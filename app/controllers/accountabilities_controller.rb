@@ -88,7 +88,7 @@ class AccountabilitiesController < AccountabilityBaseController
   end
 
   def transition
-    change(:manage_roster?) { operations.transition!(params[:from], params[:to]) }
+    change(:manage_roster?) { operations.transition!(params[:from], params[:to], keys_confirmation: params[:keys_confirmation]) }
     redirect_to dashboard, notice: "Accountability phase updated.", status: :see_other
   end
 
