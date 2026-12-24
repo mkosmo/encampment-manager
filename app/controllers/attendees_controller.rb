@@ -10,7 +10,7 @@ class AttendeesController < AccountabilityBaseController
     @keys_revision = loans.outstanding_revision
     if @keys_revision && policy(@event).housing?
       visible = @event.room_keys.where(dorm_room_id: policy(@event).visible_rooms.select(:id))
-      if loans.where(returned_at: nil, room_key_id: visible.select(:id)).exists?
+      if loans.outstanding.where(room_key_id: visible.select(:id)).exists?
         filter = @profile.capid.present? ? { capid: @profile.capid } : { person_id: @attendee.person_id }
         @return_keys_path = event_room_keys_path(@event, tab: "returns", **filter)
       end

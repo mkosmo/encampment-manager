@@ -3,7 +3,7 @@ class RoomKeyInventory
 
   def initialize(event, visible_rooms)
     @event = event
-    @rooms = visible_rooms.preload(:dorm_building, room_keys: :current_loan).sort_by do |room|
+    @rooms = visible_rooms.preload(:dorm_building, room_keys: [ :current_loan, :current_loss ]).sort_by do |room|
       [ room.dorm_building.name.downcase, room.name.downcase ]
     end
     @keys = rooms.flat_map { |room| room.room_keys.sort_by(&:number) }
@@ -29,6 +29,8 @@ class RoomKeyInventory
       room.room_keys.select { |key| key.number > count }.each do |key|
         raise ArgumentError, "Cannot remove a key with checkout history." if key.loans.exists?
 
+        raise ArgumentError, "Cannot remove a key with loss history." if key.losses.exists?
+
         key.destroy!
       end
       ((room.room_keys.size + 1)..count).each do |number|
@@ -42,6 +44,8 @@ class RoomKeyInventory
       next if key.destroyed? || key.tag == tag.strip.presence
 
       raise ArgumentError, "Check in a key before changing its tag." if key.current_loan
+
+      raise ArgumentError, "Recover a lost key before changing its tag." if key.current_loss
 
       key.update!(tag: tag)
     end

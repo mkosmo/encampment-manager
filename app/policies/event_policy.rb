@@ -100,6 +100,7 @@ class EventPolicy < ApplicationPolicy
   def reports? = show?
   def flight_rosters? = operations.allows?("flight_rosters")
   def dormitory_rosters? = operations.allows?("dormitory_rosters")
+  def lost_keys? = operations.allows?("lost_keys")
   def door_cards? = operations.allows?("door_cards")
   def shirt_order? = operations.allows?("shirt_order")
   def shirt_distribution? = operations.allows?("shirt_distribution")

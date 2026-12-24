@@ -138,6 +138,8 @@ Rails.application.routes.draw do
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
     resource :room_keys, path: "housing/keys", only: :show, controller: "room_keys" do
       get :holder
+      post :report_loss
+      patch :recover
       patch :inventory
       post :issue
       patch :check_in
@@ -169,6 +171,7 @@ Rails.application.routes.draw do
       get "shirt-order", to: "shirts#order", as: :shirt_order
       get "shirt-distribution", to: "shirts#distribution", as: :shirt_distribution
       get "dormitory-rosters", to: "housing#rosters", as: :dormitory_rosters
+      get "lost-keys", to: "lost_keys#show", as: :lost_keys
       get "door-cards", to: "housing#cards", as: :door_cards
       resource :flight_rosters, path: "flight-rosters", only: :show
     end

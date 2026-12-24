@@ -65,6 +65,17 @@ class RoomKeysBrowserTest < ApplicationSystemTestCase
       assert_selector "li", text: "681/1-121 #1"
     end
     click_link "Check in (2)"
+    find("a[aria-label='Report lost 691/1-101 #1']").click
+    assert_field "Key and current custodian", with: "691/1-101 #1 · Outside Driver · 603110"
+    accept_confirm { click_button "Mark lost" }
+    assert_text "Missing keys (1)"
+    click_link "Lost room keys report"
+    assert_text "1 missing key"
+    assert_text "Custodian · Outside Driver"
+    click_link "Lost and found"
+    accept_confirm { click_button "Found · Return to holder" }
+    assert_text "Missing keys (0)"
+    click_link "Check in (2)"
     assert_field "Find outstanding keys"
     scan_capid "999999"
     assert_text "No outstanding keys found for CAPID 999999"

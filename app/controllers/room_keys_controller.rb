@@ -12,9 +12,10 @@ class RoomKeysController < ApplicationController
     end
 
     @inventory = RoomKeyInventory.new(@event, policy(@event).visible_rooms)
-    @out, @available = @inventory.keys.partition(&:current_loan)
+    @lost, usable = @inventory.keys.partition(&:current_loss)
+    @out, @available = usable.partition(&:current_loan)
     @outstanding_count = @out.size
-    @tab = params[:tab].presence_in(%w[inventory issue returns history]) || (@inventory.keys.empty? ? "inventory" : "issue")
+    @tab = params[:tab].presence_in(%w[inventory issue returns history losses]) || (@inventory.keys.empty? ? "inventory" : "issue")
     case @tab
     when "issue"
       load_recipients
@@ -26,6 +27,15 @@ class RoomKeysController < ApplicationController
         @out = @out.select { |key| key.current_loan.person_id == holder&.id }
       end
       @names = DormBed.occupant_names(@event, @out.map { |key| key.current_loan.person_id })
+    when "losses"
+      @losses = @event.room_key_losses.where(room_key_id: @lost.map(&:id), found_at: nil).includes(:room_key_loan).order(:created_at)
+      ids = @losses.filter_map { |loss| loss.room_key_loan&.person_id } + @out.map { |key| key.current_loan.person_id }
+      @names = DormBed.occupant_names(@event, ids)
+      @loss_options = usable.map do |key|
+        loan = key.current_loan
+        @selected_custody = "#{key.id}:#{loan.id}" if loan && loan.id == params[:loan_id]
+        [ "#{key.label} · #{loan ? @names.fetch(loan.person_id) : "Housing inventory"}", "#{key.id}:#{loan&.id}" ]
+      end
     when "history"
       loans = history_scope.order(created_at: :desc, id: :desc)
       @page = Pagy::Offset.new(count: loans.count, limit: 50, page: [ params[:page].to_i, 1 ].max)
@@ -43,7 +53,7 @@ class RoomKeysController < ApplicationController
 
     rooms = access.visible_rooms
     room = rooms.preload(:dorm_building).find_by(id: @event.dorm_beds.where(person: person).select(:dorm_room_id))
-    keys = room ? room.room_keys.where(event: @event).preload(:current_loan).order(:number) : []
+    keys = room ? room.room_keys.where(event: @event).where.missing(:current_loss).preload(:current_loan).order(:number) : []
     out, free = keys.partition(&:current_loan)
     available = free.map { |key| { id: key.id, label: key.label } }
     names = DormBed.occupant_names(@event, out.map { |key| key.current_loan.person_id })
@@ -66,8 +76,8 @@ class RoomKeysController < ApplicationController
   def issue
     change("issue") do |access|
       keys = visible_keys(access).preload(:current_loan).find(selected_ids)
-      if keys.any?(&:current_loan)
-        raise ArgumentError, "A selected key is already checked out. No keys were issued."
+      if keys.any?(&:current_loan) || @event.room_key_losses.exists?(room_key_id: keys.map(&:id), found_at: nil)
+        raise ArgumentError, "A selected key is unavailable. No keys were issued."
       end
       person = key_holder(access.operations)
       person.save! if person.new_record?
@@ -80,12 +90,29 @@ class RoomKeysController < ApplicationController
     change("returns") do |access|
       # Match the exact loans displayed, even if a key has since been reissued.
       loans = @event.room_key_loans.where(room_key_id: visible_keys(access).select(:id)).find(selected_ids)
-      if loans.any?(&:returned_at)
-        raise ArgumentError, "A selected key was already checked in. Review the outstanding keys."
+      if loans.any? { |loan| loan.returned_at || loan.lost_at }
+        raise ArgumentError, "A selected key is no longer checked out. Review the outstanding keys."
       end
       now = Time.current
       loans.each { |loan| loan.update!(returned_at: now, returned_by: current_user) }
       "Checked in #{helpers.pluralize(loans.size, 'key')}."
+    end
+  end
+
+  def report_loss
+    change("losses") do |access|
+      key_id, loan_id = params.expect(:custody).split(":", 2)
+      key = visible_keys(access).find(key_id)
+      RoomKeyLoss.report!(key, loan_id, current_user)
+      "Marked #{key.label} as lost."
+    end
+  end
+
+  def recover
+    change("losses") do |access|
+      loss = @event.room_key_losses.where(room_key_id: visible_keys(access).select(:id)).find(params.expect(:loss_id))
+      loss.recover!(params.expect(:destination), current_user)
+      "Returned #{loss.key_label} to #{loss.destination == "holder" ? "the original holder" : "inventory"}."
     end
   end
 

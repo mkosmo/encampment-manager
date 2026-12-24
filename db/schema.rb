@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_23_010000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_24_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1501,12 +1501,32 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_23_010000) do
     t.datetime "returned_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "lost_at"
     t.index ["event_id"], name: "index_room_key_loans_on_event_id"
     t.index ["person_id"], name: "index_room_key_loans_on_person_id"
     t.index ["returned_by_id"], name: "index_room_key_loans_on_returned_by_id"
     t.index ["room_key_id"], name: "index_room_key_loans_on_room_key_id"
-    t.index ["room_key_id"], name: "one_open_loan_per_room_key", unique: true, where: "(returned_at IS NULL)"
+    t.index ["room_key_id"], name: "one_open_loan_per_room_key", unique: true, where: "((returned_at IS NULL) AND (lost_at IS NULL))"
     t.index ["user_id"], name: "index_room_key_loans_on_user_id"
+  end
+
+  create_table "room_key_losses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "room_key_id", null: false
+    t.uuid "room_key_loan_id"
+    t.uuid "user_id", null: false
+    t.uuid "found_by_id"
+    t.string "key_label", null: false
+    t.datetime "found_at"
+    t.string "destination"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_room_key_losses_on_event_id"
+    t.index ["found_by_id"], name: "index_room_key_losses_on_found_by_id"
+    t.index ["room_key_id"], name: "index_room_key_losses_on_room_key_id"
+    t.index ["room_key_id"], name: "one_unresolved_loss_per_key", unique: true, where: "(found_at IS NULL)"
+    t.index ["room_key_loan_id"], name: "index_room_key_losses_on_room_key_loan_id", unique: true
+    t.index ["user_id"], name: "index_room_key_losses_on_user_id"
   end
 
   create_table "room_keys", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1765,6 +1785,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_23_010000) do
   add_foreign_key "room_key_loans", "room_keys"
   add_foreign_key "room_key_loans", "users"
   add_foreign_key "room_key_loans", "users", column: "returned_by_id"
+  add_foreign_key "room_key_losses", "events"
+  add_foreign_key "room_key_losses", "room_key_loans"
+  add_foreign_key "room_key_losses", "room_keys"
+  add_foreign_key "room_key_losses", "users"
+  add_foreign_key "room_key_losses", "users", column: "found_by_id"
   add_foreign_key "room_keys", "dorm_rooms"
   add_foreign_key "room_keys", "events"
   add_foreign_key "scheduled_meals", "events"

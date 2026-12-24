@@ -50,8 +50,8 @@
     <% (issuing ? @available : @out).each do |key| %>
       <% loan = key.current_loan %>
       <% holder = @names[loan.person_id] if loan %>
-      <div data-room-keys-target="row" data-holder="<%= holder %>" data-search="<%= [key.label, holder].compact.join(" ") %>">
-        <label class="flex cursor-pointer items-center gap-3 px-2 py-3 has-checked:bg-surface">
+      <div class="flex items-center gap-2" data-room-keys-target="row" data-holder="<%= holder %>" data-search="<%= [key.label, holder].compact.join(" ") %>">
+        <label class="flex min-w-0 grow cursor-pointer items-center gap-3 px-2 py-3 has-checked:bg-surface">
           <%= check_box_tag "selected[]", loan ? loan.id : key.id, false, id: dom_id(key),
               data: { action: "room-keys#update", room_keys_target: "box", label: key.label } %>
           <span class="grow wrap-anywhere"><%= key.label %><%= " · Privileged" if key.dorm_room.privileged? %>
@@ -60,6 +60,10 @@
             <% end %>
           </span>
         </label>
+        <% if loan %>
+          <%= link_to "Report lost", event_room_keys_path(@event, tab: "losses", loan_id: loan.id),
+              class: "shrink-0 text-sm font-bold underline", aria: { label: "Report lost #{key.label}" } %>
+        <% end %>
       </div>
     <% end %>
   </div>

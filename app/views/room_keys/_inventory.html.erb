@@ -33,7 +33,9 @@
                   <summary class="cursor-pointer font-bold text-cap">Tags (<%= room.room_keys.count { |key| key.tag.present? } %>)</summary>
                   <% room.room_keys.sort_by(&:number).each do |key| %>
                     <label class="mt-2 block">#<%= key.number %>
-                      <% if key.current_loan %>
+                      <% if key.current_loss %>
+                        <%= key.tag %> · Lost
+                      <% elsif key.current_loan %>
                         <%= key.tag %> · Checked out
                       <% else %>
                         <%= text_field_tag "tags[#{key.id}]", key.tag, maxlength: 60, autocomplete: "off",

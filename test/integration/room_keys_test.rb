@@ -41,6 +41,72 @@ class RoomKeysTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a lost checkout clears accountability until recovered to its original holder" do
+    issue([ @one ])
+    loan = @one.current_loan
+    previous = @event.room_key_loans.outstanding_revision
+    post report_loss_event_room_keys_path(@event), params: { custody: "#{@one.id}:#{loan.id}" }
+    loss = @event.room_key_losses.sole
+    assert_equal loan, loss.room_key_loan
+    assert_equal @user.id, loss.versions.last.whodunnit
+    assert_nil @one.reload.current_loan
+    assert_nil @event.room_key_loans.outstanding_revision
+    check_in([ loan ])
+    assert_nil loan.reload.returned_at
+    issue([ @one, @two ])
+    assert_nil @two.reload.current_loan
+    get event_reports_lost_keys_path(@event)
+    assert_response :success
+    assert_includes response.body, "1 missing key"
+    assert_includes response.body, @one.label
+    assert_includes response.body, "Key Holder"
+    patch recover_event_room_keys_path(@event), params: { loss_id: loss.id, destination: "holder" }
+    assert_equal @staff, @one.reload.current_loan.person
+    assert_not_equal loan, @one.current_loan
+    assert_not_equal previous, @event.room_key_loans.outstanding_revision
+    patch recover_event_room_keys_path(@event), params: { loss_id: loss.id, destination: "inventory" }
+    assert_equal "holder", loss.reload.destination
+    post report_loss_event_room_keys_path(@event), params: { custody: "#{@one.id}:#{loan.id}" }
+    assert_equal 1, @event.room_key_losses.count
+    post report_loss_event_room_keys_path(@event), params: { custody: "#{@one.id}:#{@one.current_loan.id}" }
+    patch recover_event_room_keys_path(@event), params: { loss_id: @one.reload.current_loss.id, destination: "inventory" }
+    assert_nil @one.reload.current_loan
+    assert_nil @one.current_loss
+    get event_reports_lost_keys_path(@event)
+    assert_includes response.body, "2 recovered"
+  end
+
+  test "inventory losses stay unavailable and respect report and room permissions" do
+    @a.dorm_beds.create!(event: @event, number: 1, person: @staff)
+    post report_loss_event_room_keys_path(@event), params: { custody: "#{@one.id}:" }
+    loss = @event.room_key_losses.sole
+    get holder_event_room_keys_path(@event), params: { person_id: @staff.id }
+    assert_equal [ @two.id ], response.parsed_body["available"].pluck("id")
+    get @path, params: { tab: "losses" }
+    assert_select "button[value=inventory]"
+    assert_select "button[value=holder]", count: 0
+    patch recover_event_room_keys_path(@event), params: { loss_id: loss.id, destination: "holder" }
+    assert_nil loss.reload.found_at
+    save_counts({ @a.id => 0 })
+    assert_equal 2, @a.room_keys.count
+    get event_reports_lost_keys_path(@event)
+    assert_includes response.body, "1 in Housing inventory"
+    @event.update!(activity_director: @staff)
+    @event.staff_assignments.create!(person: @director, access_approved: true)
+    @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "housing", coverage: "event")
+    get event_reports_lost_keys_path(@event)
+    assert_response :forbidden
+    @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "lost_keys", coverage: "event")
+    @a.update!(privileged: true)
+    get event_reports_lost_keys_path(@event)
+    assert_response :success
+    assert_not_includes response.body, @one.label
+    assert_includes response.body, "0 missing keys"
+    patch recover_event_room_keys_path(@event), params: { loss_id: loss.id, destination: "inventory" }
+    assert_response :not_found
+    assert_nil loss.reload.found_at
+  end
+
   test "inventory is idempotent, tags are unique and a bad count rolls back the batch" do
     save_counts({ @a.id => 2, @b.id => 1 }, { @one.id => "A-1" })
     assert_equal "691/1-101 #1 · A-1", @one.reload.label

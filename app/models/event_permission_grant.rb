@@ -7,6 +7,7 @@ class EventPermissionGrant < ApplicationRecord
     "meal_headcounts" => "View meal headcount report",
     "flight_rosters" => "View flight rosters",
     "dormitory_rosters" => "View dormitory rosters",
+    "lost_keys" => "View lost room key report",
     "door_cards" => "View door cards",
     "shirt_order" => "View T-shirt order report",
     "shirt_distribution" => "View T-shirt distribution report"
@@ -54,7 +55,7 @@ class EventPermissionGrant < ApplicationRecord
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services view_unit_rosters member_notes edit_notes]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze
-  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[manage_safety audit_log manage_training command_dashboard count_meals manage_meals meal_headcounts housing windows checks delete_checks lock_shirt_sizes]).freeze
+  EVENT_ONLY = (INDIVIDUAL_ONLY + %w[manage_safety audit_log manage_training command_dashboard count_meals manage_meals meal_headcounts lost_keys housing windows checks delete_checks lock_shirt_sizes]).freeze
   GROUPS = { "staff" => "All staff", "senior" => "Senior staff", "cadre" => "Cadet cadre" }.freeze
   SCOPES = { "event" => "Entire event", "unit" => "Assigned organizations only",
     "tree" => "Assigned organizations and descendants" }.freeze
