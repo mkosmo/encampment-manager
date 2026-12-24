@@ -1,7 +1,8 @@
 class Reports::HousingController < Reports::BaseController
   def rosters
     authorize @event, :dormitory_rosters?
-    @report = housing_report("dormitory_rosters")
+    @report = housing_report("dormitory_rosters", organization_id: params[:organization_id].presence,
+      audience: params[:audience].presence || "both", roommates: params[:roommates] != "0")
   end
 
   def cards
@@ -12,8 +13,8 @@ class Reports::HousingController < Reports::BaseController
   end
 
   private
-    def housing_report(key)
+    def housing_report(key, **filters)
       Reports::Housing.new(@event, params[:selection].presence, occupied_only: params[:occupied] == "1",
-        units: policy(@event).operations.report_units(key))
+        units: policy(@event).operations.report_units(key), **filters)
     end
 end

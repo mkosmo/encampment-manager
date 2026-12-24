@@ -39,6 +39,40 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_select "tbody tr", count: 2
   end
 
+  test "organization, audience and roommate filters apply to previews and printouts" do
+    squadron = @event.event_organizations.create!(name: "Squadron")
+    flight = @event.event_organizations.find_by!(name: "Alpha Flight")
+    flight.update!(parent: squadron)
+    other = @event.event_organizations.create!(name: "Other")
+    @event.staff_assignments.find_by!(person: @staff).update!(event_organization: other)
+    @building.dorm_rooms.find_by!(name: "99").dorm_beds.first.update!(person: @director)
+
+    get @rosters, params: { organization_id: squadron.id }
+    assert_response :success
+    assert_select "select#organization_id option[selected]", text: "Squadron"
+    assert_select "input#roommates[checked]"
+    assert_select "tbody tr", count: 2
+    assert_select "tbody", text: /Sam Jones/
+    assert_select "thead", text: /Squadron and subordinates/
+
+    get @rosters, params: { selection: @building.id, organization_id: flight.id, roommates: "0", print: "1" }
+    assert_select "input#roommates[checked]", count: 0
+    assert_select "tbody tr", count: 1
+    assert_select "tbody", text: /Alex Example/
+    assert_not_includes response.body, "Sam Jones"
+
+    get @rosters, params: { audience: "students", organization_id: squadron.id }
+    assert_select "tbody tr", count: 1
+    assert_select "tbody", text: /Alex Example/
+    get @rosters, params: { audience: "staff", organization_id: squadron.id }
+    assert_select "tbody", count: 0
+    get @rosters, params: { audience: "staff" }
+    assert_select "tbody tr", count: 2
+    assert_not_includes response.body, "Alex Example"
+    get @rosters, params: { organization_id: SecureRandom.uuid }
+    assert_response :not_found
+  end
+
   test "cards are refreshed, filtered and omit CAPIDs in every format" do
     Reports::Housing::FORMATS.each_key do |format|
       get @cards, params: { selection: @room.id, size: format }
@@ -110,6 +144,13 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_select ".door-card", count: 0
     grant.update!(coverage: "tree")
     @event.event_permission_grants.create!(recipient: grant.recipient, capability: "dormitory_rosters", coverage: "tree")
+    get @rosters, params: { organization_id: squadron.id, roommates: "0" }
+    assert_select "tbody tr", count: 1
+    assert_not_includes response.body, "Sam Jones"
+    forbidden = @event.event_organizations.create!(name: "Excluded")
+    get @rosters, params: { organization_id: forbidden.id }
+    assert_response :not_found
+    sign_in users(:one)
     [ @cards, @rosters ].each do |path|
       get path, params: { selection: @building.id, print: "1" }
       assert_response :success

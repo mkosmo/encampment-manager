@@ -4,7 +4,7 @@
   <% if @report.buildings.any? %>
     <div data-controller="print-report">
       <% @report.buildings.each do |building, rooms| %>
-        <% beds = rooms.flat_map(&:dorm_beds) %>
+        <% beds = rooms.flat_map { |room| @report.beds_for(room).to_a } %>
         <% occupied = beds.count(&:person_id) %>
         <section class="dorm-roster panel mb-5">
           <div class="overflow-x-auto">
@@ -16,8 +16,19 @@
                     <span>Dormitory roster · <%= Time.current.utc.strftime("%d %b %Y %H:%M UTC") %></span>
                   </div>
                   <h2>Building <%= building.name %></h2>
-                  <% if @report.scoped? %><p>Only rooms with an occupant in your assigned scope are included.</p><% end %>
-                  <p><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> vacant · <%= beds.size %> beds</p>
+                  <% if @report.organization_id %>
+                    <p><%= @report.organizations.fetch(@report.organization_id) %> and subordinates</p>
+                  <% elsif @report.scoped? %>
+                    <p>Only rooms with an occupant in your assigned scope are included.</p>
+                  <% end %>
+                  <% if @report.organization_id || @report.scoped? %>
+                    <p><%= @report.roommates ? "Outside roommates included" : "Assigned organization members only" %></p>
+                  <% end %>
+                  <% if @report.filtered_beds? %>
+                    <p><%= "#{Reports::Housing::AUDIENCES.fetch(@report.audience)} only · " if @report.single_type? %><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied beds shown</p>
+                  <% else %>
+                    <p><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> vacant · <%= beds.size %> beds</p>
+                  <% end %>
                 </th></tr>
                 <tr>
                   <% ["Room", "Suite", "Status", "Bed", "Grade & name", "CAPID", "Assignment"].each do |label| %>
@@ -27,7 +38,7 @@
               </thead>
               <% rooms.each do |room| %>
                 <tbody>
-                  <% room.dorm_beds.each do |bed| %>
+                  <% @report.beds_for(room).each do |bed| %>
                     <% occupant = @report.occupants[bed.person_id] %>
                     <tr>
                       <th scope="row"><%= room.name %></th>

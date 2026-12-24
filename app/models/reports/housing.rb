@@ -8,18 +8,36 @@ class Reports::Housing
   CARD_CAPACITY = { "portrait" => 10, "landscape" => 6, "half" => 4, "label" => 5 }.freeze
   Card = Data.define(:building, :room, :beds, :part, :parts)
   Occupant = Data.define(:name, :capid, :assignment, :off_roster)
+  AUDIENCES = { "both" => "Both", "students" => "Students", "staff" => "Staff" }.freeze
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
+  attr_reader :organization_id, :audience, :roommates
 
-  def initialize(event, selection, occupied_only:, units:)
+  def initialize(event, selection, occupied_only:, units:, organization_id: nil, audience: "both", roommates: true)
     @event = event
-    @scoped = !units.nil?
+    raise ActiveRecord::RecordNotFound unless AUDIENCES.key?(audience)
+
+    @audience = audience
+    @units = units
+    @organization_id = organization_id
+    raise ActiveRecord::RecordNotFound if organization_id && !organizations.key?(organization_id)
+
+    @roommates = roommates
     @selection = selection
     @occupied_only = occupied_only
     @options = {}
     @buildings = {}
-    # A scoped viewer needs the complete room, including roommates outside
-    # their organization. Never expand access to a suite or an entire building.
+
+    # Authorize rooms before applying the narrower user filters. Roommates can
+    # expand the bed list within a matching room, never the list of rooms.
     people = assigned_people(units) if units
+    if organization_id || single_type?
+      matching_people = assigned_people(organization_id ? selected_units : units, audience)
+    end
+    if limited_to_unit?
+      @visible_people = matching_people || people
+    elsif single_type?
+      @visible_people = (organization_id || scoped?) ? assigned_people(nil, audience) : matching_people
+    end
     event.dorm_buildings.includes(dorm_rooms: :dorm_beds).sort_by { |b| sort_key(b.name) }.each do |building|
       rooms = building.dorm_rooms.sort_by { |room| sort_key(room.name) }
       if people
@@ -28,17 +46,33 @@ class Reports::Housing
       end
       @options[building.id] = "Building #{building.name}"
       rooms.each { |room| @options[room.id] = "#{building.name} › Room #{room.name}" }
+      if matching_people
+        rooms.select! { |room| room.dorm_beds.any? { |bed| matching_people.include?(bed.person_id) } }
+      end
       rooms.select! { |room| room.id == selection } if selection && selection != building.id
       rooms.select! { |room| room.dorm_beds.any?(&:person_id) } if occupied_only
       @buildings[building] = rooms if rooms.any?
     end
     raise ActiveRecord::RecordNotFound if selection && !options.key?(selection)
 
-    ids = buildings.values.flatten.flat_map { |room| room.dorm_beds.filter_map(&:person_id) }.uniq
+    ids = buildings.values.flatten.flat_map { |room| beds_for(room).filter_map(&:person_id) }.uniq
     @occupants = ids.empty? ? {} : load_occupants(ids)
   end
 
-  def scoped? = @scoped
+  def organizations
+    @organizations ||= @event.event_organizations.paths.select { |id, _| !@units || @units.include?(id) }
+  end
+
+  def scoped? = !@units.nil?
+  def single_type? = audience != "both"
+  def limited_to_unit? = !roommates && (organization_id.present? || scoped?)
+  def filtered_beds? = !@visible_people.nil?
+
+  def beds_for(room)
+    return room.dorm_beds unless filtered_beds?
+
+    room.dorm_beds.select { |bed| @visible_people.include?(bed.person_id) }
+  end
 
   def cards(format)
     buildings.flat_map do |building, rooms|
@@ -50,10 +84,27 @@ class Reports::Housing
   end
 
   private
-    def assigned_people(units)
-      staff = @event.staff_assignments.where(event_organization_id: units.to_a).pluck(:person_id)
-      students = @event.students.where(event_organization_id: units.to_a, slotted: [ true, nil ]).pluck(:person_id)
-      (staff + students).compact.to_set
+    def selected_units
+      children = @event.event_organizations.pluck(:parent_id, :id).group_by(&:first)
+      ids = [ organization_id ]
+      ids.each { |id| ids.concat(children.fetch(id, []).map(&:last)) }
+      ids & organizations.keys
+    end
+
+    def assigned_people(units, type = "both")
+      people = Set.new
+      if type != "students"
+        staff = @event.staff_assignments
+        staff = staff.where(event_organization_id: units.to_a) if units
+        people.merge(staff.pluck(:person_id))
+        people.add(@event.activity_director_id) unless units
+      end
+      if type != "staff"
+        students = @event.students.where(slotted: [ true, nil ])
+        students = students.where(event_organization_id: units.to_a) if units
+        people.merge(students.pluck(:person_id))
+      end
+      people.delete(nil)
     end
 
     def sort_key(name)
