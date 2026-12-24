@@ -29,6 +29,9 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="grid gap-2">
         <label class="flex items-center gap-2"><%= form.check_box :occupied, checked: @report.occupied_only %> Occupied rooms only</label>
+        <% if policy(@event).privileged_rooms? %>
+          <label class="flex items-center gap-2"><%= form.check_box :show_privileged, checked: @report.show_privileged %> Show privileged rooms</label>
+        <% end %>
         <% unless @format %>
           <label class="flex items-center gap-2"><%= form.check_box :show_unavailable, checked: @report.show_unavailable %> Show unavailable rooms</label>
           <label class="flex items-center gap-2"><%= form.check_box :roommates, checked: @report.roommates %> Show roommates and beds outside the organization</label>

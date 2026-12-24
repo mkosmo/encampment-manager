@@ -10,10 +10,10 @@ class Reports::Housing
   Occupant = Data.define(:name, :capid, :assignment, :off_roster)
   AUDIENCES = { "both" => "Both", "students" => "Students", "staff" => "Staff" }.freeze
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
-  attr_reader :organization_id, :audience, :roommates, :show_unavailable
+  attr_reader :organization_id, :audience, :roommates, :show_unavailable, :show_privileged
 
   def initialize(event, selection, occupied_only:, visible_rooms:, units:, organization_id: nil, audience: "both",
-    roommates: true, show_unavailable: true)
+    roommates: true, show_unavailable: true, show_privileged: true)
     @event = event
     raise ActiveRecord::RecordNotFound unless AUDIENCES.key?(audience)
 
@@ -22,6 +22,7 @@ class Reports::Housing
     @organization_id = organization_id
     raise ActiveRecord::RecordNotFound if organization_id && !organizations.key?(organization_id)
 
+    @show_privileged = show_privileged
     @show_unavailable = show_unavailable
     @roommates = roommates
     @selection = selection
@@ -49,6 +50,7 @@ class Reports::Housing
       end
       @options[building.id] = "Building #{building.name}"
       rooms.each { |room| @options[room.id] = "#{building.name} › Room #{room.name}" }
+      rooms.reject!(&:privileged?) unless show_privileged
       rooms.reject! { |room| room.status == "unavailable" } unless show_unavailable
       if matching_people
         rooms.select! { |room| room.dorm_beds.any? { |bed| matching_people.include?(bed.person_id) } }

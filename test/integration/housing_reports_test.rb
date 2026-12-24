@@ -40,11 +40,13 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     @director.role_assignments.create!(scope_type: "event", event: @event, role: "admin")
     users(:one).update!(otp_secret: User.generate_otp_secret, otp_required_for_login: true)
     sign_in users(:one)
-    get @rosters, params: { print: "1", privileged: "1" }
+    get @rosters, params: { print: "1", show_privileged: "1" }
+    assert_select "#show_privileged", count: 0
     assert_select "tbody tr", count: 2
     assert_select "thead", text: /1 room .* 0 vacant/
     assert_not_includes response.body, vacant.id
-    get @cards, params: { print: "1" }
+    get @cards, params: { print: "1", show_privileged: "1" }
+    assert_select "#show_privileged", count: 0
     assert_select ".door-card", count: 1
     assert_not_includes response.body, vacant.id
     get @rosters, params: { selection: vacant.id }
@@ -62,10 +64,30 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     grant = @event.event_permission_grants.build(capability: "privileged_rooms", coverage: "event", recipient: "staff")
     assert_not grant.valid?
     grant.update!(recipient: "person:#{@director.id}")
+    get @rosters, params: { show_privileged: "0" }
+    assert_select "#show_privileged:not([checked])"
+    assert_select "tbody", count: 0
     get @rosters
     assert_select "tbody tr", count: 3
     get @cards
     assert_select ".door-card", count: 2
+  end
+
+  test "director can exclude privileged rooms from roster and card previews and printing" do
+    @room.update!(privileged: true)
+    [ @rosters, @cards ].each do |path|
+      get path
+      assert_select "#show_privileged[checked]"
+      assert_includes response.body, "Sam Jones"
+
+      [ "0", "1" ].each do |print|
+        get path, params: { show_privileged: "0", print: print }
+        assert_select "#show_privileged:not([checked])"
+        assert_not_includes response.body, "Sam Jones"
+        assert_select "thead", text: /1 room .* 0 occupied .* 1 vacant/ if path == @rosters
+        assert_select ".door-card", count: 1 if path == @cards
+      end
+    end
   end
 
   test "dormitory rosters omit unavailable rooms and their beds unless requested" do
