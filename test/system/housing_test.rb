@@ -26,6 +26,19 @@ class HousingSystemTest < ApplicationSystemTestCase
     find("li[role=option]", text: "Bed 2").click
     click_button "Assign bed"
     assert_text "1 occupied"
+    find("summary", text: "North").click
+    assert_no_text "Suite A · Room 103"
+    event.dorm_buildings.create!(name: "South")
+    refresh
+    assert_text "South"
+    assert_no_text "Suite A · Room 103"
+    fill_in "Find a room or occupant", with: "Director"
+    assert_no_text "South"
+    assert_text "Suite A · Room 103"
+    fill_in "Find a room or occupant", with: ""
+    assert_text "South"
+    assert_no_text "Suite A · Room 103"
+    find("summary", text: "North").click
     fill_in "Find a room or occupant", with: "Director"
     assert_text "1 shown"
     assert_text "Camp Director"
