@@ -7,7 +7,12 @@ class Reports::Housing
   }.freeze
   CARD_CAPACITY = { "portrait" => 10, "landscape" => 6, "half" => 4, "label" => 5 }.freeze
   Card = Data.define(:building, :room, :beds, :part, :parts)
-  Occupant = Data.define(:name, :capid, :assignment, :off_roster)
+  Occupant = Data.define(:name, :capid, :assignment, :off_roster, :attendee_type)
+  COLUMNS = {
+    "room" => "Room", "suite" => "Suite", "status" => "Room status", "bed" => "Bed",
+    "name" => "Grade & name", "capid" => "CAPID", "assignment" => "Assignment", "type" => "Attendee type"
+  }.freeze
+  DEFAULT_COLUMNS = (COLUMNS.keys - [ "type" ]).freeze
   AUDIENCES = { "both" => "Both", "students" => "Students", "staff" => "Staff" }.freeze
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
   attr_reader :organization_id, :audience, :roommates, :show_unavailable, :show_privileged
@@ -80,6 +85,15 @@ class Reports::Housing
     room.dorm_beds.select { |bed| @visible_people.include?(bed.person_id) }
   end
 
+  def roster_row(room, bed)
+    occupant = occupants[bed.person_id]
+    {
+      "room" => room.name, "suite" => room.suite, "status" => DormRoom::STATUSES.fetch(room.status),
+      "bed" => bed.number, "name" => occupant ? occupant.name : "Vacant", "capid" => occupant&.capid,
+      "assignment" => occupant&.off_roster ? "Off roster" : occupant&.assignment, "type" => occupant&.attendee_type
+    }
+  end
+
   def cards(format)
     buildings.flat_map do |building, rooms|
       rooms.flat_map do |room|
@@ -117,18 +131,27 @@ class Reports::Housing
       name.downcase.gsub(/\d+/) { |number| number.rjust(40, "0") }
     end
 
+    def attendee_type(person, student)
+      return "Student" if student
+      return "Cadre" if person.capwatch_member&.record_type == "CADET" || person.rank.to_s.upcase.start_with?("C/")
+      return "Senior" if person.capwatch_member&.record_type == "SENIOR" || person.rank.present?
+
+      "Staff"
+    end
+
     def load_occupants(ids)
-      names = DormBed.occupant_names(@event, ids, include_capid: false)
+      people = DormBed.occupant_details(@event, ids)
       units = @event.event_organizations.pluck(:id, :name).to_h
       students = @event.students.where(person_id: ids, slotted: [ true, nil ]).pluck(:person_id, :event_organization_id).to_h
       staff = @event.staff_assignments.where(person_id: ids).pluck(:person_id, :event_organization_id, :title).group_by(&:first)
-      Person.where(id: ids).pluck(:id, :capid).to_h do |id, capid|
+      people.to_h do |id, (person, name)|
         roles = staff.fetch(id, [])
         labels = roles.filter_map { |_, org_id, title| units[org_id] || title }.uniq.sort
         labels.unshift("Activity director") if id == @event.activity_director_id
         assignment = units[students[id]] || labels.join(" / ").presence
         off_roster = !students.key?(id) && roles.empty? && id != @event.activity_director_id
-        [ id, Occupant.new(names.fetch(id), capid, assignment, off_roster) ]
+        type = attendee_type(person, students.key?(id)) unless off_roster
+        [ id, Occupant.new(name, person.capid, assignment, off_roster, type) ]
       end
     end
 end

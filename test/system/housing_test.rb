@@ -3,6 +3,33 @@ require "application_system_test_case"
 class HousingSystemTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "change and reorder dorm roster columns for the session" do
+    director = Person.create!(local_name: "Director")
+    user = users(:one)
+    user.update!(person: director)
+    sign_in user
+    unit = CAPWATCH::Organization.create!(orgid: "115", name: "Example Wing")
+    event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
+    event.dorm_buildings.create!(name: "North").dorm_rooms.new.configure!({ name: "101" }, 1)
+    visit event_reports_dormitory_rosters_path(event)
+    find("summary", text: "Roster columns").click
+    uncheck "Suite"
+    check "Attendee type"
+    handle = find("button[aria-label='Move Attendee type']")
+    destination = find("button[aria-label='Move Assignment']")
+    page.driver.browser.action.click_and_hold(handle.native).move_to(destination.native).release.perform
+    assert_selector "li:nth-child(7) #column_type"
+    handle.send_keys(:arrow_up)
+    assert_selector "li:nth-child(6) #column_type"
+    handle.send_keys(:arrow_down)
+    assert_selector "li:nth-child(7) #column_type"
+    click_button "Preview"
+    assert_selector "th[scope=col]:nth-child(6)", text: "Attendee type"
+    visit event_reports_dormitory_rosters_path(event)
+    assert_selector "th[scope=col]:nth-child(6)", text: "Attendee type"
+    assert_no_selector "th[scope=col]", text: "Suite"
+  end
+
   test "open beds filter shows only empty available and spare beds and follows room edits" do
     director = Person.create!(local_name: "Camp Director")
     user = users(:one)

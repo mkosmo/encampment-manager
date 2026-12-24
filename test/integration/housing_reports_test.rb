@@ -110,6 +110,24 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_select ".door-card", count: 2
   end
 
+  test "ordered columns persist across roster requests and classify occupants" do
+    @building.dorm_rooms.find_by!(name: "99").dorm_beds.first.update!(person: @director)
+    @director.update!(local_rank: "Maj")
+    @staff.update!(local_rank: "C/Capt")
+    get @rosters, params: { columns: %w[type name room type bogus], print: "1" }
+    assert_equal [ "Attendee type", "Grade & name", "Room" ], css_select("th[scope=col]").map(&:text)
+    assert_select "tbody tr", text: /Student.*Alex Example/m
+    assert_select "tbody tr", text: /Cadre.*Sam Jones/m
+    assert_select "tbody tr", text: /Senior.*Director/m
+    assert_select "tfoot td[colspan='3']"
+    get @rosters
+    assert_select "th.dorm-heading[colspan='3']"
+    assert_select "#column_suite:not([checked])"
+    assert_select "tbody td", text: "012345", count: 0
+    get @rosters, params: { columns: [ "bogus" ] }
+    assert_select "th[scope=col]", count: 7
+  end
+
   test "building roster includes vacancies, status and suite in natural room order" do
     get @rosters, params: { selection: @building.id }
     assert_response :success

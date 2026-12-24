@@ -1,3 +1,20 @@
+[data-controller="roster-columns"] ol { max-width: 28rem; }
+[data-controller="roster-columns"] button {
+  width: 44px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+[data-controller="roster-columns"] .dragging {
+  position: relative;
+  z-index: 1;
+  background: white;
+  box-shadow: 0 2px 8px #00187133;
+  border-radius: .375rem;
+}
+[data-controller="roster-columns"] .dragging button { cursor: grabbing; }
+
 .dorm-roster table { width: 100%; min-width: 42rem; border-collapse: collapse; font-size: .875rem; }
 .dorm-roster :is(td, th) { border: 1px solid #ccd1e3; padding: .35rem .5rem; text-align: left; overflow-wrap: anywhere; }
 .dorm-roster .dorm-heading { border: none; padding: 0 0 .75rem; color: #001871; }

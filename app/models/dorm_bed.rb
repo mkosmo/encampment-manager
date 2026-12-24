@@ -23,11 +23,17 @@ class DormBed < ApplicationRecord
   end
 
   def self.occupant_names(event, ids, include_capid: true)
+    occupant_details(event, ids).transform_values do |person, name|
+      [ name, (person.capid if include_capid) ].compact.join(" · ")
+    end
+  end
+
+  def self.occupant_details(event, ids)
     students = event.students.where(person_id: ids).select(:person_id, :grade, :first_name, :last_name).index_by(&:person_id)
     Person.where(id: ids).includes(:capwatch_member).to_h do |person|
       student = students[person.id]
       name = person.display_name || (student && [ student.grade, student.first_name, student.last_name ].compact.join(" "))
-      [ person.id, [ name || "Member unavailable", (person.capid if include_capid) ].compact.join(" · ") ]
+      [ person.id, [ person, name || "Member unavailable" ] ]
     end
   end
 
