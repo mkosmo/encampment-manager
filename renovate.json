@@ -4,6 +4,24 @@
     "config:recommended",
     "helpers:pinGitHubActionDigests"
   ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "prCreation": "immediate",
+    "dependencyDashboardApproval": false,
+    "minimumReleaseAge": null,
+    "prConcurrentLimit": 0
+  },
+  "packageRules": [
+    {
+      "description": "Only security updates for Ruby gems",
+      "matchManagers": ["bundler"],
+      "matchUpdateTypes": [
+        "major", "minor", "patch", "pin", "pinDigest", "digest",
+        "lockFileMaintenance", "lockfileUpdate", "rollback", "bump", "replacement"
+      ],
+      "enabled": false
+    }
+  ],
   "dependencyDashboard": {
     "enabled": true
   }
