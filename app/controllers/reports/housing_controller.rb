@@ -2,7 +2,8 @@ class Reports::HousingController < Reports::BaseController
   def rosters
     authorize @event, :dormitory_rosters?
     @report = housing_report("dormitory_rosters", organization_id: params[:organization_id].presence,
-      audience: params[:audience].presence || "both", roommates: params[:roommates] != "0")
+      audience: params[:audience].presence || "both", roommates: params[:roommates] != "0",
+      show_unavailable: params[:show_unavailable] == "1")
   end
 
   def cards

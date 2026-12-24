@@ -68,6 +68,26 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_select ".door-card", count: 2
   end
 
+  test "dormitory rosters omit unavailable rooms and their beds unless requested" do
+    vacant = @building.dorm_rooms.find_by!(name: "99")
+    vacant.update!(status: "unavailable")
+    get @rosters
+    assert_select "#show_unavailable:not([checked])"
+    assert_select "tbody tr", count: 2
+    assert_select "thead", text: /1 room .* 2 occupied .* 0 vacant .* 2 beds/
+    get @rosters, params: { show_unavailable: "1", print: "1" }
+    assert_select "#show_unavailable[checked]"
+    assert_select "tbody tr", text: /99.*Unavailable/m
+    assert_select "thead", text: /2 rooms .* 2 occupied .* 1 vacant .* 3 beds/
+    get @rosters, params: { show_unavailable: "1", occupied: "1" }
+    assert_select "tbody tr", count: 2
+    get @rosters, params: { selection: vacant.id, show_unavailable: "0" }
+    assert_response :success
+    assert_select "tbody", count: 0
+    get @cards
+    assert_select ".door-card", count: 2
+  end
+
   test "building roster includes vacancies, status and suite in natural room order" do
     get @rosters, params: { selection: @building.id }
     assert_response :success
