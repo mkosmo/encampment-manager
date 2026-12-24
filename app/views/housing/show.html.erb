@@ -5,35 +5,9 @@
     <%= link_to "Dormitory rosters", event_reports_dormitory_rosters_path(@event) if policy(@event).dormitory_rosters? %>
     <%= link_to "Door cards", event_reports_door_cards_path(@event) if policy(@event).door_cards? %>
   <% end %>
-  <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
-    <h1 class="page-heading">Housing</h1>
-    <p class="font-bold"><%= @beds.count(&:person_id) %> occupied · <%= @open_count %> open · <%= @spare_count %> spare · <%= @people.size %> unassigned</p>
-  </header>
+  <%= render "totals" %>
   <section class="panel grid gap-4">
-    <% if @beds.any? %>
-      <h2>Bed assignments</h2>
-      <% if @people.any? && @unavailable_count.positive? %>
-        <div class="text-sm">
-          Excluded from open and spare totals · <%= pluralize(@unavailable_count, "empty bed") %> (unavailable, maintenance or special use).
-          <% if @include_unavailable %>
-            <%= link_to "Hide from picker", event_housing_path(@event), class: "font-bold underline" %>
-          <% else %>
-            <%= link_to "Include in picker", event_housing_path(@event, include_unavailable: 1), class: "font-bold underline" %>
-          <% end %>
-        </div>
-      <% end %>
-      <% if @people.any? && @vacancies.any? %>
-        <%= form_with url: assign_event_housing_path(@event), method: :patch, class: "grid items-start gap-4 sm:grid-cols-2" do |form| %>
-          <%= render "shared/searchable_select", form: form, field: :person_id, label: "Unassigned staff or student",
-            choices: options_for_select(@people), prompt: "Choose a person", placeholder: "Search by name or CAPID", unit_filters: false %>
-          <%= render "shared/searchable_select", form: form, field: :bed_id, label: (@include_unavailable ? "Empty bed" : "Open bed or spare"),
-            choices: options_for_select(@vacancies), prompt: "Choose a bed", placeholder: "Search by building, room or bed", unit_filters: false %>
-          <%= form.submit "Assign bed", class: "justify-self-start" %>
-        <% end %>
-      <% else %>
-        <p><%= @people.empty? ? "Everyone who needs a bed has one." : "No open beds." %></p>
-      <% end %>
-    <% end %>
+    <%= render "assignments" %>
     <details class="border-t border-mist pt-3">
       <summary class="cursor-pointer font-bold text-cap">No bed needed (<%= @exempt.size %>)</summary>
       <p class="my-3 text-sm">Exclude someone from bed assignments and unassigned counts for this event. Release an existing bed first.</p>
@@ -61,7 +35,7 @@
     </details>
   </section>
   <% if @buildings.any? %>
-    <section class="mt-6 grid gap-4" data-controller="roster">
+    <section class="mt-6 grid gap-4" data-controller="roster" data-action="turbo:submit-start->roster#rememberPosition">
       <div hidden data-roster-target="filters">
         <%= label_tag :filter, "Find a room or occupant" %>
         <%= text_field_tag :filter, nil, placeholder: "Building, suite, room, status, name or CAPID",

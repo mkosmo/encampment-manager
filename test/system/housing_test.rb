@@ -3,6 +3,52 @@ require "application_system_test_case"
 class HousingSystemTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "room edits keep the filtered building and scroll position and show errors inline" do
+    director = Person.create!(local_name: "Camp Director")
+    user = users(:one)
+    user.update!(person: director)
+    sign_in user
+    unit = CAPWATCH::Organization.create!(orgid: "115", name: "Example Wing")
+    event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
+    building = event.dorm_buildings.create!(name: "North")
+    rooms = (101..112).map do |number|
+      room = building.dorm_rooms.new
+      room.configure!({ name: number.to_s, suite: "A" }, 2)
+      room
+    end
+    rooms.first.update!(privileged: true)
+    event.dorm_buildings.create!(name: "South")
+    visit event_housing_path(event)
+    fill_in "Find a room or occupant", with: "112"
+    fill_in "Find a room or occupant", with: "North"
+    within "#dorm_room_#{rooms.first.id}" do
+      find("summary", text: "Edit room").click
+      assert_field "Privileged room", checked: true
+    end
+    within "#dorm_room_#{rooms[7].id}" do
+      find("summary", text: "Edit room").click
+      select "Maintenance", from: "Room status"
+      fill_in "Room number or name", with: "101"
+      click_button "Save room"
+      assert_selector "[role=alert]", text: /taken/
+      assert_field "Room number or name", with: "101"
+      fill_in "Room number or name", with: "108"
+      page.scroll_to(find_button("Save room"), align: :center)
+      position = page.evaluate_script("window.scrollY")
+      assert_operator position, :>, 500
+      click_button "Save room"
+      assert_text "Room saved."
+      assert_field "Room status", with: "maintenance"
+      assert_in_delta position, page.evaluate_script("window.scrollY"), 40
+    end
+    assert_field "Find a room or occupant", with: "North"
+    assert_text "22 open"
+    assert_no_selector "#bed_id option", text: /Room 108/, visible: :all
+    fill_in "Find a room or occupant", with: "Maintenance"
+    assert_text "1 shown"
+    assert_text "Room 108"
+  end
+
   test "set up a dorm and find an occupant on a phone" do
     director = Person.create!(local_name: "Camp Director")
     user = users(:one)

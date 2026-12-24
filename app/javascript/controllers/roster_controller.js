@@ -1,20 +1,42 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["filters", "row", "query", "status", "unit", "count", "apply", "group"]
+  static targets = ["filters", "row", "query", "status", "unit", "count", "apply", "group", "saved"]
 
   connect() {
     this.filtersTarget.hidden = false
-    this.rows = this.rowTargets.map(row => ({
-      row,
-      text: (row.dataset.search || row.innerText).toLowerCase() + " " + (row.querySelector("a[href^='tel:']")?.getAttribute("href").slice(4) || ""),
-      checkbox: row.querySelector("input[type=checkbox]")
-    }))
+    this.indexRows()
     for (const group of this.groupTargets) {
       const saved = sessionStorage.getItem(group.id)
       if (saved !== null) group.open = saved === "true"
     }
     this.filter()
+  }
+
+  rememberPosition(event) {
+    const row = event.target.closest('[data-roster-target="row"]')
+    if (row) this.anchor = { id: row.id, top: row.getBoundingClientRect().top, scroll: window.scrollY }
+  }
+
+  savedTargetConnected(message) {
+    this.indexRows()
+    const row = message.closest('[data-roster-target="row"]')
+    if (row.id !== this.anchor?.id) return
+
+    const anchor = this.anchor
+    this.anchor = null
+    requestAnimationFrame(() => {
+      const offset = row.getBoundingClientRect().top - anchor.top
+      if (Math.abs(window.scrollY - anchor.scroll) < 2) window.scrollBy(0, offset)
+    })
+  }
+
+  indexRows() {
+    this.rows = this.rowTargets.map(row => ({
+      row,
+      text: (row.dataset.search || row.innerText).toLowerCase() + " " + (row.querySelector("a[href^='tel:']")?.getAttribute("href").slice(4) || ""),
+      checkbox: row.querySelector('input[name="student_ids[]"]')
+    }))
   }
 
   filter() {

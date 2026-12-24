@@ -3,30 +3,7 @@ class HousingController < ApplicationController
 
   def show
     authorize @event, :housing?
-    @rooms = policy(@event).visible_rooms.preload(:dorm_building, :dorm_beds).group_by(&:dorm_building_id)
-    @restricted_buildings = restricted_building_ids
-    @buildings = @event.dorm_buildings.order(:name).reject { |b| @restricted_buildings.include?(b.id) && !@rooms.key?(b.id) }
-    @beds = @rooms.values.flatten.flat_map(&:dorm_beds)
-    # A hidden assignment still rules out a second bed for the same person.
-    assigned = @event.dorm_beds.where.not(person_id: nil).pluck(:person_id)
-    eligible = DormBed.eligible_ids(@event)
-    @off_roster = (assigned - eligible).to_set
-    @names = DormBed.occupant_names(@event, (eligible - assigned) | @beds.filter_map(&:person_id))
-    exempt_ids = @event.bed_exemptions.pluck(:person_id).to_set
-    unassigned = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
-    @exempt, @people = unassigned.partition { |_, id| exempt_ids.include?(id) }
-    open_beds, other = @beds.reject(&:person_id).partition(&:open?)
-    spare_beds, unavailable = other.partition(&:spare?)
-    @open_count = open_beds.size
-    @spare_count = spare_beds.size
-    @unavailable_count = unavailable.size
-    @include_unavailable = params[:include_unavailable] == "1"
-    choices = open_beds + spare_beds
-    choices.concat(unavailable) if @include_unavailable
-    @vacancies = choices.map do |bed|
-      room = bed.dorm_room
-      [ "#{room.dorm_building.name} · Room #{room.name} · Bed #{bed.number} · #{DormRoom::STATUSES.fetch(room.status)}", bed.id ]
-    end
+    load_housing
   end
 
   def building
@@ -46,7 +23,29 @@ class HousingController < ApplicationController
   end
 
   def edit_room
-    change("Room updated.") { selected_room.configure!(room_attributes, params.expect(:beds)) }
+    @event.with_lock do
+      authorize @event, :housing?
+      @room = selected_room
+      @previous_suite = @room.suite
+      @room.configure!(room_attributes, params.expect(:beds))
+    end
+
+    if request.format.turbo_stream?
+      load_housing
+      @building = @room.dorm_building
+      @building_rooms = @rooms.fetch(@building.id)
+      @room = @building_rooms.find { |room| room.id == @room.id }
+      render :edit_room
+    else
+      redirect_to event_housing_path(@event), notice: "Room updated.", status: :see_other
+    end
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed, ArgumentError => error
+    if request.format.turbo_stream? && @room
+      render turbo_stream: turbo_stream.update(helpers.dom_id(@room, :message), helpers.tag.span(error.message, class: "text-scarlet", role: "alert")),
+        status: :unprocessable_entity
+    else
+      redirect_to event_housing_path(@event), alert: error.message, status: :see_other
+    end
   end
 
   def remove_room
@@ -84,6 +83,33 @@ class HousingController < ApplicationController
   end
 
   private
+    def load_housing
+      @rooms = policy(@event).visible_rooms.preload(:dorm_building, :dorm_beds).group_by(&:dorm_building_id)
+      @restricted_buildings = restricted_building_ids
+      @buildings = @event.dorm_buildings.order(:name).reject { |b| @restricted_buildings.include?(b.id) && !@rooms.key?(b.id) }
+      @beds = @rooms.values.flatten.flat_map(&:dorm_beds)
+      # A hidden assignment still rules out a second bed for the same person.
+      assigned = @event.dorm_beds.where.not(person_id: nil).pluck(:person_id)
+      eligible = DormBed.eligible_ids(@event)
+      @off_roster = (assigned - eligible).to_set
+      @names = DormBed.occupant_names(@event, (eligible - assigned) | @beds.filter_map(&:person_id))
+      exempt_ids = @event.bed_exemptions.pluck(:person_id).to_set
+      unassigned = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
+      @exempt, @people = unassigned.partition { |_, id| exempt_ids.include?(id) }
+      open_beds, other = @beds.reject(&:person_id).partition(&:open?)
+      spare_beds, unavailable = other.partition(&:spare?)
+      @open_count = open_beds.size
+      @spare_count = spare_beds.size
+      @unavailable_count = unavailable.size
+      @include_unavailable = params[:include_unavailable] == "1"
+      choices = open_beds + spare_beds
+      choices.concat(unavailable) if @include_unavailable
+      @vacancies = choices.map do |bed|
+        room = bed.dorm_room
+        [ "#{room.dorm_building.name} · Room #{room.name} · Bed #{bed.number} · #{DormRoom::STATUSES.fetch(room.status)}", bed.id ]
+      end
+    end
+
     def load_event
       @event = Event.friendly.find(params[:event_id])
       response.headers["Cache-Control"] = "no-store"

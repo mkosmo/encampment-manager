@@ -1,15 +1,8 @@
 <% rooms = @rooms.fetch(building.id, []) %>
 <% beds = rooms.flat_map(&:dorm_beds) %>
-<% occupied = beds.count(&:person_id) %>
 <details class="panel" id="<%= dom_id(building) %>" data-roster-target="group"
          data-action="toggle->roster#rememberGroup" <%= "open" if @buildings.one? || beds.empty? %>>
-  <summary class="cursor-pointer text-cap">
-    <h2 class="inline"><%= building.name %></h2>
-    <span class="ml-4 block text-sm sm:inline"><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.count(&:open?) %> open · <%= beds.count(&:spare?) %> spare</span>
-    <% if beds.any? { |bed| @off_roster.include?(bed.person_id) } %>
-      <span class="block text-sm font-bold text-scarlet">Review off-roster occupants</span>
-    <% end %>
-  </summary>
+  <%= render "building_summary", building: building, rooms: rooms %>
   <div class="mt-4 grid gap-4">
     <% unless @restricted_buildings.include?(building.id) %>
       <details>
@@ -35,38 +28,7 @@
       <% suites.keys.sort.each do |suite| %><option value="<%= suite %>"></option><% end %>
     </datalist>
     <% rooms.sort_by { |room| [room.suite.to_s, room.name] }.each do |room| %>
-      <% occupants = room.dorm_beds.filter_map { |bed| @names[bed.person_id] } %>
-      <% status = [ DormRoom::STATUSES.fetch(room.status), ("Privileged" if room.privileged?) ].compact.join(" · ") %>
-      <div class="border-t border-mist pt-4" data-roster-target="row"
-           data-search="<%= [building.name, room.suite, room.name, status, *occupants].compact.join(" ") %>">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-bold"><%= "Suite #{room.suite} · " if room.suite %>Room <%= room.name %></h3>
-          <span class="rounded bg-surface px-2 py-1 text-sm"><%= status %> · <%= occupants.size %>/<%= room.dorm_beds.size %> occupied</span>
-        </div>
-        <% if room.suite && suites.fetch(room.suite).size > 1 %>
-          <p class="text-sm">Connected rooms: <%= (suites.fetch(room.suite) - [room]).map(&:name).sort.join(", ") %></p>
-        <% end %>
-        <% room.dorm_beds.each do |bed| %>
-          <div class="flex flex-wrap items-center gap-3 py-2 text-sm">
-            <span class="font-bold">Bed <%= bed.number %></span>
-            <span class="grow"><%= @names[bed.person_id] || (bed.open? ? "Open" : DormRoom::STATUSES.fetch(room.status)) %>
-              <% if @off_roster.include?(bed.person_id) %><strong class="text-scarlet">Review · No longer on eligible roster</strong><% end %>
-            </span>
-            <% if bed.person_id %>
-              <%= button_to "Release", release_event_housing_path(@event), method: :patch, class: "font-bold underline",
-                params: { bed_id: bed.id, person_id: bed.person_id }, form: { data: { turbo_confirm: "Release this bed?" } } %>
-            <% end %>
-          </div>
-        <% end %>
-        <details>
-          <summary class="cursor-pointer text-sm font-bold">Edit room</summary>
-          <%= render "room_form", building: building, room: room %>
-          <% if occupants.empty? %>
-            <%= button_to "Remove room", remove_room_event_housing_path(@event), method: :delete,
-              params: { room_id: room.id }, class: "mt-3 font-bold text-scarlet", form: { data: { turbo_confirm: "Remove this room and its empty beds?" } } %>
-          <% end %>
-        </details>
-      </div>
+      <%= render "room", room: room, building: building, suites: suites %>
     <% end %>
   </div>
 </details>
