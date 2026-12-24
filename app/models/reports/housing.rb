@@ -7,19 +7,21 @@ class Reports::Housing
   }.freeze
   CARD_CAPACITY = { "portrait" => 10, "landscape" => 6, "half" => 4, "label" => 5 }.freeze
   Card = Data.define(:building, :room, :beds, :part, :parts)
-  Occupant = Data.define(:name, :capid, :assignment, :off_roster, :attendee_type)
+  Occupant = Data.define(:name, :capid, :assignment, :off_roster, :attendee_type, :gender)
   COLUMNS = {
     "room" => "Room", "suite" => "Suite", "status" => "Room status", "bed" => "Bed",
-    "name" => "Grade & name", "capid" => "CAPID", "assignment" => "Assignment", "type" => "Attendee type"
+    "name" => "Grade & name", "capid" => "CAPID", "assignment" => "Assignment", "type" => "Attendee type",
+    "gender" => "Gender (M/F)"
   }.freeze
-  DEFAULT_COLUMNS = (COLUMNS.keys - [ "type" ]).freeze
+  DEFAULT_COLUMNS = (COLUMNS.keys - %w[type gender]).freeze
   AUDIENCES = { "both" => "Both", "students" => "Students", "staff" => "Staff" }.freeze
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
   attr_reader :organization_id, :audience, :roommates, :show_unavailable, :show_privileged
 
   def initialize(event, selection, occupied_only:, visible_rooms:, units:, organization_id: nil, audience: "both",
-    roommates: true, show_unavailable: true, show_privileged: true)
+    roommates: true, show_unavailable: true, show_privileged: true, include_gender: false)
     @event = event
+    @include_gender = include_gender
     raise ActiveRecord::RecordNotFound unless AUDIENCES.key?(audience)
 
     @audience = audience
@@ -90,7 +92,8 @@ class Reports::Housing
     {
       "room" => room.name, "suite" => room.suite, "status" => DormRoom::STATUSES.fetch(room.status),
       "bed" => bed.number, "name" => occupant ? occupant.name : "Vacant", "capid" => occupant&.capid,
-      "assignment" => occupant&.off_roster ? "Off roster" : occupant&.assignment, "type" => occupant&.attendee_type
+      "assignment" => occupant&.off_roster ? "Off roster" : occupant&.assignment, "type" => occupant&.attendee_type,
+      "gender" => occupant&.gender
     }
   end
 
@@ -139,11 +142,30 @@ class Reports::Housing
       "Staff"
     end
 
+    def gender_code(value)
+      case value.to_s.strip.upcase
+      when "M", "MALE" then "M"
+      when "F", "FEMALE" then "F"
+      end
+    end
+
+    def occupant_genders(people, student_ids)
+      genders = people.transform_values { |person, _| gender_code(person.capwatch_member&.gender) }
+      missing = student_ids.reject { |id| genders[id] }
+      if missing.any?
+        @event.students.where(person_id: missing).select(:person_id, :registration_data).each do |student|
+          genders[student.person_id] = gender_code(student.registration_fields["Gender"])
+        end
+      end
+      genders
+    end
+
     def load_occupants(ids)
       people = DormBed.occupant_details(@event, ids)
       units = @event.event_organizations.pluck(:id, :name).to_h
       students = @event.students.where(person_id: ids, slotted: [ true, nil ]).pluck(:person_id, :event_organization_id).to_h
       staff = @event.staff_assignments.where(person_id: ids).pluck(:person_id, :event_organization_id, :title).group_by(&:first)
+      genders = @include_gender ? occupant_genders(people, students.keys) : {}
       people.to_h do |id, (person, name)|
         roles = staff.fetch(id, [])
         labels = roles.filter_map { |_, org_id, title| units[org_id] || title }.uniq.sort
@@ -151,7 +173,7 @@ class Reports::Housing
         assignment = units[students[id]] || labels.join(" / ").presence
         off_roster = !students.key?(id) && roles.empty? && id != @event.activity_director_id
         type = attendee_type(person, students.key?(id)) unless off_roster
-        [ id, Occupant.new(name, person.capid, assignment, off_roster, type) ]
+        [ id, Occupant.new(name, person.capid, assignment, off_roster, type, genders[id]) ]
       end
     end
 end

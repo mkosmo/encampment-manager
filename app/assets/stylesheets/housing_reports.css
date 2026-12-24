@@ -17,6 +17,12 @@
 
 .dorm-roster table { width: 100%; min-width: 42rem; border-collapse: collapse; font-size: .875rem; }
 .dorm-roster :is(td, th) { border: 1px solid #ccd1e3; padding: .35rem .5rem; text-align: left; overflow-wrap: anywhere; }
+.dorm-roster :is(th, td).dorm-gender {
+  width: 1%;
+  white-space: nowrap;
+  padding-inline: .35em;
+  text-align: center;
+}
 .dorm-roster .dorm-heading { border: none; padding: 0 0 .75rem; color: #001871; }
 .dorm-roster .dorm-heading p { font-weight: normal; }
 .dorm-roster tbody + tbody tr:first-child > * { border-top: 2px solid #687184; }

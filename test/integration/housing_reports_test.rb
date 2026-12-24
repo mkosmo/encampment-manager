@@ -110,6 +110,24 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     assert_select ".door-card", count: 2
   end
 
+  test "optional gender column uses CAPWATCH then student registration and leaves unknown beds blank" do
+    @event.students.sole.update!(registration_data: { Gender: "Female" }.to_json)
+    get @rosters
+    assert_select "#column_gender:not([checked])"
+    assert_select "th.dorm-gender", count: 0
+
+    get @rosters, params: { columns: %w[gender name], print: "1" }
+    assert_select "th.dorm-gender:first-child", text: "M/F"
+    assert_select "tbody td.dorm-gender:first-child", count: 3
+    assert_equal [ "", "F", "" ], css_select("tbody tr td:first-child").map(&:text)
+
+    CAPWATCH::Member.create!(capid: "012345", gender: "MALE")
+    @staff.update!(capid: "654321")
+    CAPWATCH::Member.create!(capid: "654321", gender: "FEMALE")
+    get @rosters
+    assert_equal [ "", "M", "F" ], css_select("tbody tr td:first-child").map(&:text)
+  end
+
   test "ordered columns persist across roster requests and classify occupants" do
     @building.dorm_rooms.find_by!(name: "99").dorm_beds.first.update!(person: @director)
     @director.update!(local_rank: "Maj")
