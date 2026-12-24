@@ -153,6 +153,8 @@ Rails.application.routes.draw do
       delete :remove_room
       patch :assign
       patch :release
+      post :exempt
+      delete :restore
     end
     resources :staff_shirt_sizes, only: %i[index update], param: :person_id
     resource :shirt_sizes, only: %i[show update] do

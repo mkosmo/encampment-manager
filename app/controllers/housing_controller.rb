@@ -12,7 +12,9 @@ class HousingController < ApplicationController
     eligible = DormBed.eligible_ids(@event)
     @off_roster = (assigned - eligible).to_set
     @names = DormBed.occupant_names(@event, (eligible - assigned) | @beds.filter_map(&:person_id))
-    @people = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
+    exempt_ids = @event.bed_exemptions.pluck(:person_id).to_set
+    unassigned = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
+    @exempt, @people = unassigned.partition { |_, id| exempt_ids.include?(id) }
     open_beds, other = @beds.reject(&:person_id).partition(&:open?)
     spare_beds, unavailable = other.partition(&:spare?)
     @open_count = open_beds.size
@@ -49,6 +51,18 @@ class HousingController < ApplicationController
 
   def remove_room
     change("Room removed.") { selected_room.destroy! }
+  end
+
+  def exempt
+    change("Marked as not needing a bed.") do
+      @event.bed_exemptions.create!(person_id: params.expect(:exempt_person_id))
+    end
+  end
+
+  def restore
+    change("Bed required again.") do
+      @event.bed_exemptions.find_by!(person_id: params.expect(:person_id)).destroy!
+    end
   end
 
   def assign

@@ -10,7 +10,7 @@ class CommandDashboard
 
     eligible_ids = DormBed.eligible_ids(event)
     @eligible = eligible_ids.size
-    @unhoused = (eligible_ids - event.dorm_beds.pluck(:person_id)).size
+    @unhoused = (eligible_ids - event.dorm_beds.pluck(:person_id) - event.bed_exemptions.pluck(:person_id)).size
     @outstanding = event.equipment_issues.where(returnable: true, returned_at: nil).count
     @meals = event.meals.where(closed_at: nil).order(:created_at).load
     @served = meals.totals

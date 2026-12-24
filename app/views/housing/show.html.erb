@@ -31,9 +31,27 @@
           <%= form.submit "Assign bed", class: "justify-self-start" %>
         <% end %>
       <% else %>
-        <p><%= @people.empty? ? "Everyone has a bed." : "No open beds." %></p>
+        <p><%= @people.empty? ? "Everyone who needs a bed has one." : "No open beds." %></p>
       <% end %>
     <% end %>
+    <details class="border-t border-mist pt-3">
+      <summary class="cursor-pointer font-bold text-cap">No bed needed (<%= @exempt.size %>)</summary>
+      <p class="my-3 text-sm">Exclude someone from bed assignments and unassigned counts for this event. Release an existing bed first.</p>
+      <% if @people.any? %>
+        <%= form_with url: exempt_event_housing_path(@event), class: "grid items-start gap-3 sm:grid-cols-[1fr_auto]" do |form| %>
+          <%= render "shared/searchable_select", form: form, field: :exempt_person_id, label: "Staff member or student",
+            choices: options_for_select(@people), prompt: "Choose a person", placeholder: "Search by name or CAPID", unit_filters: false %>
+          <%= form.submit "Mark no bed needed", class: "justify-self-start sm:mt-7" %>
+        <% end %>
+      <% end %>
+      <% @exempt.each do |name, id| %>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-mist pt-3 text-sm">
+          <span><%= name %></span>
+          <%= button_to "Restore to bed list", restore_event_housing_path(@event), method: :delete,
+                params: { person_id: id }, class: "font-bold underline" %>
+        </div>
+      <% end %>
+    </details>
     <details <%= "open" if @buildings.empty? %>>
       <summary class="cursor-pointer font-bold">Add building</summary>
       <%= form_with url: building_event_housing_path(@event), class: "mt-3 flex flex-wrap items-end gap-3" do |form| %>

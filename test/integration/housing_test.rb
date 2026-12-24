@@ -22,6 +22,32 @@ class HousingTest < ActionDispatch::IntegrationTest
     @first, @second = @room.dorm_beds.to_a
   end
 
+  test "bed exemptions affect only housing demand and are reversible" do
+    path = exempt_event_housing_path(@event)
+    post path, params: { exempt_person_id: @student.id }
+    assert_redirected_to event_housing_path(@event)
+    assert_equal @user.id, @event.bed_exemptions.sole.versions.last.whodunnit
+    get event_housing_path(@event)
+    assert_select "header p", text: /2 unassigned/
+    assert_select "select#person_id option[value=?]", @student.id, count: 0
+    assert_select "summary", text: "No bed needed (1)"
+    board = CommandDashboard.new(@event)
+    assert_equal 2, board.unhoused
+    assert_equal 3, board.eligible
+    assert_includes DormBed.eligible_ids(@event), @student.id
+    assign(@first, @student)
+    assert_nil @first.reload.person_id
+
+    delete restore_event_housing_path(@event), params: { person_id: @student.id }
+    assert_equal 3, CommandDashboard.new(@event).unhoused
+    assign(@first, @student)
+    assert_equal @student.id, @first.reload.person_id
+    assert_no_difference "BedExemption.count" do
+      post path, params: { exempt_person_id: @student.id }
+      post path, params: { exempt_person_id: Person.create!(local_name: "Other").id }
+    end
+  end
+
   test "available and spare beds have separate totals and share the default picker" do
     @first.update!(person: @student)
     DormRoom::STATUSES.each do |status, label|

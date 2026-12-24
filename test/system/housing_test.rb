@@ -13,6 +13,14 @@ class HousingSystemTest < ApplicationSystemTestCase
     page.current_window.resize_to(390, 844)
     visit event_path(event)
     within("nav[aria-label='Event tools']") { click_link "Housing" }
+    find("summary", text: "No bed needed (0)").click
+    fill_in "Staff member or student", with: "Director"
+    find("li[role=option]", text: "Camp Director").click
+    click_button "Mark no bed needed"
+    assert_text "0 unassigned"
+    find("summary", text: "No bed needed (1)").click
+    click_button "Restore to bed list"
+    assert_text "1 unassigned"
     fill_in "Building name", with: "North"
     click_button "Add building"
     fill_in "Room number or name", with: "103"

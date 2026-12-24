@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_24_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_24_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -162,6 +162,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_24_000000) do
     t.index ["event_id"], name: "index_attendees_on_event_id"
     t.index ["person_id"], name: "index_attendees_on_person_id"
     t.index ["sign_in_approved_by_id"], name: "index_attendees_on_sign_in_approved_by_id"
+  end
+
+  create_table "bed_exemptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "person_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id", "person_id"], name: "index_bed_exemptions_on_event_id_and_person_id", unique: true
+    t.index ["event_id"], name: "index_bed_exemptions_on_event_id"
+    t.index ["person_id"], name: "index_bed_exemptions_on_person_id"
   end
 
   create_table "capwatch_achievement_step_achievements", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1754,6 +1764,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_24_000000) do
   add_foreign_key "attendees", "events"
   add_foreign_key "attendees", "people"
   add_foreign_key "attendees", "users", column: "sign_in_approved_by_id"
+  add_foreign_key "bed_exemptions", "events"
+  add_foreign_key "bed_exemptions", "people"
   add_foreign_key "dorm_beds", "dorm_rooms"
   add_foreign_key "dorm_beds", "events"
   add_foreign_key "dorm_beds", "people"

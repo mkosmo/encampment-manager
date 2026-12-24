@@ -37,6 +37,7 @@ class DormBed < ApplicationRecord
     end
 
     def eligible_occupant
+      errors.add(:person, "is marked as not needing a bed") if event.bed_exemptions.exists?(person_id: person_id)
       errors.add(:person, "must be on the staff or eligible student roster") unless self.class.eligible_ids(event).include?(person_id)
     end
 end
