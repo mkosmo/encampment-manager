@@ -57,16 +57,7 @@ class LogisticsController < ApplicationController
     end
 
     def search_people
-      scope = equipment_people
-      @search.first(150).split.first(10).each do |term|
-        pattern = "%#{Person.sanitize_sql_like(term)}%"
-        members = CAPWATCH::Member.where("name_first ILIKE ? OR name_last ILIKE ?", pattern, pattern)
-        students = @event.students.where("first_name ILIKE ? OR last_name ILIKE ?", pattern, pattern)
-        matches = Person.where("people.capid ILIKE ? OR people.local_name ILIKE ? OR people.id::text = ?", pattern, pattern, term)
-          .or(Person.where(capid: members.select(:capid))).or(Person.where(id: students.select(:person_id)))
-        scope = scope.and(matches)
-      end
-      scope.includes(:capwatch_member).order(:capid, :local_name, :id).limit(51).to_a
+      equipment_people.search_for_event(@event, @search).includes(:capwatch_member).limit(51).to_a
     end
 
     def person_label(person)

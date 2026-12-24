@@ -20,6 +20,7 @@ async function decoder() {
 }
 
 export default class extends Controller {
+  static values = { field: String }
   static targets = ["dialog", "video", "preview", "canvas", "file", "message"]
 
   connect() {
@@ -119,6 +120,14 @@ export default class extends Controller {
     }
 
     this.stop()
+    if (this.hasFieldValue) {
+      const field = document.getElementById(this.fieldValue)
+      field.focus()
+      field.value = code
+      field.dispatchEvent(new Event("input", { bubbles: true }))
+      this.dispatch("scan", { target: field })
+      return
+    }
     this.form.elements.scan_code.value = code
     // A lookup is read-only. A presence check needs an explicit operator action.
     if (this.form.elements.check_id) {
@@ -166,7 +175,8 @@ export default class extends Controller {
 
   manual() {
     this.stop()
-    this.form.elements.scan_code.focus()
+    const field = this.hasFieldValue ? document.getElementById(this.fieldValue) : this.form.elements.scan_code
+    field.focus()
   }
 
   release() {

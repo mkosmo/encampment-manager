@@ -3,7 +3,7 @@ import { searchMatcher } from "controllers/unit_filter_controller"
 
 // Keep the authorized Rails select as the submitted field and no-JS fallback.
 export default class extends Controller {
-  static targets = ["label", "select", "picker", "input", "popup", "list", "empty"]
+  static targets = ["label", "select", "picker", "input", "popup", "list", "empty", "scope", "directory"]
 
   connect() {
     // An empty value can be a real choice (the activity director) or a required field's prompt.
@@ -11,6 +11,10 @@ export default class extends Controller {
     this.options = Array.from(this.selectTarget.options)
       .filter(option => !option.disabled && (option.value || !this.hasPrompt))
 
+    if (this.hasDirectoryTarget) {
+      this.scopeTarget.hidden = false
+      this.localOptions = Array.from(this.selectTarget.options)
+    }
     this.inputTarget.value = this.selection?.text || ""
     this.inputTarget.required = true
     this.selectTarget.required = false
@@ -52,13 +56,79 @@ export default class extends Controller {
     if (!this.popupTarget.hidden) return
     const selected = this.selection
     if (selected) this.inputTarget.select()
+    if (this.hasDirectoryTarget && this.directoryTarget.checked) {
+      if (selected) this.showResults("")
+      else this.filter()
+      return
+    }
     this.showResults(selected ? "" : this.inputTarget.value)
   }
 
   filter() {
     this.selectTarget.selectedIndex = -1
     this.inputTarget.setCustomValidity(this.inputTarget.value ? "Select a result from the list." : "")
-    this.showResults(this.inputTarget.value)
+    if (this.hasDirectoryTarget && this.directoryTarget.checked) {
+      this.searchDirectory(this.inputTarget.value.trim())
+    } else {
+      this.showResults(this.inputTarget.value)
+    }
+  }
+
+  scan() {
+    if (this.hasDirectoryTarget && this.directoryTarget.checked) return
+    const suffix = " · " + this.inputTarget.value
+    const matches = this.rows.filter(row => row.textContent.endsWith(suffix))
+    if (matches.length === 1) {
+      this.select(matches[0])
+      this.inputTarget.select()
+    } else {
+      this.highlight(-1)
+      this.inputTarget.select()
+    }
+  }
+
+  switchScope() {
+    this.close()
+    if (this.selection) this.inputTarget.value = ""
+    this.selectTarget.replaceChildren(...this.localOptions)
+    this.options = this.localOptions.filter(option => option.value)
+    this.selectTarget.selectedIndex = -1
+    this.emptyTarget.textContent = "No matching results."
+    this.inputTarget.focus()
+  }
+
+  searchDirectory(query) {
+    this.close()
+    this.options = []
+    this.selectTarget.replaceChildren()
+    this.emptyTarget.textContent = query ? "Searching…" : "Enter a name or CAPID."
+    this.showResults("")
+    if (!query) return
+
+    this.request = new AbortController()
+    const { signal } = this.request
+    this.timer = setTimeout(async () => {
+      const url = new URL(this.directoryTarget.dataset.url, window.location.origin)
+      url.searchParams.set("person_search", query)
+      try {
+        const response = await fetch(url, { signal, headers: { Accept: "application/json" } })
+        if (!response.ok) throw new Error()
+        const results = await response.json()
+        if (signal.aborted) return
+        this.options = results.map(([name, id]) => new Option(name, id))
+        this.selectTarget.replaceChildren(...this.options)
+        this.selectTarget.selectedIndex = -1
+        this.emptyTarget.textContent = "No matching results."
+        this.showResults("")
+        if (this.rows.length) this.highlight(0)
+        if (this.rows.length === 1 && /^\d+$/.test(query) && this.active.textContent.endsWith(" · " + query)) {
+          this.select(this.active)
+          this.inputTarget.select()
+        }
+      } catch {
+        if (!signal.aborted) this.emptyTarget.textContent = "Directory unavailable. Try again."
+      }
+    }, 250)
   }
 
   showResults(query) {
@@ -112,6 +182,10 @@ export default class extends Controller {
 
   navigate(event) {
     if (event.isComposing) return
+    if (event.key === "Enter" && this.inputTarget.hasAttribute("data-scan-capid")) {
+      event.preventDefault()
+      if (/^\d+$/.test(this.inputTarget.value)) return this.scan()
+    }
     if (event.key === "Escape") return this.close()
     if (event.key === "Enter" && !this.popupTarget.hidden && this.active) {
       event.preventDefault()
@@ -144,6 +218,8 @@ export default class extends Controller {
   }
 
   close() {
+    clearTimeout(this.timer)
+    this.request?.abort()
     this.dispatch("results")
     this.inputTarget.setAttribute("aria-expanded", "false")
     this.inputTarget.removeAttribute("aria-activedescendant")

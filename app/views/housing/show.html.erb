@@ -1,6 +1,7 @@
 <% content_for :title, "Housing" %>
 <article class="mx-auto max-w-4xl">
   <%= event_breadcrumbs do %>
+    <%= link_to "Room keys", event_room_keys_path(@event) %>
     <%= link_to "Dormitory rosters", event_reports_dormitory_rosters_path(@event) if policy(@event).dormitory_rosters? %>
     <%= link_to "Door cards", event_reports_door_cards_path(@event) if policy(@event).door_cards? %>
   <% end %>

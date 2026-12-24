@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_23_000000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_23_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1453,7 +1453,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_23_000000) do
     t.index ["edited_by_id"], name: "index_member_notes_on_edited_by_id"
     t.index ["event_id", "person_id", "created_at"], name: "index_member_notes_on_event_id_and_person_id_and_created_at"
     t.index ["person_id"], name: "index_member_notes_on_person_id"
-    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying::text, 'senior'::character varying::text, 'health_services'::character varying::text, 'privileged'::character varying::text])"
+    t.check_constraint "classification::text = ANY (ARRAY['general'::character varying, 'senior'::character varying, 'health_services'::character varying, 'privileged'::character varying]::text[])"
   end
 
   create_table "people", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1490,6 +1490,36 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_23_000000) do
     t.index ["person_id", "role", "orgid", "event_id"], name: "unique_person_role_per_target", unique: true, nulls_not_distinct: true
     t.index ["person_id"], name: "index_role_assignments_on_person_id"
     t.check_constraint "scope_type::text = 'global'::text AND orgid IS NULL AND event_id IS NULL OR scope_type::text = 'organization'::text AND orgid IS NOT NULL AND event_id IS NULL OR scope_type::text = 'event'::text AND orgid IS NULL AND event_id IS NOT NULL", name: "role_assignment_target"
+  end
+
+  create_table "room_key_loans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "room_key_id", null: false
+    t.uuid "person_id", null: false
+    t.uuid "user_id", null: false
+    t.uuid "returned_by_id"
+    t.datetime "returned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_room_key_loans_on_event_id"
+    t.index ["person_id"], name: "index_room_key_loans_on_person_id"
+    t.index ["returned_by_id"], name: "index_room_key_loans_on_returned_by_id"
+    t.index ["room_key_id"], name: "index_room_key_loans_on_room_key_id"
+    t.index ["room_key_id"], name: "one_open_loan_per_room_key", unique: true, where: "(returned_at IS NULL)"
+    t.index ["user_id"], name: "index_room_key_loans_on_user_id"
+  end
+
+  create_table "room_keys", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "event_id", null: false
+    t.uuid "dorm_room_id", null: false
+    t.integer "number", null: false
+    t.string "tag"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "event_id, lower((tag)::text)", name: "index_room_keys_on_event_id_lower_tag", unique: true
+    t.index ["dorm_room_id", "number"], name: "index_room_keys_on_dorm_room_id_and_number", unique: true
+    t.index ["dorm_room_id"], name: "index_room_keys_on_dorm_room_id"
+    t.index ["event_id"], name: "index_room_keys_on_event_id"
   end
 
   create_table "scheduled_meals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1730,6 +1760,13 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_23_000000) do
   add_foreign_key "member_notes", "users", column: "author_id"
   add_foreign_key "people", "users", column: "local_created_by_id"
   add_foreign_key "profile_contacts", "people"
+  add_foreign_key "room_key_loans", "events"
+  add_foreign_key "room_key_loans", "people"
+  add_foreign_key "room_key_loans", "room_keys"
+  add_foreign_key "room_key_loans", "users"
+  add_foreign_key "room_key_loans", "users", column: "returned_by_id"
+  add_foreign_key "room_keys", "dorm_rooms"
+  add_foreign_key "room_keys", "events"
   add_foreign_key "scheduled_meals", "events"
   add_foreign_key "scheduled_meals", "meals"
   add_foreign_key "scheduled_meals", "users"

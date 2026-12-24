@@ -4,6 +4,7 @@ class Person < ApplicationRecord
 
   belongs_to :local_created_by, class_name: "User", optional: true
   has_many :directed_events, class_name: "Event", foreign_key: :activity_director_id, dependent: :restrict_with_error
+  has_many :room_key_loans, dependent: :restrict_with_error
   has_many :equipment_issues, dependent: :restrict_with_error
   has_many :attendees, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
@@ -30,6 +31,19 @@ class Person < ApplicationRecord
   # Check the current roster even when this instance cached an older member.
   def on_roster?
     capid.present? && CAPWATCH::Member.exists?(capid: capid)
+  end
+
+  def self.search_for_event(event, query)
+    scope = all
+    query.first(150).split.first(10).each do |term|
+      pattern = "%#{Person.sanitize_sql_like(term)}%"
+      members = CAPWATCH::Member.where("name_first ILIKE ? OR name_last ILIKE ?", pattern, pattern)
+      students = event.students.where("first_name ILIKE ? OR last_name ILIKE ?", pattern, pattern)
+      matches = Person.where("people.capid ILIKE ? OR people.local_name ILIKE ? OR people.id::text = ?", pattern, pattern, term)
+        .or(Person.where(capid: members.select(:capid))).or(Person.where(id: students.select(:person_id)))
+      scope = scope.and(matches)
+    end
+    scope.order(:capid, :local_name, :id)
   end
 
   def self.for_staff(identifier)

@@ -136,6 +136,11 @@ Rails.application.routes.draw do
       end
     end
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
+    resource :room_keys, path: "housing/keys", only: :show, controller: "room_keys" do
+      patch :inventory
+      post :issue
+      patch :check_in
+    end
     resource :housing, only: :show, controller: "housing" do
       post :building
       patch :rename

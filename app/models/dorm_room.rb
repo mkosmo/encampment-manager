@@ -1,6 +1,7 @@
 class DormRoom < ApplicationRecord
   has_paper_trail
   belongs_to :dorm_building
+  has_many :room_keys, dependent: :restrict_with_error
   has_many :dorm_beds, -> { order(:number) }, dependent: :destroy
   before_destroy :require_empty, prepend: true
 

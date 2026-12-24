@@ -87,6 +87,10 @@ class EventAccess
     Grant::EQUIPMENT.include?(key) ? ids & logistics_ids : ids
   end
 
+  def key_recipients
+    allows?("equipment_directory") ? Person.all : Person.where(id: logistics_ids)
+  end
+
   private
     def logistics_ids
       @logistics_ids ||= [

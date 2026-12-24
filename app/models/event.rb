@@ -78,6 +78,8 @@ class Event < ApplicationRecord
   has_many :attendance_checks, dependent: :restrict_with_error
   has_many :students, dependent: :restrict_with_error
   has_many :event_organizations, dependent: :restrict_with_error
+  has_many :room_keys, dependent: :restrict_with_error
+  has_many :room_key_loans, dependent: :restrict_with_error
   has_many :dorm_buildings, dependent: :restrict_with_error
   has_many :dorm_rooms, through: :dorm_buildings
   has_many :dorm_beds, dependent: :restrict_with_error

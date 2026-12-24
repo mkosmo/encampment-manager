@@ -19,6 +19,8 @@ class AuditLog
     "EquipmentIssue" => %w[item quantity returnable returned_at],
     "MealEntry" => %w[quantity voided_at],
     "DormBuilding" => %w[name],
+    "RoomKey" => %w[number],
+    "RoomKeyLoan" => %w[returned_at],
     "DormBed" => %w[number],
     "RoleAssignment" => %w[role scope_type orgid],
     "User" => %w[account_state sign_in_count failed_attempts current_sign_in_at last_sign_in_at remember_created_at
