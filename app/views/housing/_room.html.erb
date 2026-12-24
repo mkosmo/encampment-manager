@@ -8,7 +8,7 @@
   </div>
   <%= render "connections", room: room, suites: suites %>
   <% room.dorm_beds.each do |bed| %>
-    <div class="flex flex-wrap items-center gap-3 py-2 text-sm">
+    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-bed-open="<%= bed.open? || bed.spare? %>">
       <span class="font-bold">Bed <%= bed.number %></span>
       <span class="grow"><%= @names[bed.person_id] || (bed.open? ? "Open" : DormRoom::STATUSES.fetch(room.status)) %>
         <% if @off_roster.include?(bed.person_id) %><strong class="text-scarlet">Review · No longer on eligible roster</strong><% end %>

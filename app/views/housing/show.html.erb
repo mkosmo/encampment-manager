@@ -40,7 +40,13 @@
         <%= label_tag :filter, "Find a room or occupant" %>
         <%= text_field_tag :filter, nil, placeholder: "Building, suite, room, status, name or CAPID",
           data: { roster_target: "query", action: "input->roster#filter" } %>
-        <p class="mt-1 text-sm" data-roster-target="count" aria-live="polite"></p>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <label class="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" data-roster-target="openBeds" data-action="change->roster#filter">
+            Open and spare beds only
+          </label>
+          <p data-roster-target="count" aria-live="polite"></p>
+        </div>
       </div>
       <%= render partial: "building", collection: @buildings %>
     </section>

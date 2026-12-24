@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["filters", "row", "query", "status", "unit", "count", "apply", "group", "saved"]
+  static targets = ["filters", "row", "query", "status", "unit", "count", "apply", "group", "saved", "openBeds"]
 
   connect() {
     this.filtersTarget.hidden = false
@@ -20,8 +20,9 @@ export default class extends Controller {
 
   savedTargetConnected(message) {
     this.indexRows()
+    if (this.openBedsOnly) this.filter()
     const row = message.closest('[data-roster-target="row"]')
-    if (row.id !== this.anchor?.id) return
+    if (row.hidden || row.id !== this.anchor?.id) return
 
     const anchor = this.anchor
     this.anchor = null
@@ -32,28 +33,43 @@ export default class extends Controller {
   }
 
   indexRows() {
+    const includeBeds = this.hasOpenBedsTarget
     this.rows = this.rowTargets.map(row => ({
       row,
+      beds: includeBeds ? Array.from(row.querySelectorAll("[data-bed-open]")) : [],
       text: (row.dataset.search || row.innerText).toLowerCase() + " " + (row.querySelector("a[href^='tel:']")?.getAttribute("href").slice(4) || ""),
       checkbox: row.querySelector('input[name="student_ids[]"]')
     }))
+  }
+
+  get openBedsOnly() {
+    return this.hasOpenBedsTarget && this.openBedsTarget.checked
   }
 
   filter() {
     const terms = this.queryTarget.value.toLowerCase().trim().split(/\s+/)
     const status = this.hasStatusTarget && this.statusTarget.value
     const unit = this.hasUnitTarget && this.unitTarget.value
-    for (const { row, text, checkbox } of this.rows) {
-      row.hidden = !terms.every(term => text.includes(term)) ||
+    const openOnly = this.openBedsOnly
+    let bedCount = 0
+    for (const { row, text, checkbox, beds } of this.rows) {
+      for (const bed of beds) bed.hidden = openOnly && bed.dataset.bedOpen !== "true"
+      const vacancies = openOnly ? beds.filter(bed => !bed.hidden).length : 0
+      row.hidden = (openOnly && !vacancies) || !terms.every(term => text.includes(term)) ||
         (status && row.dataset.status !== status) || (unit && row.dataset.unit !== unit)
+      if (!row.hidden) bedCount += vacancies
       if (row.hidden && checkbox) checkbox.checked = false
     }
-    this.filterGroups(terms.some(Boolean))
-    this.count()
+    this.filterGroups(openOnly || terms.some(Boolean))
+    if (openOnly) {
+      this.countTarget.textContent = bedCount + (bedCount === 1 ? " bed shown" : " beds shown")
+    } else {
+      this.count()
+    }
   }
 
   rememberGroup({ currentTarget }) {
-    if (!this.queryTarget.value.trim()) sessionStorage.setItem(currentTarget.id, currentTarget.open)
+    if (!this.openBedsOnly && !this.queryTarget.value.trim()) sessionStorage.setItem(currentTarget.id, currentTarget.open)
   }
 
   filterGroups(searching) {

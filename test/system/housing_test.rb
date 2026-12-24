@@ -3,6 +3,43 @@ require "application_system_test_case"
 class HousingSystemTest < ApplicationSystemTestCase
   include Devise::Test::IntegrationHelpers
 
+  test "open beds filter shows only empty available and spare beds and follows room edits" do
+    director = Person.create!(local_name: "Camp Director")
+    user = users(:one)
+    user.update!(person: director)
+    sign_in user
+    unit = CAPWATCH::Organization.create!(orgid: "115", name: "Example Wing")
+    event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
+    north = event.dorm_buildings.create!(name: "North")
+    south = event.dorm_buildings.create!(name: "South")
+    room = north.dorm_rooms.new
+    room.configure!({ name: "101" }, 2)
+    room.dorm_beds.first.update!(person: director)
+    north.dorm_rooms.new.configure!({ name: "102", status: "spare" }, 2)
+    %w[unavailable maintenance special_use].each do |status|
+      south.dorm_rooms.new.configure!({ name: status, status: status }, 2)
+    end
+    visit event_housing_path(event, include_unavailable: 1)
+    check "Open and spare beds only"
+    assert_text "3 beds shown"
+    assert_no_text "South"
+    within "#dorm_room_#{room.id}" do
+      assert_no_text "Bed 1"
+      assert_text "Bed 2"
+    end
+    fill_in "Find a room or occupant", with: "102"
+    assert_text "2 beds shown"
+    assert_no_text "Room 101"
+    find("summary", text: "Edit room").click
+    select "Maintenance", from: "Room status"
+    click_button "Save room"
+    assert_text "0 beds shown"
+    assert_no_text "Room 102"
+    uncheck "Open and spare beds only"
+    assert_text "Room 102"
+    assert_text "Maintenance"
+  end
+
   test "room edits keep the filtered building and scroll position and show errors inline" do
     director = Person.create!(local_name: "Camp Director")
     user = users(:one)
