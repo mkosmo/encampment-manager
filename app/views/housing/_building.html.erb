@@ -1,39 +1,42 @@
-<% beds = building.dorm_rooms.flat_map(&:dorm_beds) %>
+<% rooms = @rooms.fetch(building.id, []) %>
+<% beds = rooms.flat_map(&:dorm_beds) %>
 <% occupied = beds.count(&:person_id) %>
 <details class="panel" id="<%= dom_id(building) %>" data-roster-target="group"
          data-action="toggle->roster#rememberGroup" <%= "open" if @buildings.one? || beds.empty? %>>
   <summary class="cursor-pointer text-cap">
     <h2 class="inline"><%= building.name %></h2>
-    <span class="ml-4 block text-sm sm:inline"><%= pluralize(building.dorm_rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> open</span>
+    <span class="ml-4 block text-sm sm:inline"><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> open</span>
     <% if beds.any? { |bed| @off_roster.include?(bed.person_id) } %>
       <span class="block text-sm font-bold text-scarlet">Review off-roster occupants</span>
     <% end %>
   </summary>
   <div class="mt-4 grid gap-4">
-    <details>
-      <summary class="cursor-pointer text-sm font-bold">Edit building</summary>
-      <%= form_with url: rename_event_housing_path(@event), method: :patch, namespace: dom_id(building), class: "mt-2 grid gap-2" do |form| %>
-        <%= form.hidden_field :building_id, value: building.id %>
-        <%= form.label :name, "Building name" %>
-        <%= form.text_field :name, value: building.name, maxlength: 60, required: true %>
-        <%= form.submit "Rename building" %>
-      <% end %>
-      <% if building.dorm_rooms.empty? %>
-        <%= button_to "Remove building", remove_building_event_housing_path(@event), method: :delete,
-          params: { building_id: building.id }, class: "mt-3 font-bold text-scarlet", form: { data: { turbo_confirm: "Remove this empty building?" } } %>
-      <% end %>
-    </details>
-    <details <%= "open" if building.dorm_rooms.empty? %>>
+    <% unless @restricted_buildings.include?(building.id) %>
+      <details>
+        <summary class="cursor-pointer text-sm font-bold">Edit building</summary>
+        <%= form_with url: rename_event_housing_path(@event), method: :patch, namespace: dom_id(building), class: "mt-2 grid gap-2" do |form| %>
+          <%= form.hidden_field :building_id, value: building.id %>
+          <%= form.label :name, "Building name" %>
+          <%= form.text_field :name, value: building.name, maxlength: 60, required: true %>
+          <%= form.submit "Rename building" %>
+        <% end %>
+        <% if rooms.empty? %>
+          <%= button_to "Remove building", remove_building_event_housing_path(@event), method: :delete,
+            params: { building_id: building.id }, class: "mt-3 font-bold text-scarlet", form: { data: { turbo_confirm: "Remove this empty building?" } } %>
+        <% end %>
+      </details>
+    <% end %>
+    <details <%= "open" if rooms.empty? %>>
       <summary class="cursor-pointer font-bold">Add room</summary>
       <%= render "room_form", building: building, room: DormRoom.new %>
     </details>
-    <% suites = building.dorm_rooms.group_by(&:suite).except(nil) %>
+    <% suites = rooms.group_by(&:suite).except(nil) %>
     <datalist id="<%= dom_id(building, :suites) %>">
       <% suites.keys.sort.each do |suite| %><option value="<%= suite %>"></option><% end %>
     </datalist>
-    <% building.dorm_rooms.sort_by { |room| [room.suite.to_s, room.name] }.each do |room| %>
+    <% rooms.sort_by { |room| [room.suite.to_s, room.name] }.each do |room| %>
       <% occupants = room.dorm_beds.filter_map { |bed| @names[bed.person_id] } %>
-      <% status = DormRoom::STATUSES.fetch(room.status) %>
+      <% status = [ DormRoom::STATUSES.fetch(room.status), ("Privileged" if room.privileged?) ].compact.join(" · ") %>
       <div class="border-t border-mist pt-4" data-roster-target="row"
            data-search="<%= [building.name, room.suite, room.name, status, *occupants].compact.join(" ") %>">
         <div class="flex flex-wrap items-center justify-between gap-2">

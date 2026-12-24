@@ -16,5 +16,11 @@
     <%= form.label :beds, "Number of beds" %>
     <%= form.number_field :beds, value: room.persisted? ? room.dorm_beds.size : 2, min: 1, max: 500, required: true %>
   </div>
+  <% if policy(@event).privileged_rooms? %>
+    <label class="flex items-center gap-2 sm:col-span-2">
+      <%= check_box :room, :privileged, checked: room.privileged?, id: dom_id(room.persisted? ? room : building, :privileged) %>
+      Privileged room · Only the activity director and individually authorized people can access this room.
+    </label>
+  <% end %>
   <%= form.submit room.persisted? ? "Save room" : "Add room", class: "justify-self-start" %>
 <% end %>

@@ -76,6 +76,7 @@ class Reports::FlightRoster
       return unless dorms
 
       @beds = @event.dorm_beds.where(person_id: @housing ? ids : @details.to_a)
+        .where(dorm_room_id: @policy.visible_rooms.select(:id))
         .includes(dorm_room: :dorm_building).index_by(&:person_id)
     end
 

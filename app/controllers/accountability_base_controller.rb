@@ -42,7 +42,7 @@ class AccountabilityBaseController < ApplicationController
     end
 
     def roster
-      @roster ||= Accountability::Roster.new(@event)
+      @roster ||= Accountability::Roster.new(@event, privileged_rooms: policy(@event).privileged_rooms?)
     end
 
     def operations

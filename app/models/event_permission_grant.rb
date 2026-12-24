@@ -19,6 +19,7 @@ class EventPermissionGrant < ApplicationRecord
     "command_dashboard" => "View command dashboard and command post display",
     "count_meals" => "Count meals and log meal locations",
     "manage_meals" => "Configure, schedule, open, close, reopen and count meals",
+    "privileged_rooms" => "Access privileged rooms (individuals only)",
     "housing" => "Manage housing and bed assignments",
     "lock_shirt_sizes" => "Lock and correct student T-shirt sizes",
     "view_unit_rosters" => "View unit rosters (My Flight / My Squadron)",
@@ -43,13 +44,13 @@ class EventPermissionGrant < ApplicationRecord
     "In-processing" => %w[windows drop_off sign_in override_sign_in late no_show print],
     "Trips and sign-out" => %w[leave return sign_out],
     "Meals" => %w[count_meals manage_meals],
-    "Housing" => %w[housing],
+    "Housing" => %w[housing privileged_rooms],
     "Reports" => REPORTS.keys,
     "Logistics" => %w[equipment issue receive equipment_directory],
     "T-shirts" => %w[lock_shirt_sizes],
     "Member notes" => %w[member_notes edit_notes health_services privileged_notes]
   }.freeze
-  INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes override_sign_in].freeze
+  INDIVIDUAL_ONLY = %w[equipment_directory privileged_notes privileged_rooms override_sign_in].freeze
   EXPLICIT = (INDIVIDUAL_ONLY + %w[health_services view_unit_rosters member_notes edit_notes]).freeze
   SET_CAPABILITIES = CAPABILITIES.except(*INDIVIDUAL_ONLY).freeze
   EQUIPMENT = %w[equipment issue receive].freeze

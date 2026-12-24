@@ -5,7 +5,8 @@ module Accountability
     delegate :person, to: :attendee
     delegate :capid, to: :person
 
-    def initialize(attendee, student, roles, paths, staff_size: nil, apparel: {})
+    def initialize(attendee, student, roles, paths, staff_size: nil, apparel: {}, privileged_rooms: false)
+      @privileged_rooms = privileged_rooms
       @attendee = attendee
       @student = student
       @roles = roles
@@ -60,7 +61,9 @@ module Accountability
     def bed
       return @bed if defined?(@bed)
 
-      @bed = attendee.event.dorm_beds.includes(dorm_room: :dorm_building).find_by(person_id: attendee.person_id)
+      beds = attendee.event.dorm_beds
+      beds = beds.joins(:dorm_room).where(dorm_rooms: { privileged: false }) unless @privileged_rooms
+      @bed = beds.includes(dorm_room: :dorm_building).find_by(person_id: attendee.person_id)
     end
 
     def building_name = bed&.dorm_room&.dorm_building&.name

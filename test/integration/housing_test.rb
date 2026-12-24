@@ -22,6 +22,70 @@ class HousingTest < ActionDispatch::IntegrationTest
     @first, @second = @room.dorm_beds.to_a
   end
 
+  test "housing access alone cannot reveal or modify a privileged room or its beds" do
+    public_room = add_room("102")
+    @room.update!(privileged: true)
+    @first.update!(person: @student)
+    @event.update!(activity_director: @staff)
+    @event.staff_assignments.create!(person: @director, access_approved: true)
+    recipient = "person:#{@director.id}"
+    %w[housing details print].each do |key|
+      @event.event_permission_grants.create!(capability: key, recipient: recipient, coverage: "event")
+    end
+    Accountability::Roster.new(@event).freeze!
+    attendee = @event.attendees.find_by!(person: @student)
+    get event_housing_path(@event)
+    assert_response :success
+    assert_select "h3", count: 1, text: /Room 102/
+    assert_select "input[name='room[privileged]']", count: 0
+    assert_select "p", text: /0 occupied · 2 open/
+    [ @room, @first, @second, @student ].each { |record| assert_not_includes response.body, record.id }
+    get event_attendee_path(@event, attendee)
+    assert_response :success
+    assert_not_includes response.body, "Room: 101"
+    get label_event_attendee_path(@event, attendee, kind: "luggage")
+    assert_response :success
+    assert_not_includes response.body, "Room: 101"
+
+    patch release_event_housing_path(@event), params: { bed_id: @first.id, person_id: @student.id }
+    assert_response :not_found
+    sign_in @user
+    patch assign_event_housing_path(@event), params: { bed_id: @second.id, person_id: @director.id }
+    assert_response :not_found
+    sign_in @user
+    patch edit_room_event_housing_path(@event), params: { room_id: @room.id, room: { privileged: "0" }, beds: 3 }
+    assert_response :not_found
+    sign_in @user
+    delete remove_room_event_housing_path(@event), params: { room_id: @room.id }
+    assert_response :not_found
+    sign_in @user
+    patch edit_room_event_housing_path(@event), params: { room_id: public_room.id, room: { privileged: "1" }, beds: 2 }
+    assert_response :forbidden
+    patch rename_event_housing_path(@event), params: { building_id: @building.id, name: "Changed" }
+    assert_response :forbidden
+    assert @room.reload.privileged?
+    assert_nil @second.reload.person_id
+    assert_equal @student.id, @first.reload.person_id
+
+    @event.event_permission_grants.create!(capability: "privileged_rooms", recipient: recipient, coverage: "event")
+    get event_housing_path(@event)
+    assert_select "h3", text: /Room 101/
+    get event_attendee_path(@event, attendee)
+    assert_includes response.body, "Room: 101"
+    patch release_event_housing_path(@event), params: { bed_id: @first.id, person_id: @student.id }
+    assert_nil @first.reload.person_id
+  end
+
+  test "housing managers can mark a room privileged and restore it" do
+    assert_not @room.privileged?
+    patch edit_room_event_housing_path(@event), params: { room_id: @room.id, room: { privileged: "1" }, beds: 2 }
+    assert @room.reload.privileged?
+    follow_redirect!
+    assert_select "input[name='room[privileged]'][checked]", count: 1
+    patch edit_room_event_housing_path(@event), params: { room_id: @room.id, room: { privileged: "0" }, beds: 2 }
+    assert_not @room.reload.privileged?
+  end
+
   test "assign before snapshot and refresh card, revision and both labels from the room only" do
     other = add_room("102")
     get event_housing_path(@event)

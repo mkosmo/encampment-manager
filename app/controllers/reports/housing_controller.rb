@@ -15,6 +15,6 @@ class Reports::HousingController < Reports::BaseController
   private
     def housing_report(key, **filters)
       Reports::Housing.new(@event, params[:selection].presence, occupied_only: params[:occupied] == "1",
-        units: policy(@event).operations.report_units(key), **filters)
+        visible_rooms: policy(@event).visible_rooms, units: policy(@event).operations.report_units(key), **filters)
     end
 end

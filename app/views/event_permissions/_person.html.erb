@@ -34,6 +34,8 @@
             <p class="font-bold"><%= label %></p>
             <% if key.start_with?("set:") %>
               <p class="mt-1 text-sm"><%= capabilities.map { |cap| EventPermissionGrant::CAPABILITIES.fetch(cap) }.join(" · ") %></p>
+            <% elsif key == "privileged_rooms" %>
+              <p class="text-sm">Includes privileged rooms within existing permissions. Managing beds still requires housing access.</p>
             <% elsif key == "equipment_directory" %>
               <p class="text-sm">Allows searching people outside this event.</p>
             <% elsif key == "view_unit_rosters" %>

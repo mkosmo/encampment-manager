@@ -1,6 +1,7 @@
 module Accountability
   class Roster
-    def initialize(event)
+    def initialize(event, privileged_rooms: false)
+      @privileged_rooms = privileged_rooms
       @event = event
     end
 
@@ -55,7 +56,8 @@ module Accountability
           end
           apparel.clear unless apparel.value?(true)
         end
-        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq, staff_size: staff_sizes[id], apparel: apparel) ]
+        [ id, Profile.new(attendee, student, roles, units.compact_blank.uniq, staff_size: staff_sizes[id], apparel: apparel,
+          privileged_rooms: @privileged_rooms) ]
       end
     end
 

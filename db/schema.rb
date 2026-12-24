@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_22_160000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_23_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -1245,6 +1245,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_22_160000) do
     t.string "status", default: "available", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "privileged", default: false, null: false
     t.index "dorm_building_id, lower((name)::text)", name: "index_dorm_rooms_on_dorm_building_id_lower_name", unique: true
     t.index ["dorm_building_id"], name: "index_dorm_rooms_on_dorm_building_id"
   end

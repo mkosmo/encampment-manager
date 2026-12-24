@@ -12,7 +12,7 @@ class Reports::Housing
   attr_reader :options, :selection, :occupied_only, :buildings, :occupants
   attr_reader :organization_id, :audience, :roommates
 
-  def initialize(event, selection, occupied_only:, units:, organization_id: nil, audience: "both", roommates: true)
+  def initialize(event, selection, occupied_only:, visible_rooms:, units:, organization_id: nil, audience: "both", roommates: true)
     @event = event
     raise ActiveRecord::RecordNotFound unless AUDIENCES.key?(audience)
 
@@ -38,8 +38,9 @@ class Reports::Housing
     elsif single_type?
       @visible_people = (organization_id || scoped?) ? assigned_people(nil, audience) : matching_people
     end
-    event.dorm_buildings.includes(dorm_rooms: :dorm_beds).sort_by { |b| sort_key(b.name) }.each do |building|
-      rooms = building.dorm_rooms.sort_by { |room| sort_key(room.name) }
+    by_building = visible_rooms.preload(:dorm_building, :dorm_beds).group_by(&:dorm_building)
+    by_building.sort_by { |building, _| sort_key(building.name) }.each do |building, rooms|
+      rooms.sort_by! { |room| sort_key(room.name) }
       if people
         rooms.select! { |room| room.dorm_beds.any? { |bed| people.include?(bed.person_id) } }
         next if rooms.empty?

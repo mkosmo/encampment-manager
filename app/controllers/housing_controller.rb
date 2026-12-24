@@ -3,12 +3,15 @@ class HousingController < ApplicationController
 
   def show
     authorize @event, :housing?
-    @buildings = @event.dorm_buildings.order(:name).includes(dorm_rooms: :dorm_beds).to_a
-    @beds = @buildings.flat_map { |building| building.dorm_rooms.flat_map(&:dorm_beds) }
-    assigned = @beds.filter_map(&:person_id)
+    @rooms = policy(@event).visible_rooms.preload(:dorm_building, :dorm_beds).group_by(&:dorm_building_id)
+    @restricted_buildings = restricted_building_ids
+    @buildings = @event.dorm_buildings.order(:name).reject { |b| @restricted_buildings.include?(b.id) && !@rooms.key?(b.id) }
+    @beds = @rooms.values.flatten.flat_map(&:dorm_beds)
+    # A hidden assignment still rules out a second bed for the same person.
+    assigned = @event.dorm_beds.where.not(person_id: nil).pluck(:person_id)
     eligible = DormBed.eligible_ids(@event)
     @off_roster = (assigned - eligible).to_set
-    @names = DormBed.occupant_names(@event, eligible | assigned)
+    @names = DormBed.occupant_names(@event, (eligible - assigned) | @beds.filter_map(&:person_id))
     @people = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
     @vacancies = @beds.reject(&:person_id).map do |bed|
       room = bed.dorm_room
@@ -21,11 +24,11 @@ class HousingController < ApplicationController
   end
 
   def rename
-    change("Building renamed.") { selected_building.update!(name: params.expect(:name)) }
+    change("Building renamed.") { editable_building.update!(name: params.expect(:name)) }
   end
 
   def remove_building
-    change("Building removed.") { selected_building.destroy! }
+    change("Building removed.") { editable_building.destroy! }
   end
 
   def room
@@ -42,7 +45,7 @@ class HousingController < ApplicationController
 
   def assign
     change("Bed assigned.") do
-      bed = @event.dorm_beds.find(params.expect(:bed_id))
+      bed = selected_bed
       raise ArgumentError, "That bed is already occupied." if bed.person_id
 
       bed.update!(person_id: params.expect(:person_id))
@@ -51,7 +54,7 @@ class HousingController < ApplicationController
 
   def release
     change("Bed released.") do
-      bed = @event.dorm_beds.find(params.expect(:bed_id))
+      bed = selected_bed
       raise ArgumentError, "The occupant changed. Review the assignment." unless bed.person_id == params.expect(:person_id)
 
       bed.update!(person: nil)
@@ -64,16 +67,40 @@ class HousingController < ApplicationController
       response.headers["Cache-Control"] = "no-store"
     end
 
+    def restricted_building_ids
+      return Set.new if policy(@event).privileged_rooms?
+
+      @restricted_buildings ||= @event.dorm_rooms.where(privileged: true).distinct.pluck(:dorm_building_id).to_set
+    end
+
+    def editable_building
+      building = selected_building
+      raise Pundit::NotAuthorizedError if restricted_building_ids.include?(building.id)
+
+      building
+    end
+
+    def selected_bed
+      @event.dorm_beds.where(dorm_room_id: policy(@event).visible_rooms.select(:id)).find(params.expect(:bed_id))
+    end
+
     def selected_building
-      @event.dorm_buildings.find(params.expect(:building_id))
+      building = @event.dorm_buildings.find(params.expect(:building_id))
+      if restricted_building_ids.include?(building.id) && !building.dorm_rooms.exists?(privileged: false)
+        raise ActiveRecord::RecordNotFound
+      end
+      building
     end
 
     def selected_room
-      @event.dorm_rooms.find(params.expect(:room_id))
+      policy(@event).visible_rooms.find(params.expect(:room_id))
     end
 
     def room_attributes
-      params.expect(room: %i[name suite status])
+      attributes = params.expect(room: %i[name suite status privileged])
+      raise Pundit::NotAuthorizedError if attributes.key?(:privileged) && !policy(@event).privileged_rooms?
+
+      attributes
     end
 
     def change(message)

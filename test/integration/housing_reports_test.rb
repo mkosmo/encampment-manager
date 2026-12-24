@@ -27,6 +27,47 @@ class HousingReportsTest < ActionDispatch::IntegrationTest
     @rosters = event_reports_dormitory_rosters_path(@event)
   end
 
+  test "privileged rooms are omitted before counts, selections and printing unless explicitly authorized or director" do
+    vacant = @building.dorm_rooms.find_by!(name: "99")
+    vacant.update!(privileged: true)
+    get @rosters
+    assert_select "tbody tr", count: 3
+    get @cards
+    assert_select ".door-card", count: 2
+
+    @event.update!(activity_director: @staff)
+    @event.staff_assignments.create!(person: @director, access_approved: true)
+    @director.role_assignments.create!(scope_type: "event", event: @event, role: "admin")
+    users(:one).update!(otp_secret: User.generate_otp_secret, otp_required_for_login: true)
+    sign_in users(:one)
+    get @rosters, params: { print: "1", privileged: "1" }
+    assert_select "tbody tr", count: 2
+    assert_select "thead", text: /1 room .* 0 vacant/
+    assert_not_includes response.body, vacant.id
+    get @cards, params: { print: "1" }
+    assert_select ".door-card", count: 1
+    assert_not_includes response.body, vacant.id
+    get @rosters, params: { selection: vacant.id }
+    assert_response :not_found
+    sign_in users(:one)
+    @room.update!(privileged: true)
+    get @rosters, params: { roommates: "1" }
+    assert_not_includes response.body, @building.id
+    assert_not_includes response.body, "Sam Jones"
+    assert_select "tbody", count: 0
+    get @cards, params: { selection: @room.id }
+    assert_response :not_found
+    sign_in users(:one)
+
+    grant = @event.event_permission_grants.build(capability: "privileged_rooms", coverage: "event", recipient: "staff")
+    assert_not grant.valid?
+    grant.update!(recipient: "person:#{@director.id}")
+    get @rosters
+    assert_select "tbody tr", count: 3
+    get @cards
+    assert_select ".door-card", count: 2
+  end
+
   test "building roster includes vacancies, status and suite in natural room order" do
     get @rosters, params: { selection: @building.id }
     assert_response :success

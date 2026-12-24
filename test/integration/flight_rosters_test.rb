@@ -24,6 +24,19 @@ class FlightRostersTest < ActionDispatch::IntegrationTest
     @path = event_reports_flight_rosters_path(@event)
   end
 
+  test "flight rosters preserve names but omit privileged assignments without the individual grant" do
+    @room.update!(privileged: true)
+    @event.update!(activity_director: @lead)
+    @event.staff_assignments.create!(person: @actor, access_approved: true)
+    @actor.role_assignments.create!(scope_type: "event", event: @event, role: "admin")
+    get @path, params: { print: "1" }
+    assert_select "tbody tr", text: /Alex Adams/
+    assert_not_includes response.body, "North"
+    @event.event_permission_grants.create!(recipient: "person:#{@actor.id}", capability: "privileged_rooms", coverage: "event")
+    get @path
+    assert_select "tbody tr", text: /Alex Adams.*North.*101/m
+  end
+
   test "print refreshes assigned staff and students with their own beds before a snapshot" do
     @event.staff_assignments.create!(person: @lead, event_organization: @alpha, title: "Instructor")
     get event_path(@event)

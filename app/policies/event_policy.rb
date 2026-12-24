@@ -83,6 +83,14 @@ class EventPolicy < ApplicationPolicy
   def count_meals? = manage_meals? || operations.allows?("count_meals")
   def meal_headcounts? = operations.allows?("meal_headcounts")
   def housing? = operations.allows?("housing")
+
+  def privileged_rooms? = operations.allows?("privileged_rooms")
+
+  def visible_rooms
+    rooms = record.dorm_rooms
+    privileged_rooms? ? rooms : rooms.where(privileged: false)
+  end
+
   def logistics? = operations.allows?("equipment")
   def windows? = operations.allows?("windows")
   def checks? = operations.allows?("checks")

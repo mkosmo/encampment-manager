@@ -53,7 +53,7 @@ class EventAccess
     return false unless Grant::CAPABILITIES.key?(key)
     # Ordering is reserved to the director unless explicitly delegated.
     return @director || sources[key].any? if key == "lock_shirt_sizes"
-    return true if @director && %w[privileged_notes override_sign_in].include?(key)
+    return true if @director && %w[privileged_notes privileged_rooms override_sign_in].include?(key)
     return sources[key].any? if Grant::INDIVIDUAL_ONLY.include?(key)
     if person_id && Grant::EQUIPMENT.include?(key)
       ids = person_ids(key)
