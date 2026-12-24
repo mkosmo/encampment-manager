@@ -5,9 +5,13 @@ function normalize(text) {
 }
 
 export default class extends Controller {
-  static targets = ["controls", "branch", "search", "query", "clear", "status", "label"]
+  static targets = ["controls", "branch", "search", "query", "clear", "status", "label", "chart", "editor", "notice"]
 
   connect() {
+    this.indexTree()
+  }
+
+  indexTree() {
     if (!this.hasLabelTarget) return
 
     this.searchTarget.hidden = false
@@ -22,6 +26,58 @@ export default class extends Controller {
       }
     })
     if (this.queryTarget.value) this.filter()
+  }
+
+  disconnect() {
+    clearTimeout(this.noticeTimer)
+  }
+
+  rememberPosition(event) {
+    const link = event.target.closest('a[data-turbo-frame="staff_editor"]')
+    if (!link) return
+    const row = link.closest("li")
+    this.anchor = { id: row?.id, href: link.href, top: (row || link).getBoundingClientRect().top }
+  }
+
+  cancelEdit() {
+    this.editorTarget.close()
+  }
+
+  editorLoaded({ target }) {
+    const result = target.querySelector("template[data-message]")
+    if (!result) {
+      if (!target.querySelector("form")) return window.location.reload()
+      if (!this.editorTarget.open) this.editorTarget.showModal()
+      this.editorTarget.scrollTop = 0
+      return
+    }
+
+    const expanded = this.openBranches || this.branchTargets.filter(branch => branch.open)
+    const ids = new Set(Array.from(expanded, branch => branch.id))
+    this.cancelEdit()
+    this.chartTarget.replaceChildren(result.content)
+    this.openBranches = null
+    for (const branch of this.branchTargets) branch.open = ids.has(branch.id)
+
+    const changed = document.getElementById(result.dataset.position)
+    const original = document.getElementById(this.anchor?.id)
+    // Reveal new and moved positions without collapsing unrelated branches.
+    for (let branch = changed?.closest("details"); branch; branch = branch.parentElement.closest("details")) {
+      branch.open = true
+    }
+    this.indexTree()
+    const trigger = Array.from(this.chartTarget.querySelectorAll('a[data-turbo-frame="staff_editor"]'))
+      .find(link => link.href === this.anchor?.href)
+    const anchor = original || trigger || changed
+    trigger?.focus({ preventScroll: true })
+    if (anchor?.getClientRects().length && this.anchor) {
+      window.scrollBy(0, anchor.getBoundingClientRect().top - this.anchor.top)
+    }
+    this.noticeTarget.textContent = result.dataset.message
+    this.noticeTarget.hidden = false
+    clearTimeout(this.noticeTimer)
+    this.noticeTimer = setTimeout(() => { this.noticeTarget.hidden = true }, 3000)
+    target.replaceChildren()
   }
 
   filter() {

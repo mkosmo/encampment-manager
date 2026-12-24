@@ -65,7 +65,7 @@ class EventStaffTest < ActionDispatch::IntegrationTest
     patch event_staff_assignment_path(@event, position), params: { staff_assignment: { manager_id: @report.id } }
     assert_equal @report, position.reload.manager
     get event_path(@event)
-    assert_select "#staff > ol > li > details:not([open]) > summary", text: /1 direct report/
+    assert_select "#staff [data-tree-target='chart'] > ol > li > details:not([open]) > summary", text: /1 direct report/
     assert_select "#staff details details:not([open]) li", text: /Capt Casey Member.*Administration/m
     assert_select "#staff details[open]", count: 0
     assert_select "#staff", text: /Reports to/, count: 0

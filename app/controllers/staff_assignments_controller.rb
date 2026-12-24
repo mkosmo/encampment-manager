@@ -41,8 +41,9 @@ class StaffAssignmentsController < ApplicationController
 
   def destroy
     if @position.destroy
-      destination = policy(@event).show? ? event_path(@event, anchor: "staff") : events_path
-      redirect_to destination, notice: "Staff position removed.", status: :see_other
+      finish_edit("Staff position removed.")
+    elsif turbo_frame_request?
+      render_form(status: :unprocessable_content)
     else
       redirect_to event_path(@event, anchor: "staff"), alert: "Reassign direct reports before removing this position.",
         status: :see_other
@@ -80,9 +81,21 @@ class StaffAssignmentsController < ApplicationController
 
     def save_position
       if @position.save
-        redirect_to event_path(@event, anchor: "staff"), notice: "Staff position saved.", status: :see_other
+        finish_edit("Staff position saved.")
       else
         render_form(status: :unprocessable_content)
+      end
+    end
+
+    def finish_edit(message)
+      visible = policy(@event).show?
+      if turbo_frame_request?
+        @message = message
+        @event = Event.find(@event.id) if visible
+        @lost_access = !visible
+        render :saved, formats: [ :html ]
+      else
+        redirect_to visible ? event_path(@event, anchor: "staff") : events_path, notice: message, status: :see_other
       end
     end
 
