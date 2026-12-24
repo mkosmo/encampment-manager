@@ -20,6 +20,27 @@ class RoomKeysTest < ActionDispatch::IntegrationTest
     @three = @b.room_keys.sole
   end
 
+  test "holder lookup shows available room copies and all outstanding loans for the holder" do
+    @a.dorm_beds.create!(event: @event, number: 1, person: @staff)
+    issue([ @one, @three ])
+    get holder_event_room_keys_path(@event), params: { person_id: @staff.id }
+    assert_response :success
+    assert_equal "691/1-101", response.parsed_body["room"]
+    assert_equal [ @two.id ], response.parsed_body["available"].pluck("id")
+    assert_equal [ { "label" => @one.label, "holder" => "Key Holder" } ], response.parsed_body["issued"]
+    assert_equal [ @three.label, @one.label ], response.parsed_body["held"]
+
+    check_in([ @one.current_loan ])
+    issue([ @one ], @director)
+    get holder_event_room_keys_path(@event), params: { person_id: @staff.id }
+    assert_equal [ @two.id ], response.parsed_body["available"].pluck("id")
+    assert_equal [ { "label" => @one.label, "holder" => "Director" } ], response.parsed_body["issued"]
+    assert_equal [ @three.label ], response.parsed_body["held"]
+
+    get holder_event_room_keys_path(@event), params: { person_id: @outside.id }
+    assert_response :not_found
+  end
+
   test "inventory is idempotent, tags are unique and a bad count rolls back the batch" do
     save_counts({ @a.id => 2, @b.id => 1 }, { @one.id => "A-1" })
     assert_equal "691/1-101 #1 · A-1", @one.reload.label
@@ -75,6 +96,8 @@ class RoomKeysTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       sign_in @user
       @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "equipment_directory", coverage: "event")
+      get holder_event_room_keys_path(@event), params: { person_id: selection[:person_id] }
+      assert_equal({ "room" => nil, "available" => [], "issued" => [], "held" => [] }, response.parsed_body)
       [ "603110", "Outside Dri" ].each do |query|
         get @path, params: { tab: "issue", person_search: query }
         assert_select "option[value='capid:603110']", text: /Capt Outside Driver/
@@ -154,12 +177,15 @@ class RoomKeysTest < ActionDispatch::IntegrationTest
 
   test "housing permission and privileged rooms are checked on every batch" do
     issue([ @one ])
+    @a.dorm_beds.create!(event: @event, number: 1, person: @staff)
     @a.update!(privileged: true)
     @event.update!(activity_director: @staff)
     @event.staff_assignments.create!(person: @director, access_approved: true)
     get @path
     assert_response :forbidden
     @event.event_permission_grants.create!(recipient: "person:#{@director.id}", capability: "housing", coverage: "event")
+    get holder_event_room_keys_path(@event), params: { person_id: @staff.id }
+    assert_equal({ "room" => nil, "available" => [], "issued" => [], "held" => [] }, response.parsed_body)
     %w[inventory issue returns history].each do |tab|
       get @path, params: { tab: tab }
       assert_response :success

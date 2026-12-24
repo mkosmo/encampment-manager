@@ -28,6 +28,24 @@ class RoomKeysController < ApplicationController
     end
   end
 
+  def holder
+    authorize @event, :housing?
+    access = policy(@event)
+    person = key_holder(access.operations)
+    return render json: { room: nil, available: [], issued: [], held: [] } if person.new_record?
+
+    rooms = access.visible_rooms
+    room = rooms.preload(:dorm_building).find_by(id: @event.dorm_beds.where(person: person).select(:dorm_room_id))
+    keys = room ? room.room_keys.where(event: @event).preload(:current_loan).order(:number) : []
+    out, free = keys.partition(&:current_loan)
+    available = free.map { |key| { id: key.id, label: key.label } }
+    names = DormBed.occupant_names(@event, out.map { |key| key.current_loan.person_id })
+    issued = out.map { |key| { label: key.label, holder: names.fetch(key.current_loan.person_id) } }
+    held = visible_keys(access).joins(:current_loan).merge(RoomKeyLoan.where(person: person))
+      .preload(dorm_room: :dorm_building).map(&:label).sort
+    render json: { room: room && "#{room.dorm_building.name}/#{room.name}", available: available, issued: issued, held: held }
+  end
+
   def inventory
     change("inventory") do |access|
       inventory = RoomKeyInventory.new(@event, access.visible_rooms)
@@ -45,6 +63,7 @@ class RoomKeysController < ApplicationController
         raise ArgumentError, "A selected key is already checked out. No keys were issued."
       end
       person = key_holder(access.operations)
+      person.save! if person.new_record?
       keys.each { |key| key.loans.create!(event: @event, person: person, user: current_user) }
       "Checked out #{helpers.pluralize(keys.size, 'key')} to #{DormBed.occupant_names(@event, [ person.id ])[person.id]}."
     end
@@ -145,7 +164,7 @@ class RoomKeysController < ApplicationController
       raise ActiveRecord::RecordNotFound unless operations.allows?("equipment_directory")
 
       member = CAPWATCH::Member.find_by!(capid: identifier.delete_prefix("capid:"))
-      Person.find_or_create_by!(capid: member.capid)
+      Person.find_or_initialize_by(capid: member.capid)
     end
 
     def change(tab)

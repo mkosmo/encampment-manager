@@ -13,7 +13,8 @@ class RoomKeysBrowserTest < ApplicationSystemTestCase
     event = Event.create!(name: "Test Camp", activity_director: director, organization: unit)
     event.event_permission_grants.create!(recipient: "person:#{director.id}", capability: "equipment_directory", coverage: "event")
     CAPWATCH::Member.create!(capid: "603110", name_first: "Outside", name_last: "Driver")
-    event.dorm_buildings.create!(name: "691").dorm_rooms.create!(name: "1-101")
+    room = event.dorm_buildings.create!(name: "691").dorm_rooms.create!(name: "1-101")
+    room.dorm_beds.create!(event: event, person: director, number: 1)
     event.dorm_buildings.create!(name: "681").dorm_rooms.create!(name: "1-121")
     visit event_housing_path(event)
     click_link "Room keys"
@@ -29,6 +30,12 @@ class RoomKeysBrowserTest < ApplicationSystemTestCase
     assert_text "2 selected"
     scan_capid "123456"
     assert_field "Key holder", with: "Event Director · 123456"
+    assert_text "Assigned room · 691/1-101"
+    assert_text "Already held by this person · None"
+    assert_no_text "Who has keys to this room"
+    click_button "Select · 691/1-101 #2"
+    assert_text "3 selected"
+    click_button "Selected · 691/1-101 #2"
     find_field("Key holder").send_keys(:enter)
     assert_text "2 selected"
     scan_capid "603110"
@@ -37,12 +44,26 @@ class RoomKeysBrowserTest < ApplicationSystemTestCase
     assert_field "Key holder", with: "Outside Driver · 603110"
     scan_capid "603110"
     assert_field "Key holder", with: "Outside Driver · 603110"
+    assert_text "No visible room assignment"
+    assert_no_text "Assigned room · 691/1-101"
     assert_empty event.room_key_loans
     fill_in "Key holder", with: "Driver"
     find("li[role=option]", text: "Outside Driver").click
     assert_text "2 selected"
     click_button "Check out selected"
     assert_text "2 outstanding"
+    scan_capid "123456"
+    assert_text "Who has keys to this room"
+    assert_text "691/1-101 #1 — Outside Driver · 603110"
+    assert_no_text "681/1-121 #1 — Outside Driver"
+    check "Include full directory"
+    scan_capid "603110"
+    assert_text "Already held by this person (2)"
+    within "[data-room-keys-target='held']" do
+      assert_selector "ul li", count: 2
+      assert_selector "li", text: "691/1-101 #1"
+      assert_selector "li", text: "681/1-121 #1"
+    end
     click_link "Check in (2)"
     assert_field "Find outstanding keys"
     scan_capid "999999"

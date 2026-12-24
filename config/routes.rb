@@ -137,6 +137,7 @@ Rails.application.routes.draw do
     end
     resources :event_organizations, path: "organizations", as: :organizations, except: %i[index show]
     resource :room_keys, path: "housing/keys", only: :show, controller: "room_keys" do
+      get :holder
       patch :inventory
       post :issue
       patch :check_in

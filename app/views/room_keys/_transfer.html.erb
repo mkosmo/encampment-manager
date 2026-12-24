@@ -14,14 +14,27 @@
 <%= form_with url: issuing ? issue_event_room_keys_path(@event) : check_in_event_room_keys_path(@event),
     method: issuing ? :post : :patch, class: "mt-4 grid gap-4", data: { controller: "room-keys" } do |form| %>
   <% if issuing %>
-    <div>
+    <div data-action="input->room-keys#resetHolder change->room-keys#lookupHolder">
       <% if @search.present? %>
         <p class="mb-2 text-sm">Directory results for “<%= @search %>”<%= " · Showing first 50" if @truncated %><%= " · No matches" if @people.empty? %></p>
       <% end %>
       <%= render "shared/searchable_select", form: form, field: :person_id, label: "Key holder", scan_capid: true,
           directory_url: (@directory && event_room_keys_path(@event, format: :json)),
-          choices: options_for_select(@people), prompt: "Choose a person", placeholder: "Search by name or CAPID", unit_filters: false %>
+          choices: options_for_select(@people), prompt: "Choose a person", placeholder: "Scan CAPID, type it and press Enter, or search by name", unit_filters: false %>
     </div>
+    <section hidden data-room-keys-target="holder" data-url="<%= holder_event_room_keys_path(@event) %>"
+             class="rounded-lg bg-surface p-4" aria-live="polite">
+      <h3 class="font-bold" data-room-keys-target="room"></h3>
+      <div class="mt-2 flex flex-wrap gap-2" data-room-keys-target="available"></div>
+      <div hidden class="mt-3 text-sm" data-room-keys-target="issued">
+        <p class="font-bold">Who has keys to this room</p>
+        <ul class="mt-1 space-y-1 wrap-anywhere" data-room-keys-target="holders"></ul>
+      </div>
+      <div class="mt-2 text-sm wrap-anywhere" data-room-keys-target="held"></div>
+    </section>
+    <% if @available.empty? %>
+      <p>No keys available. <%= link_to "Review inventory", event_room_keys_path(@event, tab: "inventory"), class: "underline" %></p>
+    <% end %>
   <% end %>
   <%= render "filter", scan_capid: !issuing, label: issuing ? "Find available keys" : "Find outstanding keys" %>
   <div class="flex flex-wrap items-center justify-between gap-2">

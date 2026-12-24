@@ -20,8 +20,6 @@
       <%= render "history" %>
     <% elsif @tab == "returns" && @out.empty? %>
       <h2>No keys outstanding</h2>
-    <% elsif @tab == "issue" && @available.empty? %>
-      <p>No keys available. <%= link_to "Review inventory", event_room_keys_path(@event, tab: "inventory"), class: "underline" %></p>
     <% else %>
       <%= render "transfer", issuing: @tab == "issue" %>
     <% end %>
