@@ -20,12 +20,16 @@ class FlightRostersBrowserTest < ApplicationSystemTestCase
   test "preview filters flights and toggles dorm columns" do
     visit event_path(@event)
     click_link "Reports"
+    assert_current_path event_reports_path(@event)
     click_link "Flight rosters"
+    assert_current_path event_reports_flight_rosters_path(@event)
     assert_selector ".flight-sheet", count: 2
-    assert_text "Dorm"
+    assert_selector ".flight-sheet th", text: "Dorm"
     select "Bravo", from: "Flight or parent organization"
     uncheck "Dorm assignments"
     click_button "Preview"
+    # Preview replaces the document. Wait for the submitted filters before reading its rows.
+    assert_current_path /[?&]dorms=0(&|$)/
     assert_selector ".flight-sheet", count: 1
     assert_no_text "Leader Alpha"
     assert_text "Leader Bravo"
@@ -45,6 +49,7 @@ class FlightRostersBrowserTest < ApplicationSystemTestCase
     visit event_reports_flight_rosters_path(@event)
     check "Duplex spacing"
     click_button "Preview"
+    assert_current_path /[?&]duplex=1(&|$)/
     assert_checked_field "Duplex spacing"
     page.execute_script("window.dispatchEvent(new Event('beforeprint'))")
     assert_selector ".flight-pages > *", count: 5, visible: :all
