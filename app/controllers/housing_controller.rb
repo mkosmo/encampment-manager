@@ -13,7 +13,15 @@ class HousingController < ApplicationController
     @off_roster = (assigned - eligible).to_set
     @names = DormBed.occupant_names(@event, (eligible - assigned) | @beds.filter_map(&:person_id))
     @people = @names.slice(*(eligible - assigned)).sort_by { |_, name| name.downcase }.map(&:reverse)
-    @vacancies = @beds.reject(&:person_id).map do |bed|
+    open_beds, other = @beds.reject(&:person_id).partition(&:open?)
+    spare_beds, unavailable = other.partition(&:spare?)
+    @open_count = open_beds.size
+    @spare_count = spare_beds.size
+    @unavailable_count = unavailable.size
+    @include_unavailable = params[:include_unavailable] == "1"
+    choices = open_beds + spare_beds
+    choices.concat(unavailable) if @include_unavailable
+    @vacancies = choices.map do |bed|
       room = bed.dorm_room
       [ "#{room.dorm_building.name} · Room #{room.name} · Bed #{bed.number} · #{DormRoom::STATUSES.fetch(room.status)}", bed.id ]
     end

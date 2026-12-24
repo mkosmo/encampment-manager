@@ -9,6 +9,14 @@ class DormBed < ApplicationRecord
   validate :same_event
   validate :eligible_occupant, if: -> { person_id.present? && will_save_change_to_person_id? }
 
+  def open?
+    person_id.nil? && dorm_room.status == "available"
+  end
+
+  def spare?
+    person_id.nil? && dorm_room.status == "spare"
+  end
+
   def self.eligible_ids(event)
     [ event.activity_director_id, *event.staff_assignments.pluck(:person_id),
       *event.students.where(slotted: [ true, nil ]).pluck(:person_id) ].compact.uniq

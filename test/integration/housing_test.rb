@@ -22,6 +22,42 @@ class HousingTest < ActionDispatch::IntegrationTest
     @first, @second = @room.dorm_beds.to_a
   end
 
+  test "available and spare beds have separate totals and share the default picker" do
+    @first.update!(person: @student)
+    DormRoom::STATUSES.each do |status, label|
+      @room.update!(status: status)
+      open_count = status == "available" ? 1 : 0
+      spare_count = status == "spare" ? 1 : 0
+      get event_housing_path(@event)
+      assert_select "header p", text: /1 occupied · #{open_count} open · #{spare_count} spare/
+      assert_select "summary span", text: "1 room · 1 occupied · #{open_count} open · #{spare_count} spare"
+      assert_select "select#bed_id option[value=?]", @second.id, count: open_count + spare_count
+      next if open_count + spare_count > 0
+
+      assert_select "span", text: label
+      get event_housing_path(@event, include_unavailable: 1)
+      assert_select "select#bed_id option[value=?]", @second.id, text: /#{label}/
+      assert_select "header p", text: /1 occupied · 0 open/
+    end
+  end
+
+  test "unavailable vacancies stay out of open totals even when included for assignment" do
+    @first.update!(person: @student)
+    @room.update!(status: "unavailable")
+    @event.dorm_buildings.create!(name: "South").dorm_rooms.new.configure!({ name: "201" }, 2)
+
+    get event_housing_path(@event)
+    assert_select "header p", text: /1 occupied · 2 open · 0 spare · 2 unassigned/
+    assert_select "summary span", text: "1 room · 1 occupied · 0 open · 0 spare"
+    assert_select "summary span", text: "1 room · 0 occupied · 2 open · 0 spare"
+    assert_select "span", text: "Unavailable"
+    assert_select "select#bed_id option[value=?]", @second.id, count: 0
+
+    get event_housing_path(@event, include_unavailable: 1)
+    assert_select "header p", text: /1 occupied · 2 open · 0 spare · 2 unassigned/
+    assert_select "select#bed_id option[value=?]", @second.id, text: /Unavailable/
+  end
+
   test "housing access alone cannot reveal or modify a privileged room or its beds" do
     public_room = add_room("102")
     @room.update!(privileged: true)
