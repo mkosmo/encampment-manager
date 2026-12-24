@@ -98,8 +98,11 @@ class HousingTest < ActionDispatch::IntegrationTest
     assert_equal @user.id.to_s, @first.reload.versions.last.whodunnit
     Accountability::Roster.new(@event).freeze!
     attendee = @event.attendees.find_by!(person: @student)
-    get label_event_attendee_path(@event, attendee, kind: "checklist")
-    assert_select ".roommate", "Roommate:"
+    %w[checklist luggage].each do |kind|
+      get label_event_attendee_path(@event, attendee, kind: kind)
+      assert_response :success
+      assert_select ".roommate", count: 0
+    end
     roster = Accountability::Roster.new(@event)
     revision = roster.profile(attendee).revision
     assign(@second, @staff)
@@ -117,7 +120,17 @@ class HousingTest < ActionDispatch::IntegrationTest
     assert_select ".roommate", "Roommate: C/Amn Alex Student"
     patch release_event_housing_path(@event), params: { bed_id: @second.id, person_id: @staff.id }
     get event_attendee_path(@event, attendee)
-    assert_select "p", "Roommate:"
+    assert_response :success
+    assert_not_includes response.body, "Roommate:"
+    @room.configure!({}, 1)
+    get event_attendee_path(@event, attendee)
+    assert_select "p", "Dorm: North · Room: 101 · Bed 1"
+    assert_not_includes response.body, "Roommate:"
+    %w[checklist luggage].each do |kind|
+      get label_event_attendee_path(@event, attendee, kind: kind)
+      assert_response :success
+      assert_select ".roommate", count: 0
+    end
   end
 
   test "labels do not restrict occupancy and occupied beds cannot be overwritten or removed" do
